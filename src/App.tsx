@@ -185,10 +185,14 @@ export default function App(){
       const payload:any = { estado: novoEstado, status: novoEstado, aprovado_em: agora };
       let mudadas = 0; let ultimoErro:any = null;
       const tentaUpdate = async (tabela:string, col:string, val:any)=>{
+        // V49: se a tabela nao tiver a coluna 'estado'/'aprovado_em' (ex: viagens_motoristas), o update com payload cheio falha e o passageiro nunca via a viatura. Tenta de novo so com status.
         try{
           const r:any = await supabase.from(tabela).update(payload).eq(col, val).select('id');
-          if(r.error){ ultimoErro = r.error; return 0; }
-          return Array.isArray(r.data) ? r.data.length : 0;
+          if(!r.error) return Array.isArray(r.data) ? r.data.length : 0;
+          ultimoErro = r.error;
+          const r2:any = await supabase.from(tabela).update({status: novoEstado}).eq(col, val).select('id');
+          if(r2.error){ ultimoErro = r2.error; return 0; }
+          return Array.isArray(r2.data) ? r2.data.length : 0;
         }catch(e:any){ ultimoErro = e; return 0; }
       };
       // V47: APROVAR/REJEITAR so mexe nas tabelas das VIATURAS. viagens_transportadores e a tabela das CONTAS - nunca mais se toca nela aqui, nem se cria linha com matricula la (era isso que dava o erro 'matricula column').

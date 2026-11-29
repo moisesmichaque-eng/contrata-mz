@@ -187,7 +187,9 @@ export default function ViajarReal(){
     const coordDe = (v:any)=>{ const cidade = String(v.cidade||v.provincia||v.destino||'Maputo'); for(const k in COORDS){ if(cidade.includes(k)) return COORDS[k]; } return COORDS['Maputo']; };
     try{
       const { data } = await supabase.from('viagens_motoristas').select('*').order('ultima_atualizacao',{ascending:false});
-      const todas = (data as any[])||[];
+      // V8: reforco - se viagens_motoristas ficou PENDENTE por falha antiga, viagens_viaturas (onde o dono aprova) manda. Junta as 2, a APROVADA ganha.
+      let todas = (data as any[])||[];
+      try{ const rv:any = await supabase.from('viagens_viaturas').select('*').order('created_at',{ascending:false}).limit(200); (rv.data||[]).forEach((vv:any)=>{ const k=String(vv.matricula||'').toUpperCase(); const i=todas.findIndex((x:any)=>String(x.matricula||'').toUpperCase()===k); const stV=String(vv.status||vv.estado||'').toUpperCase(); if(i===-1){ if(stV.includes('APROV')) todas.push({...vv}); } else { const stM=String(todas[i].status||'').toUpperCase(); if(stV.includes('APROV') && !stM.includes('APROV')) todas[i]={...todas[i], ...vv, lat:todas[i].lat, lng:todas[i].lng, ultima_atualizacao:todas[i].ultima_atualizacao, status:'APROVADA'}; } }); }catch(e){}
       const visiveis = todas.filter((v:any)=> ['ONLINE','APROVADA','APROVADO','APROVADO_ONLINE'].includes(String(v.status||'').toUpperCase()));
       const comPos = visiveis.map((v:any)=>{ const fresh = v.ultima_atualizacao ? (Date.now() - new Date(v.ultima_atualizacao).getTime() < 120000) : false; const aprov = String(v.status||'').toUpperCase().includes('APROV') || String(v.status||'').toUpperCase()==='ONLINE'; if(v.lat && v.lng) return {...v, semGPS:false, gpsVivo:fresh, displayStatus: fresh ? 'ONLINE - GPS LIGADO' : 'APROVADA - GPS DESLIGADO'}; return {...v, lat:null, lng:null, semGPS:true, semGPSReal:true, gpsVivo:false, displayStatus:'APROVADA - GPS DESLIGADO'}; });
       // SEM MOCK: lista so do Supabase. Nada de localStorage.
