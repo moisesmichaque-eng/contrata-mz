@@ -286,13 +286,11 @@ export default function ViajarReal(){
       {tipo:'foto_dentro', nome_ficheiro:'foto_dentro', numero:'', conteudo:fotosViatura.dentro},
     ].filter((d:any)=> d.conteudo);
     let erroDocs:any=null;
-    for(const d of docsLista){ try{ const r:any = await supabase.from('viagens_documentos').insert([{matricula:mat, tipo:d.tipo, nome_ficheiro:d.nome_ficheiro||'', numero:d.numero||'', conteudo:d.conteudo, conta_id:transLogado.conta_id, created_at:new Date().toISOString()}]); if(r.error) throw r.error; }catch(e:any){ erroDocs = e; break; } }
+    for(const d of docsLista){ try{ const r:any = await supabase.from('viagens_documentos').insert([{matricula:mat, tipo:d.tipo, nome_ficheiro:d.nome_ficheiro||'', numero:d.numero||'', conteudo:d.conteudo, conta_id:transLogado.conta_id, created_at:new Date().toISOString()}]); if(r.error) throw r.error; }catch(e1:any){ try{ const r2:any = await supabase.from('viagens_documentos').insert([{matricula:mat, tipo:d.tipo, nome_ficheiro:d.nome_ficheiro||'', numero:d.numero||'', conta_id:transLogado.conta_id, created_at:new Date().toISOString()}]); if(r2.error) throw r2.error; }catch(e2:any){ erroDocs = e2; break; } } }
     if(erroDocs){
-      // Rollback: documentos falharam, entao apaga a viatura que acabou de criar para poderes tentar de novo limpo
-      try{ await supabase.from('viagens_viaturas').delete().eq('matricula', mat); }catch(e){}
-      try{ await supabase.from('viagens_motoristas').delete().eq('matricula', mat); }catch(e){}
-      alert('Viatura NAO foi submetida porque os documentos FALHARAM: '+String(erroDocs.message||erroDocs)+' - Cria a tabela viagens_documentos no Supabase (SQL no chat) e tenta outra vez. A viatura foi removida para tentares de novo.');
+      // V5: documentos falharam, mas a viatura FICA no servidor - nunca mais apaga a viatura por causa dos documentos
       setASubmeter(false);
+      alert('Viatura FICOU no servidor como PENDENTE, mas os documentos NAO gravaram: '+String(erroDocs.message||erroDocs)+' - Corre o SQL da tabela viagens_documentos no Supabase (SQL no chat). Depois apaga esta viatura em Minhas Viaturas e submete de novo com os documentos.');
       return;
     }
     // So agora, com tudo confirmado no servidor, guarda copia local + mostra sucesso + WhatsApp ao dono
