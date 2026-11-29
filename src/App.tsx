@@ -138,6 +138,8 @@ export default function App(){
         try{ const { data: pas } = await supabase.from('viagens_passageiros').select('*').limit(100); if(pas && pas.length){ const ids = new Set([...d.reservas, ...d.viagens].map((x:any)=>x.id)); const novos = pas.filter((x:any)=> !ids.has(x.id)); d.reservas = [...d.reservas, ...novos]; d.viagens = [...d.viagens, ...novos]; } }catch(e){}
         try{ const { data: pn } = await supabase.from('produtos_loja').select('conta_id,nome').limit(1000); if(pn) d.produtos_nomes = pn; }catch(e){}
         try{ const { data: fc } = await supabase.from('faturas_loja').select('conta_id').limit(1000); if(fc) d.faturas_contas = fc; }catch(e){}
+        // V47 - VIAJAR: o painel mostra VIATURAS de viagens_viaturas, NUNCA contas de viagens_transportadores (contas nao tem matricula - era isso que fazia aparecer a linha vazia ESSE).
+        try{ const { data: vv } = await supabase.from('viagens_viaturas').select('*').order('created_at',{ascending:false}).limit(200); if(vv && vv.length){ const seen=new Set(); const linhas=(vv||[]).filter((x:any)=>{ const m=String(x.matricula||'').toUpperCase().trim(); if(!m||seen.has(m)) return false; seen.add(m); return true; }).map((x:any)=>({ ...x, matricula:String(x.matricula||'').toUpperCase().trim(), nome: x.nomeMotorista||x.nome_motorista||x.nome||'', nome_motorista: x.nomeMotorista||x.nome_motorista||x.nome||'', tel_motorista: x.telMotorista||x.tel_motorista||x.telefone||x.tel||'', nome_dono: x.nomeDono||x.nome_dono||x.transportador||'', tel_dono: x.telDono||x.tel_dono||'', lotacao: x.lotacao||x.lugares||'', estado: x.estado||x.status||'PENDENTE', status: x.status||x.estado||'PENDENTE' })); d.transportadores = linhas; } }catch(e){}
       }
     }catch(e){}
     // Fallback real local - o que esta guardado no telefone
@@ -145,6 +147,7 @@ export default function App(){
       const keys = ['contratos','viagens_reservas','viagens_transportadores','loja_sessao'];
       for(const k of keys){ const v = localStorage.getItem(k); if(v){ try{ const arr=JSON.parse(v); if(Array.isArray(arr) && d[k].length===0) d[k]=arr; }catch(e){} } }
     }catch(e){}
+    d.transportadores = (d.transportadores||[]).filter((x:any)=> String(x.matricula||'').trim());
     setDadosDono(d); setCarregandoDono(false);
   };
 
@@ -187,20 +190,9 @@ export default function App(){
           return Array.isArray(r.data) ? r.data.length : 0;
         }catch(e:any){ ultimoErro = e; return 0; }
       };
-      // 1) Tenta atualizar onde a linha realmente esta: conta por id, tel ou username; viatura por matricula
-      if(transp.id!=null && String(transp.id)!=='') mudadas += await tentaUpdate('viagens_transportadores','id', transp.id);
-      const tel9 = String(transp.tel_motorista||transp.tel||transp.username||'').replace(/\D/g,'').slice(-9);
-      if(tel9){ mudadas += await tentaUpdate('viagens_transportadores','tel', tel9); mudadas += await tentaUpdate('viagens_transportadores','username', tel9); }
+      // V47: APROVAR/REJEITAR so mexe nas tabelas das VIATURAS. viagens_transportadores e a tabela das CONTAS - nunca mais se toca nela aqui, nem se cria linha com matricula la (era isso que dava o erro 'matricula column').
       const mat = String(transp.matricula||'').toUpperCase();
-      if(mat){ mudadas += await tentaUpdate('viagens_viaturas','matricula', mat); mudadas += await tentaUpdate('viagens_motoristas','matricula', mat); }
-      // 2) Se nenhuma linha mudou (ex: registo antigo so existia no telefone), CRIA a linha com o novo estado
-      if(mudadas===0){
-        try{
-          const r:any = await supabase.from('viagens_transportadores').insert([{ nome: transp.nome||transp.nome_motorista||'', tel: tel9||String(transp.tel||''), username: tel9||String(transp.username||transp.tel||''), matricula: mat||null, conta_id: transp.conta_id||null, estado: novoEstado, status: novoEstado, aprovado_em: agora, criado: agora }]).select('id');
-          if(r.error) throw r.error;
-          mudadas = 1;
-        }catch(e:any){ ultimoErro = e; }
-      }
+      if(mat){ mudadas += await tentaUpdate('viagens_viaturas','matricula', mat); mudadas += await tentaUpdate('viagens_motoristas','matricula', mat); mudadas += await tentaUpdate('viajar_viaturas','matricula', mat); }
       if(mudadas===0){ alert('Erro ao atualizar no Supabase: ' + (ultimoErro && (ultimoErro.message||ultimoErro) || 'nenhuma linha encontrada')); return; }
     }
     setDadosDono((prev:any)=> ({ ...prev, transportadores: prev.transportadores.map((x:any)=> x.id===transp.id ? { ...x, estado: novoEstado, status: novoEstado } : x) }));
