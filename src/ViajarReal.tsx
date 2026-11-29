@@ -498,7 +498,7 @@ export default function ViajarReal(){
               let distTxt='Sem GPS'; let etaTxt='Sem GPS';
               if(!passageiroPos){ distTxt='Liga GPS'; etaTxt='Sem o teu GPS'; }
               else if(!v.lat || !v.lng){ distTxt='Motorista sem GPS'; etaTxt='Motorista sem GPS'; }
-              else { const d=haversine(passageiroPos.lat, passageiroPos.lng, v.lat, v.lng); const estrada=Math.max(0, d*1.35); // V1: factor estrada 1.45 -> 1.35 (estava a dar um pouco a mais) const etaMin=Math.max(0, estrada/70*60); if(d<0.05){ distTxt='Aqui mesmo'; etaTxt='Ja chegou'; } else if(d<1){ distTxt=`${Math.round(d*1000)} m`; etaTxt='~2 min'; } else { distTxt=`${estrada.toFixed(1)} km`; etaTxt='~'+formatarETA(etaMin); } }
+              else { const d=haversine(passageiroPos.lat, passageiroPos.lng, v.lat, v.lng); const estrada=Math.max(0, d*1.35); const etaMin=Math.max(0, estrada/70*60); if(d<0.05){ distTxt='Aqui mesmo'; etaTxt='Ja chegou'; } else if(d<1){ distTxt=`${Math.round(d*1000)} m`; etaTxt='~2 min'; } else { distTxt=`${estrada.toFixed(1)} km`; etaTxt='~'+formatarETA(etaMin); } }
               const cor = viaturasTrans.find((x:any)=>x.matricula===v.matricula)?.cor || 'Branco';
               if(filtroCor!=='Todas' && cor!==filtroCor) return null;
               const saidaPassou = (()=>{ if(!v.data_saida) return false; try{ const dt=new Date(String(v.data_saida)+'T'+String(v.hora_saida||'00:00')+':00'); return !isNaN(dt.getTime()) && dt.getTime()<Date.now(); }catch(e){ return false; } })(); // V1: saida com data passada
