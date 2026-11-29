@@ -107,6 +107,19 @@ export default function App(){
     carregarColaboradores();
   };
   const [docVer, setDocVer] = useState<any>(null);
+  const [docsDono, setDocsDono] = useState<any[]>([]);
+  const abrirDocs = async (transp:any)=>{
+    setDocVer(transp); setDocsDono([]);
+    try{
+      const sb = await getSupabasePainel();
+      const mat = String(transp.matricula||'').toUpperCase();
+      if(sb && mat){
+        const { data } = await sb.from('viagens_documentos').select('*').eq('matricula', mat);
+        if(data) setDocsDono(data);
+      }
+    }catch(e){}
+  };
+  const docDe = (tipos:string[])=> docsDono.find((d:any)=> tipos.includes(String(d.tipo||'')));
   const [filtroAprovacao, setFiltroAprovacao] = useState<'todos'|'pendente'|'aprovada'|'rejeitada'>('pendente');
 
   useEffect(()=>{ const t=setTimeout(()=> setMostrarSplash(false), 2500); return ()=> clearTimeout(t); },[]);
@@ -164,7 +177,31 @@ export default function App(){
     if(!confirm(novoEstado==='APROVADA' ? `Aprovar viatura ${transp.matricula||transp.nome}? O transportador vai poder aparecer para passageiros!` : `Rejeitar viatura ${transp.matricula||transp.nome}?`)) return;
     supabase = await getSupabasePainel();
     if(supabase){
-      try{ const { error } = await supabase.from('viagens_transportadores').update({ estado: novoEstado, status: novoEstado, aprovado_em: new Date().toISOString() }).eq('id', transp.id); if(error) throw error; }catch(e){ alert('Erro ao atualizar no Supabase!'); return; }
+      const agora = new Date().toISOString();
+      const payload:any = { estado: novoEstado, status: novoEstado, aprovado_em: agora };
+      let mudadas = 0; let ultimoErro:any = null;
+      const tentaUpdate = async (tabela:string, col:string, val:any)=>{
+        try{
+          const r:any = await supabase.from(tabela).update(payload).eq(col, val).select('id');
+          if(r.error){ ultimoErro = r.error; return 0; }
+          return Array.isArray(r.data) ? r.data.length : 0;
+        }catch(e:any){ ultimoErro = e; return 0; }
+      };
+      // 1) Tenta atualizar onde a linha realmente esta: conta por id, tel ou username; viatura por matricula
+      if(transp.id!=null && String(transp.id)!=='') mudadas += await tentaUpdate('viagens_transportadores','id', transp.id);
+      const tel9 = String(transp.tel_motorista||transp.tel||transp.username||'').replace(/\D/g,'').slice(-9);
+      if(tel9){ mudadas += await tentaUpdate('viagens_transportadores','tel', tel9); mudadas += await tentaUpdate('viagens_transportadores','username', tel9); }
+      const mat = String(transp.matricula||'').toUpperCase();
+      if(mat){ mudadas += await tentaUpdate('viagens_viaturas','matricula', mat); mudadas += await tentaUpdate('viagens_motoristas','matricula', mat); }
+      // 2) Se nenhuma linha mudou (ex: registo antigo so existia no telefone), CRIA a linha com o novo estado
+      if(mudadas===0){
+        try{
+          const r:any = await supabase.from('viagens_transportadores').insert([{ nome: transp.nome||transp.nome_motorista||'', tel: tel9||String(transp.tel||''), username: tel9||String(transp.username||transp.tel||''), matricula: mat||null, conta_id: transp.conta_id||null, estado: novoEstado, status: novoEstado, aprovado_em: agora, criado: agora }]).select('id');
+          if(r.error) throw r.error;
+          mudadas = 1;
+        }catch(e:any){ ultimoErro = e; }
+      }
+      if(mudadas===0){ alert('Erro ao atualizar no Supabase: ' + (ultimoErro && (ultimoErro.message||ultimoErro) || 'nenhuma linha encontrada')); return; }
     }
     setDadosDono((prev:any)=> ({ ...prev, transportadores: prev.transportadores.map((x:any)=> x.id===transp.id ? { ...x, estado: novoEstado, status: novoEstado } : x) }));
     alert(novoEstado==='APROVADA' ? '✅ Viatura APROVADA! Já aparece para passageiros!' : '❌ Viatura REJEITADA!');
@@ -260,7 +297,7 @@ export default function App(){
                   <div style={{display:'flex', justifyContent:'space-between', flexWrap:'wrap', gap:8}}><b>{transp.nome||transp.nome_motorista||'-'} - {transp.matricula||'-'} - {transp.marca||''} {transp.modelo||''}</b><span style={{background: (transp.estado||transp.status||'PENDENTE').toUpperCase().includes('APROV') ? '#D1FAE5' : (transp.estado||transp.status||'').toUpperCase().includes('REJEIT') ? '#FEE2E2' : '#FEF3C7', padding:'2px 8px', borderRadius:999, fontSize:10, fontWeight:800}}>{transp.estado||transp.status||'PENDENTE - A aguardar Dono!'}</span></div>
                   <p style={{fontSize:12, margin:'6px 0'}}>Motorista: {transp.nome_motorista||transp.nome||'-'} - Tel {transp.tel_motorista||transp.tel||'-'} • Dono: {transp.nome_dono||'-'} - Tel {transp.tel_dono||'-'} • Rota: {transp.origem||transp.rota||'-'} → {transp.destino||'-'} • Lotação: {transp.lotacao||transp.lugares||'-'} • Cor: {transp.cor||'-'}</p>
                   <div style={{display:'flex', gap:6, flexWrap:'wrap'}}>
-                    <button onClick={()=> setDocVer(transp)} style={{background:'#0B3D91', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>📄 VER TODOS DOCUMENTOS</button>
+                    <button onClick={()=> abrirDocs(transp)} style={{background:'#0B3D91', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>📄 VER TODOS DOCUMENTOS</button>
                     <button onClick={()=> aprovarViatura(transp,'APROVADA')} style={{background:'#0E7A5A', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>✅ APROVAR</button>
                     <button onClick={()=> aprovarViatura(transp,'REJEITADA')} style={{background:'#DC2626', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>❌ REJEITAR</button>
                     <a href={`https://wa.me/258${String(transp.tel_motorista||transp.tel||'').replace(/\D/g,'').slice(-9)}?text=${encodeURIComponent('Olá '+ (transp.nome||'') + '! Sou o Dono WEZHA! Vi a tua viatura ' + (transp.matricula||'') + '!')}`} target="_blank" rel="noreferrer" style={{background:'#25D366', color:'white', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, textDecoration:'none'}}>💬 WHATSAPP MOTORISTA</a>
@@ -303,7 +340,7 @@ export default function App(){
             {['carta','livrete','seguro','bi_motorista','bi_dono','foto_viatura','foto_motorista'].map((doc:any)=> (
               <div key={doc} style={{border:'1px solid #eee', borderRadius:12, padding:10, marginTop:8}}>
                 <b style={{fontSize:12}}>{doc==='carta' ? '🪪 Carta de Condução' : doc==='livrete' ? '📘 Livrete' : doc==='seguro' ? '🛡️ Seguro' : doc==='bi_motorista' ? '🪪 BI Motorista' : doc==='bi_dono' ? '🪪 BI Dono' : doc==='foto_viatura' ? '🚐 Foto Viatura' : '👤 Foto Motorista'}:</b>
-                <p style={{fontSize:11}}>{docVer[doc] ? (typeof docVer[doc]==='string' && docVer[doc].startsWith('http') ? '' : `FILE: ${docVer[doc]}`) : '— Não enviado —'}</p>
+                {(()=>{ const mapa:any = { carta:['carta'], livrete:['livrete'], seguro:['seguro'], bi_motorista:['bi'], bi_dono:['bi_dono'], foto_viatura:['fotoViatura','foto_frente'], foto_motorista:['foto_motorista'] }; const dd = docDe(mapa[doc]||[]); const val = docVer[doc]; if(dd) return (<div><p style={{fontSize:11, color:'#0E7A5A', fontWeight:700}}>✅ ENVIADO — {dd.nome_ficheiro||''} {dd.numero||''}</p>{dd.conteudo && typeof dd.conteudo==='string' && dd.conteudo.startsWith('data:image') && <img src={dd.conteudo} style={{maxWidth:'100%', borderRadius:8, marginTop:6}} />}</div>); return (<p style={{fontSize:11}}>{val ? (typeof val==='string' && val.startsWith('http') ? '' : `FILE: ${val}`) : '— Não enviado —'}</p>); })()}
                 {docVer[doc] && typeof docVer[doc]==='string' && docVer[doc].startsWith('http') && <a href={docVer[doc]} target="_blank" rel="noreferrer" style={{fontSize:11, color:'#0B3D91'}}>Abrir documento →</a>}
                 {docVer[doc] && typeof docVer[doc]==='string' && docVer[doc].startsWith('data:image') && <img src={docVer[doc]} style={{maxWidth:'100%', borderRadius:8, marginTop:6}} />}
               </div>
