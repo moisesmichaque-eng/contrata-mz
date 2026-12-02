@@ -1,4 +1,4 @@
-// V24-VOLTA-V22-SO-CORRIGE-MINHA-POSICAO
+// V25-TODOS-CARROS-COM-POSICAO
 import React, { useState, useEffect, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 const env = (import.meta as ImportMeta & {env:{VITE_SUPABASE_URL?:string; VITE_SUPABASE_ANON_KEY?:string}}).env;
