@@ -1,4 +1,4 @@
-
+// V22-ULTIMA-POSICAO-GPS-DESLIGADO
 import React, { useState, useEffect, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://bkwkulxuprpboozaehfh.supabase.co';
@@ -14,6 +14,15 @@ function haversine(lat1:number, lon1:number, lat2:number, lon2:number){
   const a=Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
   return R*2*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
+const ultimos9Digitos = (valor:any) => { const digitos=String(valor||'').replace(/\D/g,''); return digitos.length>=9 ? digitos.slice(-9) : ''; };
+const telefonesDoMotorista = (v:any) => [v?.telMotorista, v?.tel_motorista, v?.telefone, v?.tel].map(ultimos9Digitos).filter(Boolean);
+const mesmoMotorista = (a:any, b:any) => {
+  if(String(a?.matricula||'').toUpperCase() && String(a?.matricula||'').toUpperCase()===String(b?.matricula||'').toUpperCase()) return true;
+  const contaA=String(a?.conta_id||''), contaB=String(b?.conta_id||'');
+  if(contaA && contaB && contaA===contaB) return true;
+  const telsA=telefonesDoMotorista(a);
+  return telefonesDoMotorista(b).some((tel:string)=>telsA.includes(tel));
+};
 function formatarETA(min){ if(!min || min<=0) return '0 min'; if(min<60) return Math.ceil(min)+' min'; const h=Math.floor(min/60); const m=Math.round(min%60); return m===0 ? h+'h' : h+'h '+m+' min'; }
 const CIDADES:any = {'Xai-Xai':{lat:-25.0519,lng:32.6426},'Maputo':{lat:-25.9655,lng:32.5832},'Matola':{lat:-25.9622,lng:32.4586},'Chokwe':{lat:-24.5333,lng:32.9833},'Bilene':{lat:-25.2700,lng:33.2300},'Manhica':{lat:-25.4022,lng:32.8072},'Magude':{lat:-25.0222,lng:32.6417},'Boane':{lat:-26.0431,lng:32.3244},'Macia':{lat:-25.0333,lng:32.9167},'Inhambane':{lat:-23.8650,lng:35.3833},'Beira':{lat:-19.8436,lng:34.0036},'Chimoio':{lat:-19.1164,lng:33.4833},'Nampula':{lat:-15.1165,lng:39.2666},'Tete':{lat:-16.1564,lng:33.5867},'Quelimane':{lat:-17.8786,lng:36.8883},'Durban':{lat:-29.8587,lng:31.0218},'Joanesburgo':{lat:-26.2041,lng:28.0473},'Nelspruit':{lat:-25.4658,lng:30.9858},'Mbombela':{lat:-25.4658,lng:30.9858},'Pretoria':{lat:-25.7479,lng:28.2293},'Ponta do Ouro':{lat:-26.8500,lng:32.8833}};
    // ROTAS KM REAIS - dono regista UMA VEZ. Preco = Km real x 2.8 MT / pessoa. Base AMOTRANS + Google estrada. Dono pode corrigir no formulario "Registar Rota".
@@ -102,7 +111,7 @@ export default function ViajarReal(){
   const [carregando, setCarregando] = useState(false);
   const [gpsAtivo, setGpsAtivo] = useState(false);
   const [gpsLigadoPorMat, setGpsLigadoPorMat] = useState<any>({});
-  const desligarGps = (mat:any)=>{ try{ if(watchIdRef.current) navigator.geolocation.clearWatch(watchIdRef.current); }catch(e){} try{ if(intervaloRef.current) clearInterval(intervaloRef.current); }catch(e){} setGpsLigadoPorMat((p:any)=>({...p,[String(mat).toUpperCase()]:false})); setGpsAtivo(false); };
+  const desligarGps = (mat:any)=>{ try{ if(watchIdRef.current) navigator.geolocation.clearWatch(watchIdRef.current); }catch(e){} try{ if(intervaloRef.current) clearInterval(intervaloRef.current); }catch(e){} const alvo=(viaturasTrans||[]).find((v:any)=>String(v.matricula||'').toUpperCase()===String(mat).toUpperCase())||{matricula:mat}; setGpsLigadoPorMat((p:any)=>{ const n:any={...p}; (viaturasTrans||[]).forEach((v:any)=>{ if(mesmoMotorista(alvo,v)) n[String(v.matricula||'').toUpperCase()]=false; }); n[String(mat).toUpperCase()]=false; return n; }); setGpsAtivo(false); };
   const watchIdRef = useRef<number|null>(null); const intervaloRef = useRef<any>(null);
   // TRANSPORTADOR - perfil como VENDER
   const [transLogado, setTransLogado] = useState<any>(()=>{ try{ return JSON.parse(localStorage.getItem('viajar_transportador_sessao')||'null'); }catch(e){ return null; } });
@@ -182,21 +191,28 @@ export default function ViajarReal(){
   const carregarReais = async () => {
     setCarregando(true);
     // MAPA FIX: antes só ONLINE com GPS - por isso cadastradas não apareciam!
-    // Agora: ONLINE + APROVADA + APROVADO + PENDENTE aprovada local. Se não tem lat/lng, usa fallback da paragem / Maputo.
-    const COORDS:any = {'Maputo':[-25.9655,32.5832],'Matola':[-25.9620,32.4580],'Xai-Xai':[-25.0520,32.6440],'Macia':[-25.0230,33.1000],'Manjacaze':[-24.7070,33.5500],'Chokwe':[-24.5330,32.9830],'Boane':[-26.0450,32.3300],'Moamba':[-25.6000,32.2500],'Namaacha':[-25.9830,31.9500],'Marracuene':[-25.7330,32.6670],'Inhambane':[-23.8650,35.3830],'Maxixe':[-23.8600,35.3500],'Vilankulo':[-22.0000,35.3170],'Beira':[-19.8430,34.8380],'Nampula':[-15.1160,39.2670],'Quelimane':[-17.8780,36.8880],'Tete':[-16.1560,33.5860],'Lichinga':[-13.3170,35.2400],'Pemba':[-12.9730,40.5170],'Chimoio':[-19.1160,33.4830]};
-    const coordDe = (v:any)=>{ const cidade = String(v.cidade||v.provincia||v.destino||'Maputo'); for(const k in COORDS){ if(cidade.includes(k)) return COORDS[k]; } return COORDS['Maputo']; };
+    // Agora: ONLINE + APROVADA + APROVADO + PENDENTE aprovada local.
     try{
       const { data } = await supabase.from('viagens_motoristas').select('*').order('ultima_atualizacao',{ascending:false});
       // V8: reforco - se viagens_motoristas ficou PENDENTE por falha antiga, viagens_viaturas (onde o dono aprova) manda. Junta as 2, a APROVADA ganha.
       let todas = (data as any[])||[];
+      const registosPosicao:any[]=[...todas];
       // V14: REMOCAO e PENDENTE ganham sempre a APROVADA. Antes APROVADA ganhava sempre - por isso a apagada e a editada continuavam a aparecer como APROVADA ao viajante.
-      try{ const rv:any = await supabase.from('viagens_viaturas').select('*').order('created_at',{ascending:false}).limit(200); (rv.data||[]).forEach((vv:any)=>{ const k=String(vv.matricula||'').toUpperCase(); const i=todas.findIndex((x:any)=>String(x.matricula||'').toUpperCase()===k); const stV=String(vv.status||vv.estado||'').toUpperCase(); const eRemocao = stV.includes('REMOCAO')||stV.includes('REMOV'); const ePendente = stV.includes('PENDENTE')||stV.includes('ESPERA')||stV.includes('AGUARD'); if(i===-1){ if(stV.includes('APROV')) todas.push({...vv}); } else { const stM=String(todas[i].status||'').toUpperCase(); if(eRemocao) todas[i]={...todas[i], ...vv, status:'SUBMETIDA_A_REMOCAO'}; else if(ePendente) todas[i]={...todas[i], ...vv, status:'PENDENTE'}; else if(stV.includes('APROV') && !stM.includes('APROV')) todas[i]={...todas[i], ...vv, lat:todas[i].lat||vv.lat||null, lng:todas[i].lng||vv.lng||null, ultima_atualizacao:todas[i].ultima_atualizacao||vv.ultima_atualizacao, destino_atual:todas[i].destino_atual||vv.destino_atual||vv.destino, status:'APROVADA'}; } }); }catch(e){}
+      try{ const rv:any = await supabase.from('viagens_viaturas').select('*').order('created_at',{ascending:false}).limit(200); (rv.data||[]).forEach((vv:any)=>{ registosPosicao.push(vv); const k=String(vv.matricula||'').toUpperCase(); const i=todas.findIndex((x:any)=>String(x.matricula||'').toUpperCase()===k); const stV=String(vv.status||vv.estado||'').toUpperCase(); const eRemocao = stV.includes('REMOCAO')||stV.includes('REMOV'); const ePendente = stV.includes('PENDENTE')||stV.includes('ESPERA')||stV.includes('AGUARD'); if(i===-1){ if(stV.includes('APROV')) todas.push({...vv}); } else { const stM=String(todas[i].status||'').toUpperCase(); if(eRemocao) todas[i]={...todas[i], ...vv, status:'SUBMETIDA_A_REMOCAO'}; else if(ePendente) todas[i]={...todas[i], ...vv, status:'PENDENTE'}; else if(stV.includes('APROV') && !stM.includes('APROV')) todas[i]={...todas[i], ...vv, lat:todas[i].lat||vv.lat||null, lng:todas[i].lng||vv.lng||null, ultima_atualizacao:todas[i].ultima_atualizacao||vv.ultima_atualizacao, destino_atual:todas[i].destino_atual||vv.destino_atual||vv.destino, status:'APROVADA'}; } }); }catch(e){}
       // V14: tambem verifica viajar_viaturas - se la esta REMOCAO/PENDENTE, tambem manda.
-      try{ const rv2:any = await supabase.from('viajar_viaturas').select('*').order('created_at',{ascending:false}).limit(200); (rv2.data||[]).forEach((vv:any)=>{ const k=String(vv.matricula||'').toUpperCase(); const i=todas.findIndex((x:any)=>String(x.matricula||'').toUpperCase()===k); if(i===-1) return; const stV=String(vv.status||vv.estado||'').toUpperCase(); if(stV.includes('REMOCAO')||stV.includes('REMOV')) todas[i]={...todas[i], status:'SUBMETIDA_A_REMOCAO'}; else if(stV.includes('PENDENTE')||stV.includes('ESPERA')) todas[i]={...todas[i], status:'PENDENTE'}; }); }catch(e){}
+      try{ const rv2:any = await supabase.from('viajar_viaturas').select('*').order('created_at',{ascending:false}).limit(200); (rv2.data||[]).forEach((vv:any)=>{ registosPosicao.push(vv); const k=String(vv.matricula||'').toUpperCase(); const i=todas.findIndex((x:any)=>String(x.matricula||'').toUpperCase()===k); if(i===-1) return; const stV=String(vv.status||vv.estado||'').toUpperCase(); if(stV.includes('REMOCAO')||stV.includes('REMOV')) todas[i]={...todas[i], status:'SUBMETIDA_A_REMOCAO'}; else if(stV.includes('PENDENTE')||stV.includes('ESPERA')) todas[i]={...todas[i], status:'PENDENTE'}; }); }catch(e){}
       const visiveis = todas.filter((v:any)=> ['ONLINE','APROVADA','APROVADO','APROVADO_ONLINE'].includes(String(v.status||'').toUpperCase()));
-      // V19: GPS E DO MOTORISTA. Carros do mesmo motorista (mesma conta/telefone) partilham a posicao do telefone: se um tem posicao fresca, os outros herdam-na.
-      const posPorMotorista:any={}; visiveis.forEach((v:any)=>{ if(v.lat && v.lng){ const k=String(v.conta_id||'')+'|'+String(v.telMotorista||v.telefone||v.tel||''); if(k.replace(/\|/g,'')!=='' && !posPorMotorista[k]) posPorMotorista[k]={lat:v.lat, lng:v.lng, ultima_atualizacao:v.ultima_atualizacao}; } });
-      const comPos = visiveis.map((v:any)=>{ const k=String(v.conta_id||'')+'|'+String(v.telMotorista||v.telefone||v.tel||''); const herdada = (!v.lat || !v.lng) ? posPorMotorista[k] : null; const vv = herdada ? {...v, lat:herdada.lat, lng:herdada.lng, ultima_atualizacao:herdada.ultima_atualizacao} : v; const fresh = vv.ultima_atualizacao ? (Date.now() - new Date(vv.ultima_atualizacao).getTime() < 120000) : false; const aprov = String(v.status||'').toUpperCase().includes('APROV') || String(v.status||'').toUpperCase()==='ONLINE'; if(vv.lat && vv.lng) return {...vv, semGPS:false, gpsVivo:fresh, displayStatus: fresh ? 'ONLINE - GPS LIGADO' : 'APROVADA - GPS DESLIGADO'}; return {...vv, lat:null, lng:null, semGPS:true, semGPSReal:true, gpsVivo:false, displayStatus:'APROVADA - GPS DESLIGADO'}; });
+      // V19: GPS E DO MOTORISTA. Usa a posicao mais recente entre os registos da mesma conta ou telefone.
+      const comPos = visiveis.map((v:any)=>{
+        const candidatos=registosPosicao.filter((r:any)=>r.lat!=null && r.lng!=null && mesmoMotorista(v,r));
+        candidatos.sort((a:any,b:any)=>new Date(b.ultima_atualizacao||0).getTime()-new Date(a.ultima_atualizacao||0).getTime());
+        const posicao=candidatos[0];
+        const vv=posicao ? {...v, lat:posicao.lat, lng:posicao.lng, ultima_atualizacao:posicao.ultima_atualizacao} : {...v, lat:null, lng:null, ultima_atualizacao:null};
+        const atualizadoEm=vv.ultima_atualizacao ? new Date(vv.ultima_atualizacao).getTime() : NaN;
+        const fresh=Number.isFinite(atualizadoEm) && Date.now()-atualizadoEm<120000;
+        if(vv.lat!=null && vv.lng!=null) return {...vv, semGPS:false, gpsVivo:fresh, displayStatus:fresh ? 'ONLINE - GPS LIGADO' : 'APROVADA - GPS DESLIGADO'};
+        return {...vv, semGPS:true, semGPSReal:true, gpsVivo:false, displayStatus:'APROVADA - GPS DESLIGADO'};
+      });
       // SEM MOCK: lista so do Supabase. Nada de localStorage.
       setLista([...comPos]);
     }catch(e){ setLista([]); }
@@ -216,13 +232,13 @@ export default function ViajarReal(){
       leafletMarcadoresRef.current.push(mk);
     }
     lista.forEach((v:any)=>{
-      // V20: TODAS as viaturas aprovadas no mapa, nao interessa onde estiverem. Sem GPS nem cidade -> Maputo (fallback). Nenhuma fica de fora.
-      const latMapa = v.lat || -25.9655; const lngMapa = v.lng || 32.5832;
+      if(v.lat==null || v.lng==null) return;
+      const latMapa = Number(v.lat); const lngMapa = Number(v.lng);
       const fotoMapa=(viaturasTrans.find((x:any)=>String(x.matricula||'').toUpperCase()===String(v.matricula||'').toUpperCase())?.fotoFrente) || v.fotoFrente || v.foto; // V1: foto frontal do registo
       const iconeCarro=L.divIcon({className:'', html:'<div style="background:#dc2626;color:#fff;border:2px solid #fff;border-radius:12px;padding:2px 6px;font-size:11px;font-weight:800;white-space:nowrap">BUS '+(v.matricula||'CARRO')+'</div>', iconSize:[100,28], iconAnchor:[50,14]}); const mk=L.marker([latMapa, lngMapa], {icon:iconeCarro}).addTo(m).bindPopup((fotoMapa ? '<img src="'+fotoMapa+'" style="width:100%;height:80px;object-fit:cover;border-radius:8px;" />' : '')+'<b>'+(v.matricula||'')+' - '+(v.carro||v.marca||'')+'</b><br/>Motorista: '+(v.nome||v.nomeMotorista||'')+'<br/>Tel: '+(v.telefone||v.telMotorista||'')+'<br/>Rota: '+(v.destino_atual||v.rota||'')+'<br/>Lat/Lng: '+latMapa+', '+lngMapa);
       leafletMarcadoresRef.current.push(mk);
     });
-    try{ const pts=[]; if(passageiroPos) pts.push([passageiroPos.lat, passageiroPos.lng]); lista.forEach((v)=>{ pts.push([v.lat || -25.9655, v.lng || 32.5832]); }); if(pts.length>=2) m.fitBounds(pts, {padding:[40,40]}); else if(pts.length===1) m.setView(pts[0], 13); }catch(e){}
+    try{ const pts=[]; if(passageiroPos) pts.push([passageiroPos.lat, passageiroPos.lng]); lista.forEach((v)=>{ if(v.lat!=null && v.lng!=null) pts.push([Number(v.lat), Number(v.lng)]); }); if(pts.length>=2) m.fitBounds(pts, {padding:[40,40]}); else if(pts.length===1) m.setView(pts[0], 13); }catch(e){}
   },[lista, passageiroPos, viaturasTrans]);
   // TRANSPORTADOR - criar conta / login (local + sessao, como VENDER)
   const criarContaTrans = async () => {
@@ -380,14 +396,28 @@ export default function ViajarReal(){
     if(!mat){ alert('Primeiro submete e espera aprovar, ou usa viatura ja aprovada'); return; }
     // V19: GPS E DO MOTORISTA (telefone), NAO DO CARRO. Um telefone = uma posicao, que vale para TODAS as viaturas desse motorista.
     // Se o GPS ja esta ligado, nao cria 2o watch: so marca esta matricula como ligada e grava a posicao atual para todas as viaturas do motorista.
-    setGpsAtivo(true); setGpsLigadoPorMat((p:any)=>{ const n:any={...p}; (viaturasTrans||[]).forEach((x:any)=>{ if(String(x.conta_id||'')===String(transLogado.conta_id||'') || String(x.telMotorista||x.telefone||'')===String(transLogado.tel||'')) n[String(x.matricula||'').toUpperCase()]=true; }); n[String(mat).toUpperCase()]=true; return n; });
-    const gravarPos = async (pos:any)=>{ const p={lat:pos.coords.latitude, lng:pos.coords.longitude, ultima_atualizacao:new Date().toISOString(), updated_at:new Date().toISOString()}; for(const tab of ['viagens_motoristas','viagens_viaturas','viajar_viaturas']){ try{ await supabase.from(tab).update(p).eq('matricula', mat.toUpperCase()); }catch(e){} // mesma posicao para todas as viaturas do mesmo motorista (mesma conta / mesmo telefone)
-      const chaves:any[]=[]; if(transLogado.conta_id) chaves.push(['conta_id', transLogado.conta_id]); if(transLogado.tel) chaves.push(['tel_motorista', transLogado.tel], ['telefone', transLogado.tel], ['tel_dono', transLogado.tel], ['tel', transLogado.tel]);
-      for(const [col,val] of chaves){ try{ await supabase.from(tab).update(p).eq(col as any, val as any); }catch(e){} } } };
+    const viaturaGPS=(viaturasTrans||[]).find((v:any)=>String(v.matricula||'').toUpperCase()===String(mat).toUpperCase()) || lista.find((v:any)=>String(v.matricula||'').toUpperCase()===String(mat).toUpperCase()) || {};
+    const motoristaGPS={...viaturaGPS, ...transLogado};
+    setGpsAtivo(true); setGpsLigadoPorMat((p:any)=>{ const n:any={...p}; (viaturasTrans||[]).forEach((x:any)=>{ if(mesmoMotorista(motoristaGPS,x)) n[String(x.matricula||'').toUpperCase()]=true; }); n[String(mat).toUpperCase()]=true; return n; });
+    const gravarPos = async (pos:any)=>{
+      const agora=new Date().toISOString();
+      const p={lat:pos.coords.latitude, lng:pos.coords.longitude, ultima_atualizacao:agora, updated_at:agora};
+      for(const tab of ['viagens_motoristas','viagens_viaturas','viajar_viaturas']){
+        const {data:registos,error:erroLeitura}=await supabase.from(tab).select('*');
+        if(erroLeitura){ console.error('Falha ao ler viaturas para atualizar o GPS:', tab, erroLeitura); continue; }
+        const correspondentes=(registos||[]).filter((r:any)=>String(r.matricula||'').toUpperCase()===String(mat).toUpperCase() || mesmoMotorista(motoristaGPS,r));
+        if(!correspondentes.some((r:any)=>String(r.matricula||'').toUpperCase()===String(mat).toUpperCase())) correspondentes.push({matricula:mat});
+        for(const r of correspondentes){
+          const atualizacao=r.id!=null ? supabase.from(tab).update(p).eq('id',r.id) : supabase.from(tab).update(p).eq('matricula',r.matricula);
+          const {error}=await atualizacao;
+          if(error) console.error('Falha ao gravar a posicao GPS:', tab, r.matricula, error);
+        }
+      }
+    };
     if(watchIdRef.current){ navigator.geolocation.getCurrentPosition((pos:any)=>{ gravarPos(pos); },(err:any)=>{}, {enableHighAccuracy:true, timeout:15000, maximumAge:0}); alert('GPS LIGADO - mesma posicao do telefone para todas as tuas viaturas'); return; }
     navigator.geolocation.getCurrentPosition((pos:any)=>{ gravarPos(pos); },(err:any)=>{ alert('GPS nao gravou: permite Localizacao Precisa no telefone e tenta outra vez.'); },{enableHighAccuracy:true, timeout:15000, maximumAge:0});
     watchIdRef.current = navigator.geolocation.watchPosition((pos:any)=>{ gravarPos(pos); },(err:any)=>{}, {enableHighAccuracy:true});
-    intervaloRef.current = setInterval(()=>{ navigator.geolocation.getCurrentPosition(async (p:any)=>{ { const pp={lat:p.coords.latitude, lng:p.coords.longitude, ultima_atualizacao:new Date().toISOString()}; for(const tb of ['viagens_motoristas','viagens_viaturas','viajar_viaturas']){ try{ await supabase.from(tb).update(pp).eq('matricula', mat.toUpperCase()); }catch(e){} const ch2:any[]=[]; if(transLogado.conta_id) ch2.push(['conta_id', transLogado.conta_id]); if(transLogado.tel) ch2.push(['tel_motorista', transLogado.tel], ['telefone', transLogado.tel], ['tel_dono', transLogado.tel], ['tel', transLogado.tel]); for(const [col,val] of ch2){ try{ await supabase.from(tb).update(pp).eq(col as any, val as any); }catch(e){} } } } }); },10000);
+    intervaloRef.current = setInterval(()=>{ navigator.geolocation.getCurrentPosition((p:any)=>{ gravarPos(p); },(err:any)=>{ console.error('Falha ao obter a posicao GPS:', err); },{enableHighAccuracy:true, timeout:15000, maximumAge:0}); },10000);
     alert('GPS LIGADO - ONLINE a cada 10s');
   };
   // VIAJANTE - rota / preco
@@ -631,10 +661,10 @@ export default function ViajarReal(){
               // A rota (km + preco) esta na linha de baixo. Antes, quando a origem nao era
               // 'Minha posicao', esta linha mostrava os km da rota (210 km) como se fosse a distancia do carro.
               let chegadaTxt='Sem GPS';
-              if(!passageiroPos){ chegadaTxt='Permite a tua localizacao para ver a que distancia esta o carro'; }
+              if(v.lat==null || v.lng==null){ chegadaTxt='Motorista ainda sem nenhuma posicao gravada - sem chegada'; }
+              else if(!passageiroPos){ chegadaTxt='Permite a tua localizacao para ver a que distancia esta o carro'; }
               else if(passageiroPrecisao!=null && passageiroPrecisao>1000){ chegadaTxt='GPS impreciso - usa o telefone para ver a chegada do carro'; }
-              else if(!v.lat || !v.lng){ chegadaTxt='Motorista sem GPS - nao da para calcular a chegada'; }
-              else { const d=haversine(passageiroPos.lat, passageiroPos.lng, v.lat, v.lng); const estrada=Math.max(0, d*1.35); const etaMin=Math.max(0, estrada/70*60); if(d<0.05){ chegadaTxt='O carro ja esta aqui'; } else if(d<1){ chegadaTxt=`Carro a ${Math.round(d*1000)} m de ti - chega em ~2 min`; } else { chegadaTxt=`Carro a ${estrada.toFixed(1)} km de ti - chega em ~${formatarETA(etaMin)}`; } }
+              else { const d=haversine(passageiroPos.lat, passageiroPos.lng, Number(v.lat), Number(v.lng)); const estrada=Math.max(0, d*1.35); const etaMin=Math.max(0, estrada/70*60); const chegada=`Carro a ${estrada.toFixed(1)} km de ti - chega em ~${formatarETA(etaMin)}`; if(v.gpsVivo){ chegadaTxt=`GPS LIGADO: ${chegada}`; } else { const atualizadoEm=v.ultima_atualizacao ? new Date(v.ultima_atualizacao).getTime() : NaN; const minutosDesde=Number.isFinite(atualizadoEm) ? Math.max(0,(Date.now()-atualizadoEm)/60000) : NaN; const tempoDesde=Number.isFinite(minutosDesde) ? (minutosDesde<1 ? 'menos de 1 min' : `${Math.floor(minutosDesde)} min`) : 'tempo desconhecido'; chegadaTxt=`GPS DESLIGADO - ultima posicao ha ${tempoDesde}: ${chegada}`; } }
               const cor = viaturasTrans.find((x:any)=>x.matricula===v.matricula)?.cor || 'Branco';
               if(filtroCor!=='Todas' && cor!==filtroCor) return null;
               const saidaPassou = (()=>{ if(!v.data_saida) return false; try{ const dt=new Date(String(v.data_saida)+'T'+String(v.hora_saida||'00:00')+':00'); return !isNaN(dt.getTime()) && dt.getTime()<Date.now(); }catch(e){ return false; } })(); // V1: saida com data passada
