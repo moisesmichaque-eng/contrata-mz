@@ -232,6 +232,10 @@ export default function ViajarReal(){
   // Como inDrive: Permitir - pede localizacao com Precise: On
   const pedirLocalizacaoViajante = () => { if(!iniciarWatchViajante()){ alert('Este telefone nao tem GPS'); return; } setPermissao('prompt'); navigator.geolocation.getCurrentPosition((pos:any)=>{ atualizarPosicaoViajante(pos); alert('Localizacao ativada! Agora vês os carros perto de ti + distancia + ETA a 90 km/h.'); },(err:any)=>{ setPermissao(err?.code===1?'denied':'prompt'); alert('Clica Permitir no aviso do telefone para ativares a localizacao.'); },{enableHighAccuracy:true, timeout:15000, maximumAge:0}); };
   useEffect(()=>{ carregarReais(); pedirGPS(); if(navigator.permissions) navigator.permissions.query({name:'geolocation' as any}).then((r:any)=>setPermissao(r.state)); const iv=setInterval(carregarReais, 15000); return ()=>{ clearInterval(iv); if(viajanteWatchIdRef.current!==null){ navigator.geolocation.clearWatch(viajanteWatchIdRef.current); viajanteWatchIdRef.current=null; } }; },[]);
+  const viaturasAprovadas = lista.filter((v:any)=>String(v.status||'').toUpperCase().includes('APROV'));
+  const corDaViatura = (v:any) => viaturasTrans.find((x:any)=>x.matricula===v.matricula)?.cor || 'Branco';
+  const viaturasAprovadasComPosicao = viaturasAprovadas.filter((v:any)=>v.lat!=null && v.lng!=null && (filtroRota==='Todas' || v.destino_atual===filtroRota) && (filtroCor==='Todas' || corDaViatura(v)===filtroCor));
+  const listaViajante = viaturasAprovadasComPosicao.sort((a:any,b:any)=>{ if(!posicaoViajanteEscolhida) return 0; const da=haversine(posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng,Number(a.lat),Number(a.lng)); const db=haversine(posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng,Number(b.lat),Number(b.lng)); return da-db; });
   // FASE 1 - Marcadores MAPA REAL - aqui 'lista' já existe, sem erro TDZ!
   useEffect(()=>{
     const L=(window as any).L; let m=leafletMapRef.current; if(!L) return; if(!m) m=garantirMapa(); if(!m) return; try{ m.invalidateSize(); }catch(e){}
@@ -242,7 +246,7 @@ export default function ViajarReal(){
       leafletMarcadoresRef.current.push(mk);
     }
     const repeticoesPosicao=new Map<string,number>();
-    const posicoesCarros=lista.filter((v:any)=>v.lat!=null && v.lng!=null).map((v:any)=>{
+    const posicoesCarros=listaViajante.map((v:any)=>{
       const latOriginal=Number(v.lat), lngOriginal=Number(v.lng);
       const chave=`${latOriginal},${lngOriginal}`;
       const repeticao=repeticoesPosicao.get(chave)||0;
@@ -255,7 +259,7 @@ export default function ViajarReal(){
       leafletMarcadoresRef.current.push(mk);
     });
     try{ const pts=[]; if(posicaoViajanteEscolhida) pts.push([posicaoViajanteEscolhida.lat, posicaoViajanteEscolhida.lng]); posicoesCarros.forEach((v:any)=>pts.push([v.latMapa,v.lngMapa])); if(pts.length>=2) m.fitBounds(pts, {padding:[40,40]}); else if(pts.length===1) m.setView(pts[0], 13); }catch(e){}
-  },[lista, posicaoViajanteEscolhida, origem, viaturasTrans]);
+  },[listaViajante, posicaoViajanteEscolhida, origem, viaturasTrans]);
   // TRANSPORTADOR - criar conta / login (local + sessao, como VENDER)
   const criarContaTrans = async () => {
     const nome=(formTrans.nome||'').trim(); const telN=normalizarTel(formTrans.tel); const pass=(formTrans.password||'').trim();
@@ -444,9 +448,6 @@ export default function ViajarReal(){
    const precoDaMinhaPos = (()=>{ if(origem==='Minha posição'){ if(!posicaoViajanteEscolhida) return null; return {kmGPS:rotaInfo.distEstrada, precoGPS:rotaInfo.precoPP, etaGPS:rotaInfo.etaMin}; } if(!passageiroPos || !CIDADES[destino]) return null; const dest=CIDADES[destino]; const a=CIDADES[origem]; if(!a) return null; const distGPSOrigem=haversine(passageiroPos.lat, passageiroPos.lng, a.lat, a.lng); if(distGPSOrigem<5){ const kmGPS=rotaInfo.distEstrada; return {kmGPS, precoGPS:Math.round(kmGPS*PRECO_POR_KM), etaGPS:Math.ceil(kmGPS/90*60)}; } const retaGPS=haversine(passageiroPos.lat, passageiroPos.lng, dest.lat, dest.lng); const retaCidade=haversine(a.lat, a.lng, dest.lat, dest.lng); const factor = rotaInfo.kmReal && retaCidade>0 ? (rotaInfo.distEstrada/retaCidade) : 1.7; const kmGPS=retaGPS*factor; return {kmGPS, precoGPS:Math.round(kmGPS*PRECO_POR_KM), etaGPS:Math.ceil(kmGPS/90*60)}; })();
   const timestampSaida = (v:any) => { if(!v.data_saida || !v.hora_saida) return null; const dt=new Date(String(v.data_saida)+'T'+String(v.hora_saida).slice(0,5)+':00'); return Number.isNaN(dt.getTime()) ? null : dt.getTime(); };
   const saidaAtiva = (v:any) => { const saida=timestampSaida(v); return Boolean(String(v.origem||'').trim() && String(v.destino||'').trim() && saida!==null && saida>Date.now()); };
-  const viaturasAprovadas = lista.filter((v:any)=> String(v.status||'').toUpperCase().includes('APROV'));
-  const viaturasAprovadasComPosicao = viaturasAprovadas.filter((v:any)=>v.lat!=null && v.lng!=null);
-  const listaViajante = viaturasAprovadasComPosicao.filter((v:any)=>filtroRota==='Todas' || v.destino_atual===filtroRota).sort((a:any,b:any)=>{ if(!posicaoViajanteEscolhida) return 0; const da=haversine(posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng,Number(a.lat),Number(a.lng)); const db=haversine(posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng,Number(b.lat),Number(b.lng)); return da-db; }); // V1: com GPS ligado, carros mais perto do viajante primeiro
   const reservarViagem = async () => {
     if(!nomePass || !telPass){ alert('Nome e Telefone do viajante'); return; }
     if(origem===destino){ alert('Origem e Destino nao podem ser iguais'); return; }
@@ -671,12 +672,12 @@ export default function ViajarReal(){
             <div className="grid grid-cols-2 sm:flex sm:flex-nowrap gap-2 mt-3 w-full min-w-0"><select value={filtroRota} onChange={e=>setFiltroRota(e.target.value)} className="border rounded px-2 sm:px-3 py-2 text-[11px] sm:text-[12px] w-full min-w-0 truncate"><option>Todas</option><option>Xai-Xai -&gt; Maputo</option><option>Maputo -&gt; Xai-Xai</option><option>Matola -&gt; Maputo</option></select><select value={filtroCor} onChange={e=>setFiltroCor(e.target.value)} className="border rounded px-2 sm:px-3 py-2 text-[11px] sm:text-[12px] w-full min-w-0 truncate"><option>Todas</option><option>Branco</option><option>Preto</option><option>Prateado</option><option>Vermelho</option><option>Azul</option></select></div>
             {reservas.filter((r:any)=>!passLogado || r.telPass===passLogado.tel).length>0 && (<div className="mt-3 border-t pt-2"><div className="font-bold text-[12px]">Minhas Reservas ({reservas.filter((r:any)=>!passLogado || r.telPass===passLogado.tel).length}) - {passLogado?.nome}</div>{reservas.filter((r:any)=>!passLogado || r.telPass===passLogado.tel).slice(0,5).map((r:any)=>(<div key={r.id} className="text-[11px] border rounded px-2 py-1 mt-1 flex justify-between"><span><b>{r.origem} -&gt; {r.destino}</b> - {r.numPass} pessoa(s) - {r.total}MT - {r.matricula} - {r.status}</span><span>{r.data}</span></div>))}</div>)}
           </div>
-          <div className="bg-white rounded-xl border p-6"><h3 className="font-bold text-[14px]">Mapa - Carros ONLINE</h3><p className="text-[11px] text-gray-500">Clica no ponto para ver o carro.</p><div className="flex gap-2 mt-2 flex-wrap items-center"><button onClick={()=>{ pedirLocalizacaoViajante(); carregarReais(); setTimeout(()=>{ garantirMapa(); }, 400); }} className="bg-[#0a66c2] text-white px-3 py-1 rounded-full text-[11px] font-bold">📍 Permitir localização / Atualizar Mapa</button><span className="text-[11px]">GPS: {permissao} | Carros no mapa: {lista.length}</span></div>{/* BASTIDORES - Precisao GPS escondida do viajante */}<div className="hidden sm:flex gap-3 mt-1 text-[11px]"><span>Azul = Tu</span><span>Vermelho = Viatura</span><span>Carrega no vermelho para ver motorista</span></div>
+          <div className="bg-white rounded-xl border p-6"><h3 className="font-bold text-[14px]">Mapa - Carros ONLINE</h3><p className="text-[11px] text-gray-500">Clica no ponto para ver o carro.</p><div className="flex gap-2 mt-2 flex-wrap items-center"><button onClick={()=>{ pedirLocalizacaoViajante(); carregarReais(); setTimeout(()=>{ garantirMapa(); }, 400); }} className="bg-[#0a66c2] text-white px-3 py-1 rounded-full text-[11px] font-bold">📍 Permitir localização / Atualizar Mapa</button><span className="text-[11px]">GPS: {permissao} | Carros no mapa: {listaViajante.length}</span></div>{/* BASTIDORES - Precisao GPS escondida do viajante */}<div className="hidden sm:flex gap-3 mt-1 text-[11px]"><span>Azul = Tu</span><span>Vermelho = Viatura</span><span>Carrega no vermelho para ver motorista</span></div>
             <div ref={mapaRef} className="w-full h-[380px] border rounded mt-3 z-0" style={{minHeight:380}}></div>
             
           </div>
           <div className="grid md:grid-cols-2 gap-3">
-            {listaViajante.length===0 && viaturasAprovadas.length===0 && (<div className="bg-white p-6 rounded-xl border text-center text-[13px] text-gray-500">Nenhuma viatura ONLINE / APROVADA - transportador deve submeter e dono aprovar, depois ligar GPS.</div>)}
+            {listaViajante.length===0 && (<div className="bg-white p-6 rounded-xl border text-center text-[13px] text-gray-500">Nenhuma viatura ONLINE / APROVADA - transportador deve submeter e dono aprovar, depois ligar GPS.</div>)}
             {listaViajante.map((v:any)=>{
               // V18: linha 1 = CHEGADA do carro ate ao viajante, NUNCA a rota.
               // A rota (km + preco) esta na linha de baixo. Antes, quando a origem nao era
@@ -686,8 +687,7 @@ export default function ViajarReal(){
               else if(origem==='Minha posição' && gpsComputadorImpreciso){ chegadaTxt="GPS do computador impreciso - escolhe a tua cidade em 'Onde estás?'"; }
               else if(!posicaoViajanteEscolhida || (origem==='Minha posição' && (permissao==='denied' || gpsTelefoneImpreciso))){ chegadaTxt='GPS impreciso - usa o telefone para ver a chegada do carro'; }
               else { const d=haversine(posicaoViajanteEscolhida.lat, posicaoViajanteEscolhida.lng, Number(v.lat), Number(v.lng)); const estrada=Math.max(0, d*1.35); const etaMin=Math.max(0, estrada/70*60); const chegada=d<0.05 ? 'Carro a 0 km de ti - já chegou' : `Carro a ${estrada.toFixed(1)} km de ti - chega em ~${formatarETA(etaMin)}`; if(v.gpsVivo){ chegadaTxt=`GPS LIGADO: ${chegada}`; } else { const atualizadoEm=v.ultima_atualizacao ? new Date(v.ultima_atualizacao).getTime() : NaN; const minutosDesde=Number.isFinite(atualizadoEm) ? Math.max(0,(Date.now()-atualizadoEm)/60000) : NaN; const tempoDesde=Number.isFinite(minutosDesde) ? (minutosDesde<1 ? 'menos de 1 min' : `${Math.floor(minutosDesde)} min`) : 'tempo desconhecido'; chegadaTxt=`GPS DESLIGADO - ultima posicao ha ${tempoDesde}: ${chegada}`; } }
-              const cor = viaturasTrans.find((x:any)=>x.matricula===v.matricula)?.cor || 'Branco';
-              if(filtroCor!=='Todas' && cor!==filtroCor) return null;
+              const cor = corDaViatura(v);
               return (
                 <div key={v.id} className="bg-white rounded-xl border p-4">
                   <div className="flex justify-between"><h4 className="font-bold text-[14px]">{v.matricula} - {v.carro}</h4><span className="hidden md:inline-flex text-[10px] px-2 py-1 rounded-full font-bold bg-green-100 text-green-700">{v.gpsVivo ? 'ONLINE' : 'APROVADA'}</span><span className={`md:hidden w-2.5 h-2.5 rounded-full shrink-0 ${v.gpsVivo ? 'bg-green-500' : 'bg-yellow-500'}`} title={v.displayStatus || v.status}></span></div>

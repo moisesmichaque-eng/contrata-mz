@@ -72,6 +72,23 @@ function textoClausulas(c:any){
   ];
 }
 
+function lerDadosContrato(registro:any){
+  let dados=registro?.dados;
+  if(typeof dados==='string') dados=JSON.parse(dados);
+  if(!dados || typeof dados!=='object' || Array.isArray(dados)) throw new Error('O campo dados do contrato não contém um objeto JSON válido.');
+  return {...dados, id:registro.id, tipo:registro.tipo, titulo:registro.titulo, created_at:registro.created_at};
+}
+
+function empacotarContrato(dados:any, incluirDataCriacao=false){
+  const payload:any = {
+    tipo:'contrato',
+    titulo:`Contrato ${dados.trab_prof||''} - ${dados.trab_nome||''}`.trim(),
+    dados:JSON.stringify(dados)
+  };
+  if(incluirDataCriacao) payload.created_at=new Date().toISOString();
+  return payload;
+}
+
 // Canvas de assinatura
 function AssinaturaPad({ label, nome, onChange }: any){
   const ref = useRef<any>(null);
@@ -147,15 +164,10 @@ export default function ContratosReal(){
     setContaId(cid);
     // SEGURANCA: sem login -> lista vazia, NAO mostra contratos dos outros
     if(!cid){ setLista([]); setCarregando(false); return; }
-    let { data, error } = await supabase.from('contratos').select('*').eq('conta_id', cid).order('created_at',{ascending:false});
-    if(error && String(error.message||'').includes('conta_id')){
-      // Tabela ainda sem conta_id - mostra aviso e carrega sem filtro para nao bloquear
-      alert('⚠️ Falta correr o SQL! Vai ao Supabase → SQL Editor → cola CONTRATOS-SQL-CORRIGIR-CONTA_ID.sql → RUN! A tabela ainda nao tem conta_id!');
-      const r2:any = await supabase.from('contratos').select('*').order('created_at',{ascending:false});
-      data = r2.data; error = null;
-    }
-    if(error) alert('Erro a carregar: '+error.message);
-    setLista((data as any)||[]);
+    const {data,error} = await supabase.from('contratos').select('id,tipo,titulo,dados,created_at').eq('dados->>conta_id',cid).order('created_at',{ascending:false});
+    if(error){ alert('Erro a carregar contratos: '+error.message); setLista([]); setCarregando(false); return; }
+    try{ setLista((data||[]).map((registro:any)=>lerDadosContrato(registro))); }
+    catch(e:any){ alert('Erro a ler os dados dos contratos: '+String(e?.message||e)); setLista([]); }
     setCarregando(false);
   };
 
@@ -166,11 +178,12 @@ export default function ContratosReal(){
       const idAssinar = params.get('assinar') || params.get('contrato');
       if(idAssinar){
         (async()=>{
-          const { data } = await supabase.from('contratos').select('*').eq('id', idAssinar).single();
-          if(data){ setAssinaturaDistancia(data); setModoAssinatura('distancia'); setMostrarForm(true); setClausulaAtiva(11); }
+          const { data, error } = await supabase.from('contratos').select('id,tipo,titulo,dados,created_at').eq('id', idAssinar).single();
+          if(error) throw error;
+          if(data){ setAssinaturaDistancia(lerDadosContrato(data)); setModoAssinatura('distancia'); setMostrarForm(true); setClausulaAtiva(11); }
         })();
       }
-    }catch(e){}
+    }catch(e:any){ alert('Erro ao carregar contrato para assinatura: '+String(e?.message||e)); }
     const profSel = localStorage.getItem('prof_selecionado_contrato');
     if(profSel){ try{ const p=JSON.parse(profSel); setForm(f=>({...f, trabNome:p.nome, trabTel:p.telefone||p.whatsapp, trabProf:p.profissao, tarefas: MODELO_TAREFAS[p.profissao]||MODELO_TAREFAS["Outros/Particular"]})); }catch(e){} }
     const lojaSessao = localStorage.getItem('loja_sessao');
@@ -345,7 +358,7 @@ export default function ContratosReal(){
       assinatura_contratado: { concordo:false, data: '', assinatura: '' },
       status: 'PENDENTE - Falta Contratado'
     };
-    const { data, error } = await supabase.from('contratos').insert([novo]).select().single();
+    const { data, error } = await supabase.from('contratos').insert([empacotarContrato(novo,true)]).select('id').single();
     if(error){ const message=String(error.message||error); const missing=message.match(/Could not find the '([^']+)' column/i)||message.match(/column ['\"]?([a-zA-Z0-9_]+)['\"]? does not exist/i); alert(missing ? `Coluna em falta "${missing[1]}": ${message}` : 'Erro: '+message); return; }
     const id = data?.id; if(!id){ alert('Erro: Supabase nao devolveu ID!'); return; }
     const link = `${window.location.origin}/?assinar=${id}`;
@@ -361,7 +374,9 @@ export default function ContratosReal(){
     if(!sigTrab){ alert('⚠️ Desenha a tua assinatura primeiro!'); return; }
     const id = assinaturaDistancia?.id;
     if(!id){ alert('Sem contrato para assinar!'); return; }
-    const { error } = await supabase.from('contratos').update({ assinatura_contratado: { concordo:true, data: new Date().toLocaleString('pt-MZ'), assinatura: sigTrab }, status: 'ASSINADO' }).eq('id', id);
+    const {id:_id, tipo:_tipo, titulo:_titulo, created_at:_createdAt, ...dadosContrato}=assinaturaDistancia;
+    const atualizado={...dadosContrato, assinatura_contratado:{...dadosContrato.assinatura_contratado, concordo:true, data:new Date().toLocaleString('pt-MZ'), assinatura:sigTrab}, status:'ASSINADO'};
+    const { error } = await supabase.from('contratos').update(empacotarContrato(atualizado)).eq('id', id);
     if(error){ alert('Erro: '+error.message); return; }
     alert('✅ Assinatura confirmada! Contrato ASSINADO pelos 2! O Contratante vai receber WhatsApp!');
     const msgEmp = `✅ ${assinaturaDistancia.trab_nome} assinou o CONTRATO ${assinaturaDistancia.trab_prof} - ID ${String(id).substring(0,8)}! Contrato ASSINADO pelos 2! Baixa o PDF!`;
@@ -404,9 +419,9 @@ export default function ContratosReal(){
       status: 'ASSINADO'
     };
     let res;
-    if(editId){ res = await supabase.from('contratos').update(novo).eq('id', editId).eq('conta_id', contaId); }
-    else { res = await supabase.from('contratos').insert([novo]); }
-    if(res.error){ const message=String(res.error.message||res.error); const missing=message.match(/Could not find the '([^']+)' column/i)||message.match(/column ['\"]?([a-zA-Z0-9_]+)['\"]? does not exist/i); if(missing) alert(`Coluna em falta "${missing[1]}": ${message}`); else if(message.includes('conta_id')) alert('⚠️ Falta correr o SQL CONTRATOS-SQL-CORRIGIR-CONTA_ID.sql no Supabase!'); else alert('Erro: '+message); setCarregando(false); return; }
+    if(editId){ res = await supabase.from('contratos').update(empacotarContrato(novo)).eq('id', editId).eq('dados->>conta_id', contaId); }
+    else { res = await supabase.from('contratos').insert([empacotarContrato(novo,true)]); }
+    if(res.error){ const message=String(res.error.message||res.error); const missing=message.match(/Could not find the '([^']+)' column/i)||message.match(/column ['\"]?([a-zA-Z0-9_]+)['\"]? does not exist/i); if(missing) alert(`Coluna em falta "${missing[1]}": ${message}`); else alert('Erro: '+message); setCarregando(false); return; }
     const pdfGerado=await baixarContratoFaturar({...novo,id:editId||undefined},false);
     if(!pdfGerado){ setCarregando(false); return; }
     const msgTrab='Olá, segue o contrato em PDF. Podes confirmar, por favor?';
@@ -418,7 +433,7 @@ export default function ContratosReal(){
 
   const apagar = async (id:any) => {
     if(!confirm('Apagar este contrato? Nao da para desfazer.')) return;
-    const { error } = await supabase.from('contratos').delete().eq('id', id).eq('conta_id', contaId);
+    const { error } = await supabase.from('contratos').delete().eq('id', id).eq('dados->>conta_id', contaId);
     if(error) alert('Erro: '+error.message); else carregarReais();
   };
 
