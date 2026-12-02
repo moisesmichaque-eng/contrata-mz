@@ -4,7 +4,7 @@
 // 1) PDF com 11 CLAUSULAS COMPLETAS (texto legal)
 // 2) ASSINATURA REAL - desenhar com dedo/mouse + nome + BI + data (nao so checkbox)
 // 3) CONTA REAL - sem conta_Date.now() - sem login nao cria nem ve contratos
-// 4) WHATSAPP - contratado + dono +258823832513 ao criar
+// 4) PDF direto + WhatsApp para o contratado ao criar
 // 5) VALIDACAO - BI 13 digitos, Tel 9 digitos (82-89), Valor > 0, Data inicio
 // 6) SEGURANCA - sem login lista = [] (nao mostra contratos dos outros)
 // 7) EDITAR / APAGAR / PESQUISAR
@@ -14,7 +14,6 @@ import { createClient } from '@supabase/supabase-js';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://bkwkulxuprpboozaehfh.supabase.co';
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.[STRIPPED 127 bytes].XXXX';
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON);
-const DONO_WPP = '258823832513';
 
 const normTel = (t:any) => String(t||'').replace(/\D/g,'').replace(/^258/,'');
 const isTelMZ = (t:any) => { const n=normTel(t); return n.length===9 && /^8[2-9]/.test(n); };
@@ -196,22 +195,138 @@ export default function ContratosReal(){
     return out;
   };
   // FASE 7: DOWNLOAD só PDF + WhatsApp! SEM EXCEL! Contrato só em PDF!
-  const baixarContratoFaturar = (c:any) => {
+  const baixarContratoFaturar = async (c:any, enviarWhatsApp=true) => {
     const id = c.id?.substring(0,8) || 'SEM-ID'; // FASE 7: Sem ID inventado! Se nao houver ID, mostra SEM-ID!
     const logo = getLogo(c);
     const anexosBaixo = getAnexosBaixo(c);
-    const claus = textoComEdicoes(c).map((txt:string)=>`<div class="clausula"><b>${txt}</b></div>`).join('');
-    const anexosHtml = anexosBaixo.length ? anexosBaixo.map(a=>`<div style="margin:8px 0"><b>📎 ${a.tipo}:</b> ${a.nome}<br>${a.data && a.data.startsWith('data:image') ? `<img src="${a.data}" style="max-width:300px;max-height:180px;border:1px solid #ddd"/>` : ''}</div>`).join('') : '<p>Sem anexos</p>';
-    const logoTopo = logo ? `<div style="display:flex;align-items:center;gap:12px"><img src="${logo}" style="max-height:70px;max-width:180px"/><div><h2 style="margin:0">CONTRATO ${c.trab_prof}</h2><p style="margin:0;font-size:11px">${c.emp_nome||''} - ${c.trab_nome||''}</p></div></div>` : `<h2>CONTRATO ${c.trab_prof}</h2>`;
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>CONTRATO ${c.trab_prof} - ID ${id}</title><style>body{font-family:Arial;max-width:850px;margin:20px auto;padding:20px;line-height:1.6;font-size:13px} .clausula{border:1px solid #e2e8f0;border-radius:8px;padding:14px;margin:12px 0;background:white} .sig{display:flex;gap:20px;margin-top:20px} .sig div{flex:1;text-align:center;border-top:2px solid #333;padding-top:8px} .sig img{max-width:220px;max-height:80px} .anexos-baixo{border-top:2px solid #1e2f4a;margin-top:20px;padding-top:10px}</style></head><body>${logoTopo}<p>Gerado em ${new Date().toLocaleString('pt-MZ')} - Contrata-MZ - ID ${id}</p>${claus}<div class="sig"><div>${c.assinatura_contratante?.assinatura?`<img src="${c.assinatura_contratante.assinatura}"/>`:''}<br><b>EMPREGADOR</b><br>${c.emp_nome} - BI ${c.emp_bi||'-'}<br>${c.assinatura_contratante?.data||''}</div><div>${c.assinatura_contratado?.assinatura?`<img src="${c.assinatura_contratado.assinatura}"/>`:''}<br><b>TRABALHADOR</b><br>${c.trab_nome} - BI ${c.trab_bi||'-'}<br>${c.assinatura_contratado?.data||''}</div></div><div class="anexos-baixo"><h3>📎 ANEXOS - EM BAIXO</h3>${anexosHtml}</div><p style="text-align:center;font-size:11px;color:#888">Contrata-MZ - Contrato 10 Clausulas + Assinaturas Reais</p></body></html>`;
-    // 1) DOWNLOAD PDF (HTML pronto para imprimir como PDF) - igual Faturar: Blob + a.download + a.click()
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = `Contrato ${c.trab_prof} - ID ${id} - ${c.trab_nome} - ASSINADO.html`; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(()=> URL.revokeObjectURL(url), 2000);
-    // FASE 7: SEM EXCEL! Contrato só em PDF! Removido o download CSV!
-    // 3) WHATSAPP AUTOMATICO para o CONTRATADO (numero do contratado) - conforme!
-    const msg = `Ola ${c.trab_nome}, segue em anexo o contrato ${c.trab_prof} - ${c.valor} MZN. Confirma por favor se estas de acordo.`;
-    setTimeout(()=> window.open(`https://wa.me/258${normTel(c.trab_tel)}?text=${encodeURIComponent(msg)}`, '_blank'), 700);
+    const prepararImagem = (src:string, maxWidth:number, maxHeight:number) => new Promise<any>((resolve,reject)=>{
+      const image = new Image();
+      image.onload = () => {
+        try{
+          const factor = Math.min(1, maxWidth/(image.naturalWidth||maxWidth), maxHeight/(image.naturalHeight||maxHeight));
+          const width = Math.max(1, Math.round((image.naturalWidth||maxWidth)*factor));
+          const height = Math.max(1, Math.round((image.naturalHeight||maxHeight)*factor));
+          const canvas = document.createElement('canvas'); canvas.width=width; canvas.height=height;
+          const context = canvas.getContext('2d'); if(!context) throw new Error('Nao foi possivel preparar uma imagem do contrato.');
+          context.fillStyle='#fff'; context.fillRect(0,0,width,height); context.drawImage(image,0,0,width,height);
+          const base64 = canvas.toDataURL('image/jpeg',0.9).split(',')[1]||'';
+          resolve({width,height,binary:atob(base64)});
+        }catch(error){ reject(error); }
+      };
+      image.onerror = () => reject(new Error('Nao foi possivel carregar uma imagem do contrato.'));
+      image.src = src;
+    });
+    const imagensPdf:any[] = [];
+    if(String(logo||'').startsWith('data:image')) imagensPdf.push({key:'logo',src:logo,maxWidth:180,maxHeight:70});
+    if(String(c.assinatura_contratante?.assinatura||'').startsWith('data:image')) imagensPdf.push({key:'assinaturaEmp',src:c.assinatura_contratante.assinatura,maxWidth:210,maxHeight:55});
+    if(String(c.assinatura_contratado?.assinatura||'').startsWith('data:image')) imagensPdf.push({key:'assinaturaTrab',src:c.assinatura_contratado.assinatura,maxWidth:210,maxHeight:55});
+    anexosBaixo.forEach((anexo:any,index:number)=>{ if(String(anexo.data||'').startsWith('data:image')) imagensPdf.push({key:`anexo${index}`,src:anexo.data,maxWidth:300,maxHeight:180}); });
+    const imagens = new Map<string,any>();
+    try{ for(const imagem of imagensPdf) imagens.set(imagem.key,await prepararImagem(imagem.src,imagem.maxWidth,imagem.maxHeight)); }
+    catch(error:any){ alert('Nao foi possivel gerar o PDF: '+String(error?.message||error)); return false; }
+
+    const paginas:any[] = [{content:'',images:{}}];
+    let paginaAtual=0;
+    let y=800;
+    const novaPagina = () => { paginas.push({content:'',images:{}}); paginaAtual++; y=800; };
+    const escapePdf = (value:any) => {
+      const winAnsi:Record<string,string> = {'€':'\x80','‚':'\x82','ƒ':'\x83','„':'\x84','…':'\x85','†':'\x86','‡':'\x87','ˆ':'\x88','‰':'\x89','Š':'\x8A','‹':'\x8B','Œ':'\x8C','Ž':'\x8E','‘':'\x91','’':'\x92','“':'\x93','”':'\x94','•':'\x95','–':'\x96','—':'\x97','˜':'\x98','™':'\x99','š':'\x9A','›':'\x9B','œ':'\x9C','ž':'\x9E','Ÿ':'\x9F'};
+      return String(value??'').replace(/\s+/g,' ').replace(/[€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g,char=>winAnsi[char]).replace(/[^\x20-\x7E\u00A0-\u00FF\x80-\x9F]/g,' ').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+    };
+    const escreverLinha = (value:any, bold=false, size=10, x=40) => {
+      if(y-size<42) novaPagina();
+      paginas[paginaAtual].content += `0 0 0 rg BT /${bold?'F2':'F1'} ${size} Tf 1 0 0 1 ${x} ${y} Tm (${escapePdf(value)}) Tj ET\n`;
+      y -= size+4;
+    };
+    const escreverParagrafo = (value:any, bold=false, size=10, x=40) => {
+      const text=String(value??'').replace(/\s+/g,' ').trim();
+      if(!text){ y-=4; return; }
+      const maxChars=Math.max(20,Math.floor((555-x)/(size*0.52)));
+      const words=text.split(' '); let line='';
+      words.forEach((word:string)=>{
+        if(line && (line+' '+word).length>maxChars){ escreverLinha(line,bold,size,x); line=word; }
+        else line=line ? line+' '+word : word;
+      });
+      if(line) escreverLinha(line,bold,size,x);
+    };
+    const desenharImagem = (key:string,x:number,yBase:number) => {
+      const image=imagens.get(key); if(!image) return;
+      const name=`Im${Object.keys(paginas[paginaAtual].images).length}`;
+      paginas[paginaAtual].images[name]=key;
+      paginas[paginaAtual].content += `q ${image.width} 0 0 ${image.height} ${x} ${yBase} cm /${name} Do Q\n`;
+    };
+    if(imagens.has('logo')) desenharImagem('logo',40,755);
+    const tituloX=imagens.has('logo')?235:40;
+    escreverParagrafo(`CONTRATO DE PRESTAÇÃO DE SERVIÇOS - ${c.trab_prof}`,true,14,tituloX);
+    escreverParagrafo(`${c.emp_nome||''} - ${c.trab_nome||''}`,false,9,tituloX);
+    escreverParagrafo(`Gerado em ${new Date().toLocaleString('pt-MZ')} - Contrata-MZ - ID ${id}`,false,9,tituloX);
+    y=Math.min(y,740);
+    paginas[paginaAtual].content += `0.5 0.5 0.5 RG 40 ${y} m 555 ${y} l S\n`; y-=14;
+    textoComEdicoes(c).forEach((texto:string)=>{
+      const separador=texto.indexOf(':');
+      if(separador<0){ escreverParagrafo(texto,true,10); }
+      else { escreverParagrafo(texto.slice(0,separador+1),true,10); escreverParagrafo(texto.slice(separador+1),false,10); }
+      y-=7;
+    });
+    if(y<190) novaPagina();
+    escreverParagrafo('ASSINATURAS',true,11);
+    const topoAssinaturas=y+3;
+    if(imagens.has('assinaturaEmp')) desenharImagem('assinaturaEmp',55,topoAssinaturas-62);
+    if(imagens.has('assinaturaTrab')) desenharImagem('assinaturaTrab',325,topoAssinaturas-62);
+    paginas[paginaAtual].content += `0.3 0.3 0.3 RG 40 ${topoAssinaturas-68} m 275 ${topoAssinaturas-68} l S 310 ${topoAssinaturas-68} m 555 ${topoAssinaturas-68} l S\n`;
+    paginas[paginaAtual].content += `0 0 0 rg BT /F2 9 Tf 1 0 0 1 105 ${topoAssinaturas-82} Tm (EMPREGADOR) Tj ET\nBT /F1 8 Tf 1 0 0 1 45 ${topoAssinaturas-96} Tm (${escapePdf(`${c.emp_nome} - BI ${c.emp_bi||'-'}`)}) Tj ET\nBT /F1 8 Tf 1 0 0 1 45 ${topoAssinaturas-108} Tm (${escapePdf(c.assinatura_contratante?.data||'')}) Tj ET\n`;
+    paginas[paginaAtual].content += `0 0 0 rg BT /F2 9 Tf 1 0 0 1 390 ${topoAssinaturas-82} Tm (TRABALHADOR) Tj ET\nBT /F1 8 Tf 1 0 0 1 315 ${topoAssinaturas-96} Tm (${escapePdf(`${c.trab_nome} - BI ${c.trab_bi||'-'}`)}) Tj ET\nBT /F1 8 Tf 1 0 0 1 315 ${topoAssinaturas-108} Tm (${escapePdf(c.assinatura_contratado?.data||'')}) Tj ET\n`;
+    y=topoAssinaturas-128;
+    y-=10;
+    escreverParagrafo('ANEXOS - EM BAIXO',true,11);
+    if(!anexosBaixo.length) escreverParagrafo('Sem anexos',false,10);
+    anexosBaixo.forEach((anexo:any,index:number)=>{
+      escreverParagrafo(`ANEXO ${anexo.tipo}: ${anexo.nome}`,false,10);
+      const imageKey=`anexo${index}`; const image=imagens.get(imageKey);
+      if(image){
+        if(y-image.height<42) novaPagina();
+        desenharImagem(imageKey,40,y-image.height);
+        y-=image.height+10;
+      }else y-=5;
+    });
+    escreverParagrafo('Contrata-MZ - Contrato 10 Clausulas + Assinaturas Reais',false,8);
+
+    const objetos:string[]=[];
+    const adicionarObjeto=(value:string)=>{ objetos.push(value); return objetos.length; };
+    const catalogoId=adicionarObjeto('');
+    const paginasId=adicionarObjeto('');
+    const fonteId=adicionarObjeto('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    const fonteNegritoId=adicionarObjeto('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    const idsImagem=new Map<string,number>();
+    imagens.forEach((image:any,key:string)=>{
+      idsImagem.set(key,adicionarObjeto(`<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.binary.length} >>\nstream\n${image.binary}\nendstream`));
+    });
+    const idsPagina:number[]=[];
+    paginas.forEach((pagina:any)=>{
+      const conteudoId=adicionarObjeto(`<< /Length ${pagina.content.length} >>\nstream\n${pagina.content}endstream`);
+      const imagensPagina=Object.keys(pagina.images).map(name=>`/${name} ${idsImagem.get(pagina.images[name])} 0 R`).join(' ');
+      const recursos=`/Font << /F1 ${fonteId} 0 R /F2 ${fonteNegritoId} 0 R >>${imagensPagina?` /XObject << ${imagensPagina} >>`:''}`;
+      idsPagina.push(adicionarObjeto(`<< /Type /Page /Parent ${paginasId} 0 R /MediaBox [0 0 595 842] /Resources << ${recursos} >> /Contents ${conteudoId} 0 R >>`));
+    });
+    objetos[catalogoId-1]=`<< /Type /Catalog /Pages ${paginasId} 0 R >>`;
+    objetos[paginasId-1]=`<< /Type /Pages /Kids [${idsPagina.map(pageId=>`${pageId} 0 R`).join(' ')}] /Count ${idsPagina.length} >>`;
+    let pdf='%PDF-1.4\n';
+    const offsets:number[]=[0];
+    for(let i=1;i<=objetos.length;i++){ offsets[i]=pdf.length; pdf+=`${i} 0 obj\n${objetos[i-1]}\nendobj\n`; }
+    const xref=pdf.length;
+    pdf+=`xref\n0 ${objetos.length+1}\n0000000000 65535 f \n`;
+    for(let i=1;i<=objetos.length;i++) pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+    pdf+=`trailer\n<< /Size ${objetos.length+1} /Root ${catalogoId} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    const bytes=new Uint8Array(pdf.length); for(let i=0;i<pdf.length;i++) bytes[i]=pdf.charCodeAt(i)&0xFF;
+    const blob=new Blob([bytes],{type:'application/pdf'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download=`Contrato ${c.trab_prof} - ID ${id} - ${c.trab_nome} - ASSINADO.pdf`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url),10000);
+    if(enviarWhatsApp){
+      const msg=`Ola ${c.trab_nome}, segue em anexo o contrato ${c.trab_prof} - ${c.valor} MZN. Confirma por favor se estas de acordo.`;
+      setTimeout(()=>window.open(`https://wa.me/258${normTel(c.trab_tel)}?text=${encodeURIComponent(msg)}`,'_blank'),700);
+    }
+    return true;
   };
 
   const gerarLinkDistancia = async () => {
@@ -270,6 +385,7 @@ export default function ContratosReal(){
   const toggleTarefa = (task:string) => { setTarefasSel(prev => prev.includes(task) ? prev.filter(x=>x!==task) : [...prev, task]); };
   const tarefasFinais = [...tarefasSel, ...(campoExtra.trim()? [`EXTRA: ${campoExtra.trim()}`]:[])];
   const handleCriarContrato = async () => {
+    if(!normTel(form.trabTel)){ alert('Preenche o telefone do Contratado para enviar pelo WhatsApp'); return; }
     // Usa tarefasFinais (selecionadas com TICK/X) - NAO muta o form! Mutar o form deixava a pagina branca!
     const err = validar();
     if(err){ alert('⚠️ '+err); return; }
@@ -291,12 +407,11 @@ export default function ContratosReal(){
     if(editId){ res = await supabase.from('contratos').update(novo).eq('id', editId).eq('conta_id', contaId); }
     else { res = await supabase.from('contratos').insert([novo]); }
     if(res.error){ if(String(res.error.message||'').includes('conta_id')) alert('⚠️ Falta correr o SQL CONTRATOS-SQL-CORRIGIR-CONTA_ID.sql no Supabase!'); else alert('Erro: '+res.error.message); setCarregando(false); return; }
-    // WHATSAPP - Contratado + Dono - em 1 clique
-    const msgTrab = `Ola ${form.trabNome}! Novo CONTRATO ${form.trabProf} - ${form.valor} MZN - Inicio ${form.dataInicio} - Local ${form.localTrab} - Contratante ${form.empNome} (${form.empTel}). Ja esta ASSINADO com as 2 assinaturas! Vou enviar o PDF.`;
-    const msgDono = `Novo CONTRATO criado! ${form.trabProf} - ${form.trabNome} (${form.trabTel}) - Contratante ${form.empNome} - Valor ${form.valor} MZN - Inicio ${form.dataInicio}.`;
-    window.open(`https://wa.me/258${normTel(form.trabTel)}?text=${encodeURIComponent(msgTrab)}`, '_blank');
-    setTimeout(()=> window.open(`https://wa.me/${DONO_WPP}?text=${encodeURIComponent(msgDono)}`, '_blank'), 600);
-    alert('✅ CONTRATO REAL CRIADO! Salvo no Supabase + WhatsApp aberto para Contratado e Dono!');
+    const pdfGerado=await baixarContratoFaturar({...novo,id:editId||undefined},false);
+    if(!pdfGerado){ setCarregando(false); return; }
+    const msgTrab='Olá, segue o contrato em PDF. Podes confirmar, por favor?';
+    window.open(`https://wa.me/258${normTel(form.trabTel)}?text=${encodeURIComponent(msgTrab)}`,'_blank');
+    alert('✅ CONTRATO REAL CRIADO! Salvo no Supabase + PDF descarregado + WhatsApp aberto para o Contratado!');
     setEditId(null); setSigEmp(''); setSigTrab(''); carregarReais();
     setCarregando(false);
   };
@@ -319,17 +434,7 @@ export default function ContratosReal(){
     setMostrarForm(true);
   };
 
-  const gerarPDF = (c:any) => {
-    const id = c.id?.substring(0,8) || 'SEM-ID'; // FASE 7: Sem ID inventado! Se nao houver ID, mostra SEM-ID!
-    const claus = textoComEdicoes(c).map((t,i)=>`<div class="clausula"><b>${t}</b></div>`).join('');
-    const anexosHtml = c.anexos ? Object.keys(c.anexos).map(k=>`<p>📎 ${k}: ${c.anexos[k]?.nome||'anexado'} ${c.anexos[k]?.data && c.anexos[k].data.startsWith('data:image') ? `<br><img src="${c.anexos[k].data}" style="max-width:300px;max-height:180px;border:1px solid #ddd"/>` : ''}</p>`).join('') : '';
-    const logoHtml = (c.logotipo || c.anexos?.['Logo Tipo / Empresa']?.data) ? `<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><img src="${c.logotipo || c.anexos['Logo Tipo / Empresa'].data}" style="max-height:70px;max-width:180px"/><div><h2 style="margin:0">CONTRATO ${c.trab_prof}</h2></div></div>` : '';
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>CONTRATO ${c.trab_prof} - ID ${id} - 10 CLAUSULAS</title><style>body{font-family:Arial;max-width:850px;margin:20px auto;padding:20px;line-height:1.6;color:#1a2a3a;font-size:13px;background:#f8fafc}.header{background:#1e2f4a;color:white;padding:18px 20px;border-radius:12px}.clausula{border:1px solid #e2e8f0;border-radius:8px;padding:14px;margin:12px 0;background:white}.sig{display:flex;gap:20px;margin-top:20px}.sig div{flex:1;text-align:center;border-top:2px solid #333;padding-top:8px}.sig img{max-width:220px;max-height:80px}</style></head><body><div class="header"><h1>CONTRATO DE PRESTAÇÃO DE SERVIÇOS - ${c.trab_prof} - ID ${id}</h1><p>Gerado em ${new Date().toLocaleString('pt-MZ')} - Contrata-MZ</p></div>${claus}<div class="clausula"><b>CLAUSULA 10 - ANEXOS:</b><br>${anexosHtml||'Sem anexos'}</div><div class="sig"><div>${c.assinatura_contratante?.assinatura?`<img src="${c.assinatura_contratante.assinatura}"/>`:''}<br><b>EMPREGADOR</b><br>${c.emp_nome} - BI ${c.emp_bi||'-'}<br>Data: ${c.assinatura_contratante?.data||''}</div><div>${c.assinatura_contratado?.assinatura?`<img src="${c.assinatura_contratado.assinatura}"/>`:''}<br><b>TRABALHADOR</b><br>${c.trab_nome} - BI ${c.trab_bi||'-'}<br>Data: ${c.assinatura_contratado?.data||''}</div></div><p style="text-align:center;font-size:11px;color:#888;margin-top:20px">Contrata-MZ - Contrato com 10 Clausulas + Assinaturas Reais</p></body></html>`;
-    const w = window.open('', '_blank'); if(w){ w.document.write(html); w.document.close(); setTimeout(()=>{ try{ w.print(); }catch(e){} }, 600); }
-    // WhatsApp com resumo
-    const msg = `Ola ${c.trab_nome}, segue em anexo o contrato ${c.trab_prof} - ${c.valor} MZN. Confirma por favor se estas de acordo.`;
-    setTimeout(()=> window.open(`https://wa.me/258${normTel(c.trab_tel)}?text=${encodeURIComponent(msg)}`, '_blank'), 800);
-  };
+  const gerarPDF = (c:any) => { void baixarContratoFaturar(c); };
 
   const filtrados = lista.filter(c => !pesquisa || (c.trab_nome||'').toLowerCase().includes(pesquisa.toLowerCase()) || (c.emp_nome||'').toLowerCase().includes(pesquisa.toLowerCase()) || (c.trab_prof||'').toLowerCase().includes(pesquisa.toLowerCase()));
 
@@ -421,12 +526,12 @@ export default function ContratosReal(){
                 {/* COL 3 - PREVIEW AO VIVO */}
                 <div className="bg-white border rounded-xl p-3">
                   <h4 className="font-bold text-[12px]">3 - PREVIEW DO CONTRATO - {form.trabProf.toUpperCase()} - {(Array.isArray(form.tarefas)?form.tarefas.length:0)} TAREFAS - VENDO O QUE ESTÁ A SER EDITADO</h4>
-                  <div className="mt-2 text-[11px] leading-relaxed max-h-[520px] overflow-auto border rounded-lg p-3 bg-white shadow-inner">
+                  <div className="mt-2 text-[11px] leading-relaxed max-h-[520px] overflow-auto">
                     {(anexos['Logo Tipo / Empresa']?.data || logoTipo) ? <div style={{display:'flex',alignItems:'center',gap:10}}><img src={anexos['Logo Tipo / Empresa']?.data || logoTipo} style={{maxHeight:70,maxWidth:180}} alt="logo" /><div><b style={{fontSize:13}}>CONTRATO {form.trabProf.toUpperCase()}</b><p style={{fontSize:10,margin:0,color:'#666'}}>{form.empNome||''} - {form.trabNome||''}</p></div></div> : <div style={{fontSize:10,color:'#999'}}>— Sem logo — Logo fica no topo superior esquerdo!</div>}
                     <p className="font-bold text-center text-[13px] mt-1 border-b pb-2">CONTRATO {form.trabProf.toUpperCase()} - 10 CLÁUSULAS</p>
                     <p className="mt-2"><b>DADOS (sem número):</b> {form.empNome||'[Contratante]'} BI {form.empBI||'-'} - NUIT {form.empNUIT||'-'} - {form.trabNome||'[Contratado]'} BI {form.trabBI||'-'} - NUIT {form.trabNUIT||'-'} - Tel {form.trabTel||'-'}</p>
                     <p className="mt-2"><b>1. TAREFAS ({tarefasSel.length}):</b></p>
-                    <ol className="ml-4 list-decimal">{tarefasSel.map((task:string,i:number)=> <li key={i} className="mt-1 bg-yellow-50 px-1 rounded">{task}</li>)}{campoExtra.trim() && <li className="mt-1 bg-yellow-100 px-1 rounded"><b>EXTRA:</b> {campoExtra}</li>}{tarefasSel.length===0 && <li>Nenhuma tarefa - seleciona em cima!</li>}</ol>
+                    <ol className="ml-4 list-decimal">{tarefasSel.map((task:string,i:number)=> <li key={i} className="mt-1">{task}</li>)}{campoExtra.trim() && <li className="mt-1"><b>EXTRA:</b> {campoExtra}</li>}{tarefasSel.length===0 && <li>Nenhuma tarefa - seleciona em cima!</li>}</ol>
                     <p className="mt-2"><b>2. HORÁRIO:</b> {form.horarioInicio} às {form.horarioFim} - {form.dias} - {form.dataInicio||'-'} - {form.localTrab||'-'}</p>
                     <p className="mt-2"><b>3. SALÁRIO:</b> {form.valor||'0'} MZN - Dia {form.diaPag} - {form.formaPag} - Prazo {form.prazo}</p>
                     <p className="mt-2"><b>4. ALIMENTAÇÃO:</b> {form.alimentacao}</p>
@@ -458,7 +563,7 @@ export default function ContratosReal(){
                 <p><b>Horário:</b> {contratoVer.horario_inicio} às {contratoVer.horario_fim} - {contratoVer.dias} - Início {contratoVer.data_inicio} - Local {contratoVer.local_trab}</p>
                 <p><b>Pagamento:</b> {contratoVer.valor} MZN - Dia {contratoVer.dia_pag} - {contratoVer.forma_pag} - Prazo {contratoVer.prazo}</p>
                 <p><b>Alimentação:</b> {contratoVer.alimentacao}</p>
-                <div className="bg-gray-50 p-3 rounded-lg"><b>11 Cláusulas Completas:</b>{textoClausulas(contratoVer).map((t,i)=><p key={i} className="mt-2">{t}</p>)}</div>
+                <div><b>11 Cláusulas Completas:</b>{textoClausulas(contratoVer).map((t,i)=>{ const sep=t.indexOf(':'); return <p key={i} className="mt-3"><b>{sep<0?t:t.slice(0,sep+1)}</b>{sep<0?'':' '+t.slice(sep+1)}</p>; })}</div>
                 <div><b>Assinaturas:</b><div className="flex gap-4 mt-2">{contratoVer.assinatura_contratante?.assinatura && <div><img src={contratoVer.assinatura_contratante.assinatura} style={{maxWidth:180,border:'1px solid #ddd'}}/><p>Contratante - {contratoVer.assinatura_contratante?.data}</p></div>}{contratoVer.assinatura_contratado?.assinatura && <div><img src={contratoVer.assinatura_contratado.assinatura} style={{maxWidth:180,border:'1px solid #ddd'}}/><p>Contratado - {contratoVer.assinatura_contratado?.data}</p></div>}</div></div>
               </div>
               <div className="flex gap-2 mt-4"><button onClick={()=>baixarContratoFaturar(contratoVer)} className="flex-1 bg-[#1e2f4a] text-white py-2 rounded-full text-[12px] font-bold">GERAR PDF 11 CLÁUSULAS + WHATSAPP</button><button onClick={()=>setContratoVer(null)} className="flex-1 border py-2 rounded-full text-[12px]">Fechar</button></div>
