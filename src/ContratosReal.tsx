@@ -60,9 +60,9 @@ function textoClausulas(c:any){
   return [
     `DADOS DAS PARTES (sem numero - nao conta como clausula): Contratante: ${c.emp_nome} - BI: ${c.emp_bi||'-'} - NUIT (opcional): ${c.emp_nuit||c.empNUIT||'-'} - Tel: ${c.emp_tel}. Contratado: ${c.trab_nome} - BI: ${c.trab_bi||'-'} - NUIT (opcional): ${c.trab_nuit||c.trabNUIT||'-'} - Tel: ${c.trab_tel} - Profissao: ${c.trab_prof}. Ambas as partes declaram que os dados acima sao verdadeiros e assumem responsabilidade legal pela veracidade dos mesmos.`,
     `CLAUSULA 1 - OBJETO E TAREFAS: O contratado compromete-se a realizar as seguintes tarefas: ${tarefas}. Qualquer tarefa fora desta lista so sera feita com acordo escrito das duas partes, com ajuste de valor e prazo.`,
-    `CLAUSULA 2 - HORARIO E LOCAL: Horario: ${c.horario_inicio} as ${c.horario_fim} - Dias: ${c.dias} - Data de inicio: ${c.data_inicio||'-'} - Local de trabalho: ${c.local_trab||c.emp_end||'-'} (casa do contratante se vazio). Alojamento e transporte: ${c.aloj_transp||c.alojTransp||'Se o trabalho for longe, o contratante garante transporte ou alojamento, ou paga subsidio de transporte.'}. Atrasos superiores a 30 minutos sem aviso devem ser comunicados por telefone/WhatsApp. Horas extra so com acordo previo.`,
+    `CLAUSULA 2 - HORARIO E LOCAL: Horario: ${c.horario_inicio} as ${c.horario_fim} - Dias: ${c.dias} - Data de inicio: ${c.data_inicio||'-'} - Local de trabalho: ${c.local_trab||c.emp_end||'-'} (casa do contratante se vazio). Atrasos superiores a 30 minutos sem aviso devem ser comunicados por telefone/WhatsApp. Horas extra so com acordo previo.`,
     `CLAUSULA 3 - SALARIO E PAGAMENTO: Valor total: ${c.valor} MZN - Dia de pagamento: dia ${c.dia_pag} - Forma: ${c.forma_pag} - Prazo: ${c.prazo}. O pagamento sera feito na forma combinada, com recibo / comprovativo M-Pesa / e-Mola. Em caso de atraso superior a 5 dias, o contratado pode suspender o trabalho ate receber, sem perda de direito ao valor.`,
-    `CLAUSULA 4 - ALIMENTACAO E ALOJAMENTO: ${c.alimentacao||'Conforme combinado'}. Se o contratante fornecer alimentacao, a mesma deve ser digna e em condicoes de higiene. Se nao fornecer, o contratado organiza a sua propria alimentacao, sem desconto no salario, salvo acordo escrito.`,
+    `CLAUSULA 4 - ALIMENTACAO E ALOJAMENTO: Alimentacao: ${c.alimentacao||'Conforme combinado'}. Alojamento e transporte: ${c.aloj_transp||c.alojTransp||'Se o trabalho for longe, o contratante garante transporte ou alojamento, ou paga subsidio de transporte.'}. Se o contratante fornecer alimentacao, a mesma deve ser digna e em condicoes de higiene. Se nao fornecer, o contratado organiza a sua propria alimentacao, sem desconto no salario, salvo acordo escrito.`,
     `CLAUSULA 5 - FOLGAS E FERIAS: O contratado tem direito a 1 dia de folga por semana, salvo acordo diferente. Feriados nacionais sao pagos. Ferias: apos 12 meses de trabalho continuo, o contratado tem direito a 30 dias de ferias pagas, ou compensacao proporcional se o contrato for menor.`,
     `CLAUSULA 6 - PERIODO EXPERIMENTAL: Os primeiros 15 dias sao periodo experimental. Durante este periodo, qualquer das partes pode terminar o contrato sem multa, pagando apenas os dias ja trabalhados. Apos este periodo, aplicam-se as regras da Clausula 9.`,
     `CLAUSULA 7 - DEVERES DO TRABALHADOR: Cumprir horario, executar tarefas com qualidade, cuidar das ferramentas e materiais, manter o local limpo, respeitar as regras de seguranca, nao faltar sem aviso, nao desviar material, guardar sigilo sobre informacoes da casa / obra.`,
@@ -336,9 +336,9 @@ export default function ContratosReal(){
     // Cria contrato como PENDENTE - falta assinatura do Contratado
     const novo:any = {
       conta_id: contaId, // FASE 7: Sem conta falsa! Se nao houver conta, bloqueia antes!
-      emp_nome: form.empNome, emp_bi: form.empBI, emp_nuit: form.empNUIT, empNUIT: form.empNUIT, emp_tel: normTel(form.empTel), emp_end: form.empEnd,
-      trab_nome: form.trabNome, trab_bi: form.trabBI, trab_nuit: form.trabNUIT, trabNUIT: form.trabNUIT, trab_tel: normTel(form.trabTel), trab_end: form.trabEnd, trab_prof: form.trabProf,
-      tarefas: tarefasFinais, horario_inicio: form.horarioInicio, horario_fim: form.horarioFim, dias: form.dias, data_inicio: form.dataInicio, local_trab: form.localTrab, aloj_transp: form.alojTransp, alojTransp: form.alojTransp,
+      emp_nome: form.empNome, emp_bi: form.empBI, emp_nuit: form.empNUIT, emp_tel: normTel(form.empTel), emp_end: form.empEnd,
+      trab_nome: form.trabNome, trab_bi: form.trabBI, trab_nuit: form.trabNUIT, trab_tel: normTel(form.trabTel), trab_end: form.trabEnd, trab_prof: form.trabProf,
+      tarefas: tarefasFinais, horario_inicio: form.horarioInicio, horario_fim: form.horarioFim, dias: form.dias, data_inicio: form.dataInicio, local_trab: form.localTrab, aloj_transp: form.alojTransp,
       valor: form.valor, dia_pag: form.diaPag, forma_pag: form.formaPag, prazo: form.prazo, alimentacao: form.alimentacao,
       clausulas: CLAUSULAS, anexos: anexos, logotipo: logoTipo,
       assinatura_contratante: { concordo:true, data: new Date().toLocaleString('pt-MZ'), assinatura: sigEmp },
@@ -346,7 +346,7 @@ export default function ContratosReal(){
       status: 'PENDENTE - Falta Contratado'
     };
     const { data, error } = await supabase.from('contratos').insert([novo]).select().single();
-    if(error){ alert('Erro: '+error.message); return; }
+    if(error){ const message=String(error.message||error); const missing=message.match(/Could not find the '([^']+)' column/i)||message.match(/column ['\"]?([a-zA-Z0-9_]+)['\"]? does not exist/i); alert(missing ? `Coluna em falta "${missing[1]}": ${message}` : 'Erro: '+message); return; }
     const id = data?.id; if(!id){ alert('Erro: Supabase nao devolveu ID!'); return; }
     const link = `${window.location.origin}/?assinar=${id}`;
     // Se estiver no localhost, usa o link do Vercel para o distante conseguir abrir!
@@ -392,10 +392,10 @@ export default function ContratosReal(){
     setCarregando(true);
     const novo:any = {
       conta_id: contaId,
-      emp_nome: form.empNome, emp_bi: form.empBI, emp_nuit: form.empNUIT, empNUIT: form.empNUIT, emp_tel: normTel(form.empTel), emp_end: form.empEnd,
-      trab_nome: form.trabNome, trab_bi: form.trabBI, trab_nuit: form.trabNUIT, trabNUIT: form.trabNUIT, trab_tel: normTel(form.trabTel), trab_end: form.trabEnd, trab_prof: form.trabProf,
+      emp_nome: form.empNome, emp_bi: form.empBI, emp_nuit: form.empNUIT, emp_tel: normTel(form.empTel), emp_end: form.empEnd,
+      trab_nome: form.trabNome, trab_bi: form.trabBI, trab_nuit: form.trabNUIT, trab_tel: normTel(form.trabTel), trab_end: form.trabEnd, trab_prof: form.trabProf,
       tarefas: tarefasFinais,
-      horario_inicio: form.horarioInicio, horario_fim: form.horarioFim, dias: form.dias, data_inicio: form.dataInicio, local_trab: form.localTrab, aloj_transp: form.alojTransp, alojTransp: form.alojTransp,
+      horario_inicio: form.horarioInicio, horario_fim: form.horarioFim, dias: form.dias, data_inicio: form.dataInicio, local_trab: form.localTrab, aloj_transp: form.alojTransp,
       valor: form.valor, dia_pag: form.diaPag, forma_pag: form.formaPag, prazo: form.prazo, alimentacao: form.alimentacao,
       clausulas: CLAUSULAS,
       anexos: anexos, logotipo: logoTipo,
@@ -406,7 +406,7 @@ export default function ContratosReal(){
     let res;
     if(editId){ res = await supabase.from('contratos').update(novo).eq('id', editId).eq('conta_id', contaId); }
     else { res = await supabase.from('contratos').insert([novo]); }
-    if(res.error){ if(String(res.error.message||'').includes('conta_id')) alert('⚠️ Falta correr o SQL CONTRATOS-SQL-CORRIGIR-CONTA_ID.sql no Supabase!'); else alert('Erro: '+res.error.message); setCarregando(false); return; }
+    if(res.error){ const message=String(res.error.message||res.error); const missing=message.match(/Could not find the '([^']+)' column/i)||message.match(/column ['\"]?([a-zA-Z0-9_]+)['\"]? does not exist/i); if(missing) alert(`Coluna em falta "${missing[1]}": ${message}`); else if(message.includes('conta_id')) alert('⚠️ Falta correr o SQL CONTRATOS-SQL-CORRIGIR-CONTA_ID.sql no Supabase!'); else alert('Erro: '+message); setCarregando(false); return; }
     const pdfGerado=await baixarContratoFaturar({...novo,id:editId||undefined},false);
     if(!pdfGerado){ setCarregando(false); return; }
     const msgTrab='Olá, segue o contrato em PDF. Podes confirmar, por favor?';
@@ -428,7 +428,7 @@ export default function ContratosReal(){
       empNome:c.emp_nome||'', empBI:c.emp_bi||'', empTel:c.emp_tel||'', empEnd:c.emp_end||'',
       trabNome:c.trab_nome||'', trabBI:c.trab_bi||'', trabTel:c.trab_tel||'', trabEnd:c.trab_end||'', trabProf:c.trab_prof||'Pedreiro',
       tarefas: c.tarefas||[], horarioInicio:c.horario_inicio||'06:00', horarioFim:c.horario_fim||'17:00', dias:c.dias||'', dataInicio:c.data_inicio||'', localTrab:c.local_trab||'',
-      valor:c.valor||'', diaPag:c.dia_pag||'05', formaPag:c.forma_pag||'M-Pesa', prazo:c.prazo||'', alimentacao:c.alimentacao||'',
+      valor:c.valor||'', diaPag:c.dia_pag||'05', formaPag:c.forma_pag||'M-Pesa', prazo:c.prazo||'', alimentacao:c.alimentacao||'', alojTransp:c.aloj_transp||c.alojTransp||'',
     });
     setSigEmp(c.assinatura_contratante?.assinatura||''); setSigTrab(c.assinatura_contratado?.assinatura||''); setAnexos(c.anexos||{}); setLogoTipo(c.logotipo||''); setTarefasSel(Array.isArray(c.tarefas)? c.tarefas : []); setCampoExtra('');
     setMostrarForm(true);
@@ -544,7 +544,7 @@ export default function ContratosReal(){
                     <div className="mt-3 border-t pt-2"><b>ANEXOS:</b>{Object.keys(anexos).length===0 ? <span> Sem anexos</span> : Object.keys(anexos).map(k=> <p key={k}>📎 {k}: {anexos[k].nome}</p>)}</div>
                     <div className="mt-3"><b>ASSINATURAS:</b><p>Contratante: {sigEmp?'✅ Desenhada':'⚠️ Falta'}</p><p>Contratado: {sigTrab?'✅ Desenhada':'⚠️ Falta'}</p></div>
                   </div>
-                  <button onClick={()=>{ const c:any={ emp_nome:form.empNome, emp_bi:form.empBI, emp_nuit:form.empNUIT, empNUIT:form.empNUIT, emp_tel:form.empTel, emp_end:form.empEnd, trab_nome:form.trabNome, trab_bi:form.trabBI, trab_nuit:form.trabNUIT, trabNUIT:form.trabNUIT, trab_tel:form.trabTel, trab_end:form.trabEnd, trab_prof:form.trabProf, tarefas: [...tarefasSel, ...(campoExtra.trim()? [`EXTRA: ${campoExtra.trim()}`]:[])], horario_inicio:form.horarioInicio, horario_fim:form.horarioFim, dias:form.dias, data_inicio:form.dataInicio, local_trab:form.localTrab, valor:form.valor, dia_pag:form.diaPag, forma_pag:form.formaPag, prazo:form.prazo, alimentacao:form.alimentacao, anexos:anexos, logotipo:logoTipo, assinatura_contratante:{assinatura:sigEmp}, assinatura_contratado:{assinatura:sigTrab} }; baixarContratoFaturar(c); }} className="w-full bg-[#c9a227] text-white py-2.5 rounded-full text-[12px] font-bold mt-3">PDF FINAL</button>
+                  <button onClick={()=>{ const c:any={ emp_nome:form.empNome, emp_bi:form.empBI, emp_nuit:form.empNUIT, empNUIT:form.empNUIT, emp_tel:form.empTel, emp_end:form.empEnd, trab_nome:form.trabNome, trab_bi:form.trabBI, trab_nuit:form.trabNUIT, trabNUIT:form.trabNUIT, trab_tel:form.trabTel, trab_end:form.trabEnd, trab_prof:form.trabProf, tarefas: [...tarefasSel, ...(campoExtra.trim()? [`EXTRA: ${campoExtra.trim()}`]:[])], horario_inicio:form.horarioInicio, horario_fim:form.horarioFim, dias:form.dias, data_inicio:form.dataInicio, local_trab:form.localTrab, aloj_transp:form.alojTransp, valor:form.valor, dia_pag:form.diaPag, forma_pag:form.formaPag, prazo:form.prazo, alimentacao:form.alimentacao, anexos:anexos, logotipo:logoTipo, assinatura_contratante:{assinatura:sigEmp}, assinatura_contratado:{assinatura:sigTrab} }; baixarContratoFaturar(c); }} className="w-full bg-[#c9a227] text-white py-2.5 rounded-full text-[12px] font-bold mt-3">PDF FINAL</button>
                 </div>
               </div>
               <div className="p-4 border-t flex gap-2"><button onClick={handleCriarContrato} disabled={carregando} className="flex-1 bg-[#1e2f4a] text-white py-2.5 rounded-full text-[12px] font-bold">{carregando?'Salvando...':(editId?'GUARDAR ALTERAÇÕES':'CRIAR CONTRATO REAL + WHATSAPP')}</button></div>
