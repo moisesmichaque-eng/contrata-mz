@@ -246,21 +246,40 @@ export default function ContratosReal(){
       const winAnsi:Record<string,string> = {'€':'\x80','‚':'\x82','ƒ':'\x83','„':'\x84','…':'\x85','†':'\x86','‡':'\x87','ˆ':'\x88','‰':'\x89','Š':'\x8A','‹':'\x8B','Œ':'\x8C','Ž':'\x8E','‘':'\x91','’':'\x92','“':'\x93','”':'\x94','•':'\x95','–':'\x96','—':'\x97','˜':'\x98','™':'\x99','š':'\x9A','›':'\x9B','œ':'\x9C','ž':'\x9E','Ÿ':'\x9F'};
       return String(value??'').replace(/\s+/g,' ').replace(/[€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g,char=>winAnsi[char]).replace(/[^\x20-\x7E\u00A0-\u00FF\x80-\x9F]/g,' ').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
     };
-    const escreverLinha = (value:any, bold=false, size=10, x=40) => {
+    const escreverLinha = (value:any, bold=false, size=10, x=40, wordSpacing=0) => {
       if(y-size<42) novaPagina();
-      paginas[paginaAtual].content += `0 0 0 rg BT /${bold?'F2':'F1'} ${size} Tf 1 0 0 1 ${x} ${y} Tm (${escapePdf(value)}) Tj ET\n`;
+      paginas[paginaAtual].content += `0 0 0 rg BT /${bold?'F2':'F1'} ${size} Tf 1 0 0 1 ${x} ${y} Tm ${wordSpacing.toFixed(3)} Tw (${escapePdf(value)}) Tj 0 Tw ET\n`;
       y -= size+4;
+    };
+    const quebrarTexto = (value:any, maxChars:number) => {
+      const words=String(value??'').replace(/\s+/g,' ').trim().split(' ');
+      const lines:string[]=[]; let line='';
+      words.forEach((word:string)=>{
+        if(line && (line+' '+word).length>maxChars){ lines.push(line); line=word; }
+        else line=line ? line+' '+word : word;
+      });
+      if(line) lines.push(line);
+      return lines;
     };
     const escreverParagrafo = (value:any, bold=false, size=10, x=40) => {
       const text=String(value??'').replace(/\s+/g,' ').trim();
       if(!text){ y-=4; return; }
       const maxChars=Math.max(20,Math.floor((555-x)/(size*0.52)));
-      const words=text.split(' '); let line='';
-      words.forEach((word:string)=>{
-        if(line && (line+' '+word).length>maxChars){ escreverLinha(line,bold,size,x); line=word; }
-        else line=line ? line+' '+word : word;
+      const lines=quebrarTexto(text,maxChars);
+      lines.forEach((line:string,index:number)=>{
+        const spaces=(line.match(/ /g)||[]).length;
+        const wordSpacing=index<lines.length-1 && spaces
+          ? Math.max(0,((555-x)-(line.length*size*0.52))/spaces)
+          : 0;
+        escreverLinha(line,bold,size,x,wordSpacing);
       });
-      if(line) escreverLinha(line,bold,size,x);
+    };
+    const escreverCentralizado = (value:any, bold=false, size=9) => {
+      const maxChars=Math.max(20,Math.floor(515/(size*0.52)));
+      quebrarTexto(value,maxChars).forEach((line:string)=>{
+        const textWidth=line.length*size*0.52;
+        escreverLinha(line,bold,size,40+Math.max(0,(515-textWidth)/2));
+      });
     };
     const desenharImagem = (key:string,x:number,yBase:number) => {
       const image=imagens.get(key); if(!image) return;
@@ -302,7 +321,14 @@ export default function ContratosReal(){
         y-=image.height+10;
       }else y-=5;
     });
-    escreverParagrafo('Contrata-MZ - Contrato 10 Clausulas + Assinaturas Reais',false,8);
+    const textoRodape=`Contrato de ${c.trab_prof||''} entre ${c.emp_nome||''} e o ${c.trab_nome||''}, elaborado por Wezha-Totshe.`;
+    const linhasRodape=quebrarTexto(textoRodape,Math.max(20,Math.floor(515/(8*0.52)))).length;
+    if(y-(13+6+1+18+linhasRodape*12)<42) novaPagina();
+    escreverCentralizado(`Gerado em ${new Date().toLocaleString('pt-MZ')}`,false,9);
+    y-=6;
+    paginas[paginaAtual].content += `0.5 0.5 0.5 RG 40 ${y} m 555 ${y} l S\n`;
+    y-=18;
+    escreverCentralizado(textoRodape,false,8);
 
     const objetos:string[]=[];
     const adicionarObjeto=(value:string)=>{ objetos.push(value); return objetos.length; };
@@ -540,9 +566,9 @@ export default function ContratosReal(){
                 {/* COL 3 - PREVIEW AO VIVO */}
                 <div className="bg-white border rounded-xl p-3">
                   <h4 className="font-bold text-[12px]">3 - PREVIEW DO CONTRATO - {form.trabProf.toUpperCase()} - {(Array.isArray(form.tarefas)?form.tarefas.length:0)} TAREFAS - VENDO O QUE ESTÁ A SER EDITADO</h4>
-                  <div className="mt-2 text-[11px] leading-relaxed max-h-[520px] overflow-auto">
+                  <div className="mt-2 text-[11px] leading-relaxed max-h-[520px] overflow-auto" style={{textAlign:'justify'}}>
                     {(anexos['Logo Tipo / Empresa']?.data || logoTipo) ? <div style={{display:'flex',alignItems:'center',gap:10}}><img src={anexos['Logo Tipo / Empresa']?.data || logoTipo} style={{maxHeight:70,maxWidth:180}} alt="logo" /><div><b style={{fontSize:13}}>CONTRATO {form.trabProf.toUpperCase()}</b><p style={{fontSize:10,margin:0,color:'#666'}}>{form.empNome||''} - {form.trabNome||''}</p></div></div> : <div style={{fontSize:10,color:'#999'}}>— Sem logo — Logo fica no topo superior esquerdo!</div>}
-                    <p className="font-bold text-center text-[13px] mt-1 border-b pb-2">CONTRATO {form.trabProf.toUpperCase()} - 10 CLÁUSULAS</p>
+                    <p className="font-bold text-[13px] mt-1 border-b pb-2">CONTRATO {form.trabProf.toUpperCase()} - 10 CLÁUSULAS</p>
                     <p className="mt-2"><b>DADOS (sem número):</b> {form.empNome||'[Contratante]'} BI {form.empBI||'-'} - NUIT {form.empNUIT||'-'} - {form.trabNome||'[Contratado]'} BI {form.trabBI||'-'} - NUIT {form.trabNUIT||'-'} - Tel {form.trabTel||'-'}</p>
                     <p className="mt-2"><b>1. TAREFAS ({tarefasSel.length}):</b></p>
                     <ol className="ml-4 list-decimal">{tarefasSel.map((task:string,i:number)=> <li key={i} className="mt-1">{task}</li>)}{campoExtra.trim() && <li className="mt-1"><b>EXTRA:</b> {campoExtra}</li>}{tarefasSel.length===0 && <li>Nenhuma tarefa - seleciona em cima!</li>}</ol>
@@ -570,7 +596,7 @@ export default function ContratosReal(){
           <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-auto p-6">
               <div className="flex justify-between"><h3 className="font-bold">Contrato {contratoVer.trab_prof} - {contratoVer.trab_nome} - 10 Cláusulas</h3><button onClick={()=>setContratoVer(null)} className="text-2xl">×</button></div>
-              <div className="mt-4 space-y-3 text-[12px]">
+              <div className="mt-4 space-y-3 text-[12px]" style={{textAlign:'justify'}}>
                 <p><b>Contratante:</b> {contratoVer.emp_nome} - {contratoVer.emp_tel} - BI {contratoVer.emp_bi}</p>
                 <p><b>Contratado:</b> {contratoVer.trab_nome} - {contratoVer.trab_tel} - {contratoVer.trab_prof}</p>
                 <p><b>Tarefas:</b> {Array.isArray(contratoVer.tarefas)?contratoVer.tarefas.join(', '):contratoVer.tarefas}</p>
