@@ -58,7 +58,7 @@ const TIPOS_ANEXO = ["Foto BI Contratante","Foto BI Contratado","Foto do local",
 function textoClausulas(c:any){
   const tarefas = Array.isArray(c.tarefas)? c.tarefas.join(', ') : (c.tarefas||'');
   return [
-    `DADOS DAS PARTES (sem numero - nao conta como clausula): Contratante: ${c.emp_nome} - BI: ${c.emp_bi||'-'} - NUIT (opcional): ${c.emp_nuit||c.empNUIT||'-'} - Tel: ${c.emp_tel}. Contratado: ${c.trab_nome} - BI: ${c.trab_bi||'-'} - NUIT (opcional): ${c.trab_nuit||c.trabNUIT||'-'} - Tel: ${c.trab_tel} - Profissao: ${c.trab_prof}. Ambas as partes declaram que os dados acima sao verdadeiros e assumem responsabilidade legal pela veracidade dos mesmos.`,
+    `DADOS DAS PARTES (sem numero - nao conta como clausula): Contratante: ${c.emp_nome} - BI/NUEL: ${c.emp_bi||'-'} - NUIT (opcional): ${c.emp_nuit||c.empNUIT||'-'} - Tel: ${c.emp_tel}. Contratado: ${c.trab_nome} - BI: ${c.trab_bi||'-'} - NUIT (opcional): ${c.trab_nuit||c.trabNUIT||'-'} - Tel: ${c.trab_tel} - Profissao: ${c.trab_prof}. Ambas as partes declaram que os dados acima sao verdadeiros e assumem responsabilidade legal pela veracidade dos mesmos.`,
     `CLAUSULA 1 - OBJETO E TAREFAS: O contratado compromete-se a realizar as seguintes tarefas: ${tarefas}. Qualquer tarefa fora desta lista so sera feita com acordo escrito das duas partes, com ajuste de valor e prazo.`,
     `CLAUSULA 2 - HORARIO E LOCAL: Horario: ${c.horario_inicio} as ${c.horario_fim} - Dias: ${c.dias} - Data de inicio: ${c.data_inicio||'-'} - Local de trabalho: ${c.local_trab||c.emp_end||'-'} (casa do contratante se vazio). Atrasos superiores a 30 minutos sem aviso devem ser comunicados por telefone/WhatsApp. Horas extra so com acordo previo.`,
     `CLAUSULA 3 - SALARIO E PAGAMENTO: Valor total: ${c.valor} MZN - Dia de pagamento: dia ${c.dia_pag} - Forma: ${c.forma_pag} - Prazo: ${c.prazo}. O pagamento sera feito na forma combinada, com recibo / comprovativo M-Pesa / e-Mola. Em caso de atraso superior a 5 dias, o contratado pode suspender o trabalho ate receber, sem perda de direito ao valor.`,
@@ -287,7 +287,7 @@ export default function ContratosReal(){
     if(imagens.has('assinaturaEmp')) desenharImagem('assinaturaEmp',55,topoAssinaturas-62);
     if(imagens.has('assinaturaTrab')) desenharImagem('assinaturaTrab',325,topoAssinaturas-62);
     paginas[paginaAtual].content += `0.3 0.3 0.3 RG 40 ${topoAssinaturas-68} m 275 ${topoAssinaturas-68} l S 310 ${topoAssinaturas-68} m 555 ${topoAssinaturas-68} l S\n`;
-    paginas[paginaAtual].content += `0 0 0 rg BT /F2 9 Tf 1 0 0 1 105 ${topoAssinaturas-82} Tm (EMPREGADOR) Tj ET\nBT /F1 8 Tf 1 0 0 1 45 ${topoAssinaturas-96} Tm (${escapePdf(`${c.emp_nome} - BI ${c.emp_bi||'-'}`)}) Tj ET\nBT /F1 8 Tf 1 0 0 1 45 ${topoAssinaturas-108} Tm (${escapePdf(c.assinatura_contratante?.data||'')}) Tj ET\n`;
+    paginas[paginaAtual].content += `0 0 0 rg BT /F2 9 Tf 1 0 0 1 105 ${topoAssinaturas-82} Tm (EMPREGADOR) Tj ET\nBT /F1 8 Tf 1 0 0 1 45 ${topoAssinaturas-96} Tm (${escapePdf(`${c.emp_nome} - BI/NUEL ${c.emp_bi||'-'}`)}) Tj ET\nBT /F1 8 Tf 1 0 0 1 45 ${topoAssinaturas-108} Tm (${escapePdf(c.assinatura_contratante?.data||'')}) Tj ET\n`;
     paginas[paginaAtual].content += `0 0 0 rg BT /F2 9 Tf 1 0 0 1 390 ${topoAssinaturas-82} Tm (TRABALHADOR) Tj ET\nBT /F1 8 Tf 1 0 0 1 315 ${topoAssinaturas-96} Tm (${escapePdf(`${c.trab_nome} - BI ${c.trab_bi||'-'}`)}) Tj ET\nBT /F1 8 Tf 1 0 0 1 315 ${topoAssinaturas-108} Tm (${escapePdf(c.assinatura_contratado?.data||'')}) Tj ET\n`;
     y=topoAssinaturas-128;
     y-=10;
@@ -388,7 +388,6 @@ export default function ContratosReal(){
     if(!form.empNome.trim() || !form.trabNome.trim()) return 'Preenche Contratante e Contratado.';
     if(!isTelMZ(form.empTel)) return 'Tel Contratante invalido! Tem de ser 9 digitos a comecar por 82-89. Ex: 841234567';
     if(!isTelMZ(form.trabTel)) return 'Tel Contratado invalido! Tem de ser 9 digitos a comecar por 82-89.';
-    if(form.empBI && !isBI(form.empBI)) return 'BI/NUIT Contratante: BI tem de ter 13 digitos. Se e NUIT, deixa vazio ou usa 9 digitos.';
     if(form.trabBI && !isBI(form.trabBI)) return 'BI Contratado invalido! Tem de ter 13 digitos. Ex: 1101012345678';
     if(!form.valor || Number(form.valor) <= 0) return 'Valor tem de ser maior que 0. Ex: 7500';
     if(!form.dataInicio) return 'Escolhe a Data de Inicio.';
@@ -482,8 +481,8 @@ export default function ContratosReal(){
                   <div className="mt-3">
                     {clausulaAtiva===1 && (
                       <div className="grid grid-cols-2 gap-2">
-                        <div><label className="text-[11px] font-bold">Contratante Nome *</label><input value={form.empNome} onChange={e=>setForm({...form, empNome:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome real" /></div>
-                        <div><label className="text-[11px] font-bold">BI Contratante (13 digitos)</label><input value={form.empBI} onChange={e=>setForm({...form, empBI:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="1101012345678" /></div>
+                        <div><label className="text-[11px] font-bold">Nome do Contratante / Empresa *</label><input value={form.empNome} onChange={e=>setForm({...form, empNome:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome real" /></div>
+                        <div><label className="text-[11px] font-bold">BI / NUEL do Contratante</label><input value={form.empBI} onChange={e=>setForm({...form, empBI:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="BI 1101012345678 ou NUEL 123456789" /></div>
                         <div><label className="text-[11px] font-bold">NUIT Contratante (opcional)</label><input value={form.empNUIT} onChange={e=>setForm({...form, empNUIT:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="NUIT - opcional" /></div>                         <div><label className="text-[11px] font-bold">Tel Contratante * (9 digitos)</label><input value={form.empTel} onChange={e=>setForm({...form, empTel:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="841234567" /></div>
                         <div><label className="text-[11px] font-bold">Contratado Nome *</label><input value={form.trabNome} onChange={e=>setForm({...form, trabNome:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome real" /></div>
                         <div><label className="text-[11px] font-bold">BI Contratado * (13 digitos)</label><input value={form.trabBI} onChange={e=>setForm({...form, trabBI:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="1101012345678" /></div>
