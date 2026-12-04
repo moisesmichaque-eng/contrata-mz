@@ -79,49 +79,45 @@ function dadosContratante(c:any){
 
 function dadosContratanteDoFormulario(form:any){
   const empresa=form.tipoContratante==='empresa';
-  const nome=empresa ? form.nomeEmpresa : form.nomeContratante;
-  const telefone=empresa ? form.telefoneEmpresa : form.telefone;
-  const endereco=empresa ? form.enderecoFisico : form.endereco;
-  const email=empresa ? form.enderecoEletronico : form.email;
   return {
     tipo_contratante:form.tipoContratante,
     nome_contratante:empresa ? '' : form.nomeContratante,
     bi:empresa ? '' : form.bi,
     nuel:empresa ? form.nuel : '',
     nuit:form.nuit,
-    telefone:empresa ? '' : form.telefone,
+    telefone:empresa ? '' : normTel(form.telefone),
     endereco:empresa ? '' : form.endereco,
     email:empresa ? '' : form.email,
     nome_empresa:empresa ? form.nomeEmpresa : '',
     endereco_fisico:empresa ? form.enderecoFisico : '',
     endereco_eletronico:empresa ? form.enderecoEletronico : '',
-    telefone_empresa:empresa ? form.telefoneEmpresa : '',
-    nome_representante:empresa ? form.nomeRepresentante : '',
-    emp_nome:nome,
-    emp_bi:empresa ? form.nuel : form.bi,
-    emp_nuit:form.nuit,
-    empNUIT:form.nuit,
-    emp_tel:telefone,
-    emp_end:endereco,
-    emp_email:email
+    telefone_empresa:empresa ? normTel(form.telefoneEmpresa) : '',
+    nome_representante:empresa ? form.nomeRepresentante : ''
   };
 }
 
 function lerDadosContrato(registro:any){
   let dados=registro?.dados;
   if(typeof dados==='string') dados=JSON.parse(dados);
+  if(dados===undefined || dados===null) dados=registro;
   if(!dados || typeof dados!=='object' || Array.isArray(dados)) throw new Error('O campo dados do contrato não contém um objeto JSON válido.');
-  return {...dados, id:registro.id, tipo:registro.tipo, titulo:registro.titulo, created_at:registro.created_at};
-}
-
-function empacotarContrato(dados:any, incluirDataCriacao=false){
-  const payload:any = {
-    tipo:'contrato',
-    titulo:`Contrato ${dados.trab_prof||''} - ${dados.trab_nome||''}`.trim(),
-    dados:JSON.stringify(dados)
+  const nome=dados.nome_empresa||dados.nome_contratante||dados.emp_nome||'';
+  const telefone=dados.telefone_empresa||dados.telefone||dados.emp_tel||'';
+  const endereco=dados.endereco_fisico||dados.endereco||dados.emp_end||'';
+  return {
+    ...dados,
+    emp_nome:dados.emp_nome||nome,
+    emp_bi:dados.emp_bi||dados.bi||dados.nuel||'',
+    emp_nuit:dados.emp_nuit||dados.nuit||'',
+    empNUIT:dados.empNUIT||dados.nuit||'',
+    emp_tel:dados.emp_tel||telefone,
+    emp_end:dados.emp_end||endereco,
+    emp_email:dados.emp_email||dados.endereco_eletronico||dados.email||'',
+    id:registro.id,
+    tipo:registro.tipo,
+    titulo:registro.titulo,
+    created_at:registro.created_at
   };
-  if(incluirDataCriacao) payload.created_at=new Date().toISOString();
-  return payload;
 }
 
 // Canvas de assinatura
@@ -165,12 +161,10 @@ export default function ContratosReal(){
   const [mostrarForm, setMostrarForm] = useState(true); // FASE 5: Primeira pagina JA e o criador! Sem 2 paineis!
   const [contratoVer, setContratoVer] = useState<any>(null);
   const [pesquisa, setPesquisa] = useState('');
-  const [mostrarMeus, setMostrarMeus] = useState(false);
   const [modoAssinatura, setModoAssinatura] = useState<'presencial'|'distancia'>('presencial');
   const [linkAssinatura, setLinkAssinatura] = useState('');
   const [assinaturaDistancia, setAssinaturaDistancia] = useState<any>(null); // Contrato a assinar via link ?assinar=ID // Página livre: sem lista Meus Contratos.
   const [editId, setEditId] = useState<any>(null);
-  const [contaId, setContaId] = useState<any>(null);
   const [sigEmp, setSigEmp] = useState('');
   const [sigTrab, setSigTrab] = useState('');
   const [anexos, setAnexos] = useState<any>({});
@@ -196,13 +190,7 @@ export default function ContratosReal(){
   const textoComEdicoes = (c:any) => textoClausulas(c).map((txt:string,i:number)=> textoEdit[i]!==undefined ? textoEdit[i] : txt);
   const carregarReais = async () => {
     setCarregando(true);
-    const sessao = localStorage.getItem('loja_sessao');
-    let cid = null;
-    if(sessao){ try{ cid = JSON.parse(sessao).conta_id; }catch(e){} }
-    setContaId(cid);
-    // SEGURANCA: sem login -> lista vazia, NAO mostra contratos dos outros
-    if(!cid){ setLista([]); setCarregando(false); return; }
-    const {data,error} = await supabase.from('contratos').select('id,tipo,titulo,dados,created_at').eq('dados->>conta_id',cid).order('created_at',{ascending:false});
+    const {data,error} = await supabase.from('contratos_contratos').select('*').order('created_at',{ascending:false});
     if(error){ alert('Erro a carregar contratos: '+error.message); setLista([]); setCarregando(false); return; }
     try{ setLista((data||[]).map((registro:any)=>lerDadosContrato(registro))); }
     catch(e:any){ alert('Erro a ler os dados dos contratos: '+String(e?.message||e)); setLista([]); }
@@ -216,7 +204,7 @@ export default function ContratosReal(){
       const idAssinar = params.get('assinar') || params.get('contrato');
       if(idAssinar){
         (async()=>{
-          const { data, error } = await supabase.from('contratos').select('id,tipo,titulo,dados,created_at').eq('id', idAssinar).single();
+          const { data, error } = await supabase.from('contratos_contratos').select('*').eq('id', idAssinar).single();
           if(error) throw error;
           if(data){ setAssinaturaDistancia(lerDadosContrato(data)); setModoAssinatura('distancia'); setMostrarForm(true); setClausulaAtiva(11); }
         })();
