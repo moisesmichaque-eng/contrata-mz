@@ -306,24 +306,17 @@ export default function ContratosReal(){
       if(line) lines.push(line);
       return lines;
     };
-    const escreverParagrafo = (value:any, bold=false, size=10, x=40) => {
+    const escreverParagrafo = (value:any, bold=false, size=10, x=40, largura=555-x) => {
       const text=String(value??'').replace(/\s+/g,' ').trim();
       if(!text){ y-=4; return; }
-      const maxChars=Math.max(20,Math.floor((555-x)/(size*0.52)));
+      const maxChars=Math.max(20,Math.floor(largura/(size*0.52)));
       const lines=quebrarTexto(text,maxChars);
       lines.forEach((line:string,index:number)=>{
         const spaces=(line.match(/ /g)||[]).length;
         const wordSpacing=index<lines.length-1 && spaces
-          ? Math.max(0,((555-x)-(line.length*size*0.52))/spaces)
+          ? Math.max(0,(largura-(line.length*size*0.52))/spaces)
           : 0;
         escreverLinha(line,bold,size,x,wordSpacing);
-      });
-    };
-    const escreverCentralizado = (value:any, bold=false, size=9) => {
-      const maxChars=Math.max(20,Math.floor(515/(size*0.52)));
-      quebrarTexto(value,maxChars).forEach((line:string)=>{
-        const textWidth=line.length*size*0.52;
-        escreverLinha(line,bold,size,40+Math.max(0,(515-textWidth)/2));
       });
     };
     const desenharImagem = (key:string,x:number,yBase:number) => {
@@ -333,16 +326,53 @@ export default function ContratosReal(){
       paginas[paginaAtual].content += `q ${image.width} 0 0 ${image.height} ${x} ${yBase} cm /${name} Do Q\n`;
     };
     if(imagens.has('logo')) desenharImagem('logo',40,755);
-    const tituloX=imagens.has('logo')?235:40;
-    escreverParagrafo(`CONTRATO DE PRESTAÇÃO DE SERVIÇOS - ${c.trab_prof}`,true,14,tituloX);
-    escreverParagrafo(`${c.emp_nome||''} - ${c.trab_nome||''}`,false,9,tituloX);
-    escreverParagrafo(`Gerado em ${new Date().toLocaleString('pt-MZ')} - Contrata-MZ - ID ${id}`,false,9,tituloX);
-    y=Math.min(y,740);
+    const preenchido=(value:any) => {
+      const text=String(value??'').trim();
+      return text && text!=='-' ? text : '';
+    };
+    const campo=(label:string,value:any) => {
+      const text=preenchido(value);
+      return text ? `${label}: ${text}` : '';
+    };
+    const contratanteEmpresa=c.tipo_contratante==='empresa' || (!c.tipo_contratante && c.nome_empresa);
+    const camposContratante=contratanteEmpresa
+      ? [
+          campo('Nome',c.nome_empresa||c.emp_nome), campo('NUEL',c.nuel),
+          campo('NUIT',c.nuit||c.emp_nuit||c.empNUIT),
+          campo('Endereço físico',c.endereco_fisico||c.emp_end),
+          campo('Endereço eletrónico',c.endereco_eletronico),
+          campo('Telefone da empresa',c.telefone_empresa||c.emp_tel),
+          campo('Representante',c.nome_representante)
+        ]
+      : [
+          campo('Nome',c.nome_contratante||c.emp_nome), campo('BI',c.bi||c.emp_bi),
+          campo('NUIT',c.nuit||c.emp_nuit||c.empNUIT),
+          campo('Telefone',c.telefone||c.emp_tel),
+          campo('Endereço',c.endereco||c.emp_end), campo('Email',c.email)
+        ];
+    const camposContratado=[
+      campo('Nome',c.trab_nome), campo('BI',c.trab_bi),
+      campo('NUIT',c.trab_nuit||c.trabNUIT), campo('Tel',c.trab_tel),
+      campo('Profissão',c.trab_prof)
+    ];
+    const yInicioCabecalho=812;
+    y=yInicioCabecalho;
+    const dadosContratanteCabecalho=camposContratante.filter(Boolean);
+    const dadosContratadoCabecalho=camposContratado.filter(Boolean);
+    if(dadosContratanteCabecalho.length) escreverParagrafo(`CONTRATANTE: ${dadosContratanteCabecalho.join(' | ')}`,true,6.5,235,320);
+    if(dadosContratadoCabecalho.length) escreverParagrafo(`CONTRATADO: ${dadosContratadoCabecalho.join(' | ')}`,true,6.5,235,320);
+    const yFimDadosCabecalho=y;
+    y=imagens.has('logo')?738:yInicioCabecalho;
+    escreverParagrafo(`CONTRATO DE PRESTAÇÃO DE SERVIÇOS - ${c.trab_prof}`,true,10,40,180);
+    escreverParagrafo(`${c.emp_nome||''} - ${c.trab_nome||''}`,false,8,40,180);
+    escreverParagrafo(`Gerado em ${new Date().toLocaleString('pt-MZ')} - Contrata-MZ - ID ${id}`,false,7,40,180);
+    y=Math.min(y,yFimDadosCabecalho)-14;
     paginas[paginaAtual].content += `0.5 0.5 0.5 RG 40 ${y} m 555 ${y} l S\n`; y-=14;
     textoComEdicoes(c).forEach((texto:string)=>{
-      const separador=texto.indexOf(':');
-      if(separador<0){ escreverParagrafo(texto,true,10); }
-      else { escreverParagrafo(texto.slice(0,separador+1),true,10); escreverParagrafo(texto.slice(separador+1),false,10); }
+      const textoPdf=texto.replace('DADOS DAS PARTES (sem numero - nao conta como clausula)','DADOS DAS PARTES');
+      const separador=textoPdf.indexOf(':');
+      if(separador<0){ escreverParagrafo(textoPdf,true,10); }
+      else { escreverParagrafo(textoPdf.slice(0,separador+1),true,10); escreverParagrafo(textoPdf.slice(separador+1),false,10); }
       y-=7;
     });
     if(y<190) novaPagina();
@@ -352,9 +382,9 @@ export default function ContratosReal(){
     if(imagens.has('assinaturaTrab')) desenharImagem('assinaturaTrab',325,topoAssinaturas-62);
     paginas[paginaAtual].content += `0.3 0.3 0.3 RG 40 ${topoAssinaturas-68} m 275 ${topoAssinaturas-68} l S 310 ${topoAssinaturas-68} m 555 ${topoAssinaturas-68} l S\n`;
     const identificacaoContratante=c.tipo_contratante==='empresa' ? `NUEL ${c.nuel||'-'}` : `BI ${c.bi||c.emp_bi||'-'}`;
-    paginas[paginaAtual].content += `0 0 0 rg BT /F2 9 Tf 1 0 0 1 105 ${topoAssinaturas-82} Tm (EMPREGADOR) Tj ET\nBT /F1 8 Tf 1 0 0 1 45 ${topoAssinaturas-96} Tm (${escapePdf(`${c.emp_nome} - ${identificacaoContratante}`)}) Tj ET\nBT /F1 8 Tf 1 0 0 1 45 ${topoAssinaturas-108} Tm (${escapePdf(c.assinatura_contratante?.data||'')}) Tj ET\n`;
-    paginas[paginaAtual].content += `0 0 0 rg BT /F2 9 Tf 1 0 0 1 390 ${topoAssinaturas-82} Tm (TRABALHADOR) Tj ET\nBT /F1 8 Tf 1 0 0 1 315 ${topoAssinaturas-96} Tm (${escapePdf(`${c.trab_nome} - BI ${c.trab_bi||'-'}`)}) Tj ET\nBT /F1 8 Tf 1 0 0 1 315 ${topoAssinaturas-108} Tm (${escapePdf(c.assinatura_contratado?.data||'')}) Tj ET\n`;
-    y=topoAssinaturas-128;
+    y=topoAssinaturas-82;
+    escreverParagrafo(`EMPREGADOR: ${c.emp_nome||''} - ${identificacaoContratante} - ${c.assinatura_contratante?.data||''}`,false,8);
+    escreverParagrafo(`TRABALHADOR: ${c.trab_nome||''} - BI ${c.trab_bi||'-'} - ${c.assinatura_contratado?.data||''}`,false,8);
     y-=10;
     escreverParagrafo('ANEXOS - EM BAIXO',true,11);
     if(!anexosBaixo.length) escreverParagrafo('Sem anexos',false,10);
@@ -370,11 +400,11 @@ export default function ContratosReal(){
     const textoRodape=`Contrato de ${c.trab_prof||''} entre ${c.emp_nome||''} e o ${c.trab_nome||''}, elaborado por Wezha-Totshe.`;
     const linhasRodape=quebrarTexto(textoRodape,Math.max(20,Math.floor(515/(8*0.52)))).length;
     if(y-(13+6+1+18+linhasRodape*12)<42) novaPagina();
-    escreverCentralizado(`Gerado em ${new Date().toLocaleString('pt-MZ')}`,false,9);
+    escreverParagrafo(`Gerado em ${new Date().toLocaleString('pt-MZ')}`,false,9);
     y-=6;
     paginas[paginaAtual].content += `0.5 0.5 0.5 RG 40 ${y} m 555 ${y} l S\n`;
     y-=18;
-    escreverCentralizado(textoRodape,false,8);
+    escreverParagrafo(textoRodape,false,8);
 
     const objetos:string[]=[];
     const adicionarObjeto=(value:string)=>{ objetos.push(value); return objetos.length; };
