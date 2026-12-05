@@ -439,27 +439,55 @@ export default function ContratosReal(){
       paginas[paginaAtual].images[name]=key;
       paginas[paginaAtual].content += `q ${image.width} 0 0 ${image.height} ${x} ${yBase} cm /${name} Do Q\n`;
     };
-    if(imagens.has('logo')) desenharImagem('logo',40,755);
     const preenchido=(value:any) => {
       const text=String(value??'').trim();
       return text && text!=='-' ? text : '';
     };
-    const yInicioCabecalho=812;
-    y=yInicioCabecalho;
-    y=imagens.has('logo')?738:yInicioCabecalho;
-    escreverParagrafo(`CONTRATO DE PRESTAÇÃO DE SERVIÇOS - ${c.trab_prof}`,true,10,40,180);
-    escreverParagrafo(`Gerado em ${new Date().toLocaleString('pt-MZ')} - Contrata-MZ - ID ${id}`,false,7,40,180);
-    y-=14;
-    paginas[paginaAtual].content += `0.5 0.5 0.5 RG 40 ${y} m 555 ${y} l S\n`; y-=14;
+    const tituloPdf=`CONTRATO DE PRESTAÇÃO DE SERVIÇOS - ${c.trab_prof}`;
+    const xTitulo=Math.max(40,(595-tituloPdf.length*12*0.52)/2);
+    y=830;
+    escreverLinha(tituloPdf,true,12,xTitulo);
+    if(imagens.has('logo')) desenharImagem('logo',40,755);
+    const yTopoCaixa=817;
+    const xCaixa=230;
+    const larguraCaixa=325;
+    const yBaseCaixa=739;
+    paginas[paginaAtual].content+=`0.5 0.5 0.5 RG ${xCaixa} ${yBaseCaixa} ${larguraCaixa} ${yTopoCaixa-yBaseCaixa} re S\n`;
+    const escreverTextoCaixa=(texto:any,x:number,yBase:number,size=7,bold=false) => {
+      paginas[paginaAtual].content+=`0 0 0 rg BT /${bold?'F2':'F1'} ${size} Tf 1 0 0 1 ${x} ${yBase} Tm (${escapePdf(texto)}) Tj ET\n`;
+    };
+    const nomeContratante=preenchido(c.nome_empresa||c.nome_contratante||c.emp_nome)||'-';
+    const telContratante=preenchido(c.telefone_empresa||c.telefone||c.emp_tel)||'-';
+    const enderecoContratante=preenchido(c.endereco_fisico||c.endereco||c.emp_end)||'-';
+    const camposPaisPdf=obterCamposPais(codigoPaisContrato(c));
+    const idContratante=c.tipo_contratante==='empresa'
+      ? `${camposPaisPdf.registo}: ${preenchido(c.nuel||c.nuit)||'-'}`
+      : `${camposPaisPdf.documento}: ${preenchido(c.bi||c.emp_bi)||'-'}`;
+    const nomeContratado=preenchido(c.trab_nome)||'-';
+    const idContratado=`${camposPaisPdf.documento}: ${preenchido(c.trab_bi)||'-'}`;
+    const telContratado=preenchido(c.trab_tel)||'-';
+    const profissaoContratado=preenchido(c.trab_prof)||'-';
+    escreverTextoCaixa('DADOS DAS PARTES',xCaixa+8,yTopoCaixa-12,8,true);
+    escreverTextoCaixa(`Contratante: ${nomeContratante}`,xCaixa+8,yTopoCaixa-24);
+    escreverTextoCaixa(`${idContratante}  |  Tel: ${telContratante}`,xCaixa+8,yTopoCaixa-34);
+    escreverTextoCaixa(`End: ${enderecoContratante}`,xCaixa+8,yTopoCaixa-44);
+    escreverTextoCaixa(`Contratado: ${nomeContratado}`,xCaixa+8,yTopoCaixa-55);
+    escreverTextoCaixa(`${idContratado}  |  Tel: ${telContratado}`,xCaixa+8,yTopoCaixa-66);
+    escreverTextoCaixa(`Profissão: ${profissaoContratado}`,xCaixa+8,yTopoCaixa-75);
+    y=731;
+    escreverLinha(`Gerado em ${new Date().toLocaleString('pt-MZ')} - Contrata-MZ - ID ${id}`,false,7,40);
+    y=714;
+    paginas[paginaAtual].content += `0.5 0.5 0.5 RG 40 ${y} m 555 ${y} l S\n`; y-=18;
     const textosPdf=textoComEdicoes(c);
-    const paragrafoInicial=`${textosPdf[0]} ${textosPdf[1]}`;
-    [paragrafoInicial,...textosPdf.slice(2)].forEach((texto:string,index:number)=>{
-      if(index===0){ escreverParagrafo(texto,false,10); }
-      else {
-        const separador=texto.indexOf(':');
-        if(separador<0){ escreverParagrafo(texto,true,10); }
-        else { escreverParagrafo(texto.slice(0,separador+1),true,10); escreverParagrafo(texto.slice(separador+1),false,10); }
-      }
+    escreverParagrafo(textosPdf[0],false,10);
+    y-=14;
+    if(y<90){ novaPagina(); }
+    paginas[paginaAtual].content += `0.5 0.5 0.5 RG 40 ${y} m 555 ${y} l S\n`;
+    y-=16;
+    textosPdf.slice(1).forEach((texto:string)=>{
+      const separador=texto.indexOf(':');
+      if(separador<0){ escreverParagrafo(texto,true,10); }
+      else { escreverParagrafo(texto.slice(0,separador+1),true,10); escreverParagrafo(texto.slice(separador+1),false,10); }
       y-=7;
     });
     if(y<190) novaPagina();
