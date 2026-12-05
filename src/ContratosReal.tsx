@@ -444,26 +444,24 @@ export default function ContratosReal(){
       const text=String(value??'').trim();
       return text && text!=='-' ? text : '';
     };
-    const caixaContratante={x:230,y:732,width:325,height:80};
-    paginas[paginaAtual].content+=`0.5 0.5 0.5 RG ${caixaContratante.x} ${caixaContratante.y} ${caixaContratante.width} ${caixaContratante.height} re S\n`;
-    const escreverLinhaCabecalho=(texto:any,yBase:number,bold=false,size=7) => {
-      paginas[paginaAtual].content+=`0 0 0 rg BT /${bold?'F2':'F1'} ${size} Tf 1 0 0 1 ${caixaContratante.x+8} ${yBase} Tm (${escapePdf(texto)}) Tj ET\n`;
-    };
-    const dadosCabecalhoContratante=[
-      `Nome: ${preenchido(c.nome_empresa||c.nome_contratante||c.emp_nome)||'-'}`,
-      `BI: ${preenchido(c.bi||c.emp_bi)||'-'}`,
-      `NUIT: ${preenchido(c.nuit||c.emp_nuit||c.empNUIT)||'-'}`,
-      `Telefone: ${preenchido(c.telefone_empresa||c.telefone||c.emp_tel)||'-'}`,
-      `Endereço: ${preenchido(c.endereco_fisico||c.endereco||c.emp_end)||'-'}`,
-      `Email: ${preenchido(c.endereco_eletronico||c.email||c.emp_email)||'-'}`
-    ];
-    escreverLinhaCabecalho('DADOS DO CONTRATANTE',caixaContratante.y+caixaContratante.height-11,true,8);
-    dadosCabecalhoContratante.forEach((texto:string,index:number)=>escreverLinhaCabecalho(texto,caixaContratante.y+caixaContratante.height-22-index*10));
+    const contratanteEmpresa=c.tipo_contratante==='empresa'||(!c.tipo_contratante&&c.nome_empresa);
+    const camposCabecalhoContratante=[
+      `Nome: ${preenchido(c.nome_empresa||c.nome_contratante||c.emp_nome)}`,
+      `Telefone: ${preenchido(c.telefone_empresa||c.telefone||c.emp_tel)}`,
+      `Email: ${preenchido(c.endereco_eletronico||c.email||c.emp_email)}`,
+      `Endereço: ${preenchido(c.endereco_fisico||c.endereco||c.emp_end)}`,
+      contratanteEmpresa
+        ? `NUEL: ${preenchido(c.nuel)}`
+        : `BI: ${preenchido(c.bi||c.emp_bi)}`
+    ].filter((campo:string)=>campo.split(': ')[1]);
+    camposCabecalhoContratante.forEach((texto:string,index:number)=>{
+      paginas[paginaAtual].content+=`0 0 0 rg BT /F1 7 Tf 1 0 0 1 225 ${810-index*12} Tm (${escapePdf(texto)}) Tj ET\n`;
+    });
     const yInicioCabecalho=812;
     y=yInicioCabecalho;
     y=imagens.has('logo')?738:yInicioCabecalho;
-    escreverParagrafo(`CONTRATO DE PRESTAÇÃO DE SERVIÇOS - ${c.trab_prof}`,true,10,40,180);
-    escreverParagrafo(`Gerado em ${new Date().toLocaleString('pt-MZ')} - Contrata-MZ - ID ${id}`,false,7,40,180);
+    escreverParagrafo(`CONTRATO DE PRESTAÇÃO DE SERVIÇOS - ${c.trab_prof}`,true,10,40,515);
+    escreverParagrafo(`Gerado em ${new Date().toLocaleString('pt-MZ')} - Wezha-Totshe - ID ${id}`,false,7,40,515);
     y-=14;
     paginas[paginaAtual].content += `0.5 0.5 0.5 RG 40 ${y} m 555 ${y} l S\n`; y-=14;
     const textosPdf=textoComEdicoes(c);
