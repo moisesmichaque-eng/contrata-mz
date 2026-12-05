@@ -530,12 +530,11 @@ export default function ContratosReal(){
   };
 
   const gerarLinkDistancia = async () => {
-    if(!contaId){ alert('⚠️ Sem conta! Faz login na tua Loja no VENDER primeiro. Sem login nao podes enviar link!'); return; }
     if(!sigEmp){ alert('⚠️ Primeiro assina a TUA parte (Contratante) com o dedo! Depois envias o link!'); return; }
     if(!validarTelefonePais(form.trabTel,paisSelecionado.codigo)){ alert('⚠️ Telefone do Contratado inválido para o país selecionado.'); return; }
     // Cria contrato como PENDENTE - falta assinatura do Contratado
     const novo:any = {
-      conta_id: contaId, // FASE 7: Sem conta falsa! Se nao houver conta, bloqueia antes!
+      conta_id: contaId,
       ...dadosContratanteDoFormulario(form,paisSelecionado), emp_tel: normTel(form.empTel),
       trab_nome: form.trabNome, trab_bi: form.trabBI, trab_nuit: nuitContratadoPais(paisSelecionado.codigo,form.trabNUIT), trab_tel: normTel(form.trabTel), trab_end: form.trabEnd, trab_prof: form.trabProf,
       tarefas: tarefasFinais, horario_inicio: form.horarioInicio, horario_fim: form.horarioFim, dias: form.dias, data_inicio: form.dataInicio, local_trab: form.localTrab, aloj_transp: form.alojTransp,
@@ -571,7 +570,6 @@ export default function ContratosReal(){
     setAssinaturaDistancia(null);
   };
   const validar = () => {
-    if(!contaId) return 'Sem conta! Faz login na tua Loja no VENDER primeiro. Sem login nao podes criar contrato.';
     if(!form.empNome.trim() || !form.trabNome.trim()) return 'Preenche Contratante e Contratado.';
     if(!validarTelefonePais(form.empTel,paisSelecionado.codigo)) return 'Telefone do Contratante inválido para o país selecionado.';
     if(!validarTelefonePais(form.trabTel,paisSelecionado.codigo)) return 'Telefone do Contratado inválido para o país selecionado.';
