@@ -54,9 +54,39 @@ const PAISES = [
   { codigo:'AU', nome:'Austrália', telefone:'61' },
   { codigo:'JP', nome:'Japão', telefone:'81' }
 ];
-const paisSelecionado = (codigo:any) => PAISES.find(p=>p.codigo===codigo)||PAISES[0];
+const obterPaisSelecionado = (codigo:any) => PAISES.find(p=>p.codigo===codigo)||PAISES[0];
+const codigoPaisContrato = (contrato:any) => contrato?.pais_codigo||PAISES.find(p=>p.nome===contrato?.pais)?.codigo||'MZ';
+const MOEDAS_PAIS:Record<string,string> = {
+  MZ:'MZN', ZA:'ZAR', AO:'AOA', BW:'BWP', ZW:'ZWG', MW:'MWK', ZM:'ZMW', TZ:'TZS',
+  KE:'KES', UG:'UGX', RW:'RWF', BI:'BIF', LS:'LSL', SZ:'SZL', NA:'NAD', NG:'NGN',
+  GH:'GHS', SN:'XOF', CV:'CVE', GW:'XOF', ST:'STN', PT:'EUR', BR:'BRL', US:'USD',
+  CA:'CAD', GB:'GBP', FR:'EUR', DE:'EUR', ES:'EUR', IT:'EUR', IN:'INR', CN:'CNY',
+  AE:'AED', AU:'AUD', JP:'JPY'
+};
+const obterMoedaPais = (codigo:any) => MOEDAS_PAIS[codigo]||codigo;
+const obterCamposPais = (codigo:any) => {
+  const campos:any = {
+    MZ: { documento:'BI', fiscal:'NUIT', registo:'NUEL', endereco:'Rua / Bairro / Cidade / Província' },
+    PT: { documento:'Cartão de Cidadão', fiscal:'NIF', registo:'NIF', endereco:'Rua / Localidade / Código Postal' },
+    BR: { documento:'CPF', fiscal:'', registo:'CNPJ', endereco:'Rua / Bairro / Cidade / Estado' },
+    AO: { documento:'BI', fiscal:'NIF', registo:'NIF', endereco:'Rua / Bairro / Cidade / Província' },
+  };
+  return campos[codigo]||{documento:'Documento de identificação',fiscal:'Nº de identificação fiscal',registo:'Nº de registo',endereco:'Rua / Bairro / Cidade / Província / Região'};
+};
+const rotuloTipoAnexo = (tipo:string,codigo:any) => {
+  const campos=obterCamposPais(codigo);
+  if(tipo==='Foto BI Contratante') return `Foto ${campos.documento} Contratante`;
+  if(tipo==='Foto BI Contratado') return `Foto ${campos.documento} Contratado`;
+  if(tipo==='NUIT Contratante (opcional)') return `${campos.fiscal||campos.registo} Contratante (opcional)`;
+  if(tipo==='NUIT Contratado (opcional)') return `${campos.fiscal||campos.documento} Contratado (opcional)`;
+  return tipo;
+};
+const nuitContratadoPais = (codigo:any,valor:any) => {
+  const campos=obterCamposPais(codigo);
+  return campos.fiscal&&campos.fiscal!==campos.documento ? valor : '';
+};
 const validarTelefonePais = (telefone:any,pais:any) => {
-  const {codigo,telefone:indicativo}=paisSelecionado(pais);
+  const {codigo,telefone:indicativo}=obterPaisSelecionado(pais);
   const digits=String(telefone||'').replace(/\D/g,'').replace(/^00/,'');
   const local=digits.startsWith(indicativo) && digits.length>indicativo.length+6
     ? digits.slice(indicativo.length)
@@ -64,7 +94,7 @@ const validarTelefonePais = (telefone:any,pais:any) => {
   return codigo==='MZ' ? isTelMZ(local) : local.length>=7 && local.length<=12;
 };
 const telefoneWhatsApp = (telefone:any,pais:any) => {
-  const indicativo=paisSelecionado(pais).telefone;
+  const indicativo=obterPaisSelecionado(pais).telefone;
   const digits=String(telefone||'').replace(/\D/g,'').replace(/^00/,'');
   if(digits.startsWith(indicativo) && digits.length>indicativo.length+6) return digits;
   return indicativo+digits.replace(/^0/,'');
@@ -107,7 +137,8 @@ const TIPOS_ANEXO = ["Foto BI Contratante","Foto BI Contratado","Foto do local",
 // TEXTO LEGAL COMPLETO - 11 CLAUSULAS - usado no PDF e na vista
 function textoClausulas(c:any){
   const tarefas = Array.isArray(c.tarefas)? c.tarefas.join(', ') : (c.tarefas||'');
-  const pais=c.pais||paisSelecionado(c.pais_codigo).nome;
+  const codigoPais=codigoPaisContrato(c);
+  const pais=obterPaisSelecionado(codigoPais).nome;
   const profissao=String(c.trab_prof||'serviços contratados').trim();
   const area=profissao.toLowerCase().includes('pedreiro') || ['carpinteiro','eletricista','canalizador','pintor','jardineiro'].some(p=>profissao.toLowerCase().includes(p))
     ? 'serviços de construção civil'
@@ -115,39 +146,43 @@ function textoClausulas(c:any){
     : profissao.toLowerCase().includes('serralh') ? 'serviços de serralharia'
     : `serviços de ${profissao.toLowerCase()}`;
   return [
-    `Entre Contratante (${dadosContratante(c)}) e Contratado (${[c.trab_nome,c.trab_bi&&`BI ${c.trab_bi}`,(c.trab_nuit||c.trabNUIT)&&`NUIT ${c.trab_nuit||c.trabNUIT}`,c.trab_tel&&`Tel ${c.trab_tel}`,c.trab_prof&&`Profissão ${c.trab_prof}`].filter(Boolean).join(' - ')}), no país de ${pais}. As partes declaram que os dados fornecidos são verdadeiros e assumem responsabilidade pela sua veracidade.`,
+    `Entre Contratante (${dadosContratante(c)}) e Contratado (${[c.trab_nome,c.trab_bi&&`${obterCamposPais(codigoPais).documento} ${c.trab_bi}`,(c.trab_nuit||c.trabNUIT)&&obterCamposPais(codigoPais).fiscal&&`${obterCamposPais(codigoPais).fiscal} ${c.trab_nuit||c.trabNUIT}`,c.trab_tel&&`Tel ${c.trab_tel}`,c.trab_prof&&`Profissão ${c.trab_prof}`].filter(Boolean).join(' - ')}), na República de ${pais}. As partes declaram que os dados fornecidos são verdadeiros e assumem responsabilidade pela sua veracidade.`,
     `CLAUSULA 1 - OBJETO E TAREFAS: O presente contrato tem por objeto a prestação de ${area} pelo Contratado, incluindo as tarefas acordadas: ${tarefas}. Qualquer tarefa fora desta lista só será realizada mediante acordo escrito das partes, com ajuste de valor e prazo.`,
     `CLAUSULA 2 - HORARIO E LOCAL: Horario: ${c.horario_inicio} as ${c.horario_fim} - Dias: ${c.dias} - Data de inicio: ${c.data_inicio||'-'} - Local de trabalho: ${c.local_trab||c.emp_end||'-'} (casa do contratante se vazio). Atrasos superiores a 30 minutos sem aviso devem ser comunicados por telefone/WhatsApp. Horas extra so com acordo previo.`,
-    `CLAUSULA 3 - SALARIO E PAGAMENTO: Valor total: ${c.valor} MZN - Dia de pagamento: dia ${c.dia_pag} - Forma: ${c.forma_pag} - Prazo: ${c.prazo}. O pagamento sera feito na forma combinada, com recibo / comprovativo M-Pesa / e-Mola. Em caso de atraso superior a 5 dias, o contratado pode suspender o trabalho ate receber, sem perda de direito ao valor.`,
+    `CLAUSULA 3 - SALARIO E PAGAMENTO: Valor total: ${c.valor} ${obterMoedaPais(codigoPais)} - Dia de pagamento: dia ${c.dia_pag} - Forma: ${c.forma_pag} - Prazo: ${c.prazo}. O pagamento sera feito na forma combinada, com recibo / comprovativo M-Pesa / e-Mola. Em caso de atraso superior a 5 dias, o contratado pode suspender o trabalho ate receber, sem perda de direito ao valor.`,
     `CLAUSULA 4 - ALIMENTACAO E ALOJAMENTO: Alimentacao: ${c.alimentacao||'Conforme combinado'}. Alojamento e transporte: ${c.aloj_transp||c.alojTransp||'Se o trabalho for longe, o contratante garante transporte ou alojamento, ou paga subsidio de transporte.'}. Se o contratante fornecer alimentacao, a mesma deve ser digna e em condicoes de higiene. Se nao fornecer, o contratado organiza a sua propria alimentacao, sem desconto no salario, salvo acordo escrito.`,
     `CLAUSULA 5 - FOLGAS E FERIAS: O contratado tem direito a 1 dia de folga por semana, salvo acordo diferente. Feriados nacionais sao pagos. Ferias: apos 12 meses de trabalho continuo, o contratado tem direito a 30 dias de ferias pagas, ou compensacao proporcional se o contrato for menor.`,
     `CLAUSULA 6 - PERIODO EXPERIMENTAL: Os primeiros 15 dias sao periodo experimental. Durante este periodo, qualquer das partes pode terminar o contrato sem multa, pagando apenas os dias ja trabalhados. Apos este periodo, aplicam-se as regras da Clausula 9.`,
     `CLAUSULA 7 - DEVERES DO CONTRATADO: Cumprir horario, executar tarefas com qualidade, cuidar das ferramentas e materiais, manter o local limpo, respeitar as regras de seguranca, nao faltar sem aviso, nao desviar material, guardar sigilo sobre informacoes da casa / obra.`,
     `CLAUSULA 8 - DEVERES DO CONTRATANTE: Pagar no dia combinado, fornecer material e ferramentas necessarias, garantir condicoes de seguranca e higiene, tratar o contratado com respeito e dignidade, nao exigir tarefas perigosas sem protecao, fornecer recibo de cada pagamento.`,
     `CLAUSULA 9 - RESCISAO E MULTAS: Se o contratante rescindir sem justa causa, paga os dias trabalhados + 7 dias de aviso. Se o contratado abandonar sem aviso, perde o valor dos ultimos 3 dias. Em caso de roubo, dano intencional ou violencia, o contrato termina de imediato e o caso pode ser levado as autoridades. Qualquer rescisao deve ser comunicada por escrito / WhatsApp com motivo.`,
-    `CLAUSULA 10 - DISPOSICOES FINAIS: Este contrato foi lido e aceite pelas partes, que o assinam abaixo. Em caso de conflito, as partes tentam resolver por conversa. Se nao resolverem, recorrem à entidade ou tribunal competente em ${pais}. Este contrato tem 2 vias - uma para cada parte. Assinado em ${c.local_trab||pais} em ${new Date().toLocaleDateString('pt-MZ')}.`
+    `CLAUSULA 10 - DISPOSICOES FINAIS: Este contrato foi lido e aceite pelas partes, que o assinam abaixo. Este contrato rege-se pela lei em vigor na República de ${pais}. Em caso de conflito, as partes tentam resolver por conversa. Se nao resolverem, recorrem à entidade ou tribunal competente em ${pais}. Este contrato tem 2 vias - uma para cada parte. Assinado em ${c.local_trab||pais} em ${new Date().toLocaleDateString('pt-MZ')}.`
   ];
 }
 
 function dadosContratante(c:any){
   const campo=(label:string,value:any)=>value!==undefined && value!==null && String(value).trim() ? `${label}: ${String(value).trim()}` : '';
+  const campos=obterCamposPais(codigoPaisContrato(c));
   if(c.tipo_contratante==='empresa' || (!c.tipo_contratante && c.nome_empresa)){
-    return [campo('Empresa',c.nome_empresa||c.emp_nome),campo('NUEL',c.nuel),campo('NUIT',c.nuit||c.emp_nuit||c.empNUIT),campo('Endereço físico',c.endereco_fisico||c.emp_end),campo('Endereço eletrónico',c.endereco_eletronico),campo('Telefone',c.telefone_empresa||c.emp_tel),campo('Representante',c.nome_representante)].filter(Boolean).join(' - ');
+    const identificadorRegisto=c.nuel||(campos.registo===campos.fiscal&&(c.nuit||c.emp_nuit||c.empNUIT));
+    return [campo('Empresa',c.nome_empresa||c.emp_nome),campo(campos.registo,identificadorRegisto),campos.fiscal&&campos.fiscal!==campos.registo&&campo(campos.fiscal,c.nuit||c.emp_nuit||c.empNUIT),campo(`Endereço físico (${campos.endereco})`,c.endereco_fisico||c.emp_end),campo('Endereço eletrónico',c.endereco_eletronico),campo('Telefone',c.telefone_empresa||c.emp_tel),campo('Representante',c.nome_representante)].filter(Boolean).join(' - ');
   }
-  return ['Nome '+(c.nome_contratante||c.emp_nome),campo('BI',c.bi||c.emp_bi),campo('NUIT',c.nuit||c.emp_nuit||c.empNUIT),campo('Telefone',c.telefone||c.emp_tel),campo('Endereço',c.endereco||c.emp_end),campo('Email',c.email)].filter(Boolean).join(' - ');
+  return ['Nome '+(c.nome_contratante||c.emp_nome),campo(campos.documento,c.bi||c.emp_bi),campos.fiscal&&campo(campos.fiscal,c.nuit||c.emp_nuit||c.empNUIT),campo('Telefone',c.telefone||c.emp_tel),campo(`Endereço (${campos.endereco})`,c.endereco||c.emp_end),campo('Email',c.email)].filter(Boolean).join(' - ');
 }
 
-function dadosContratanteDoFormulario(form:any){
+function dadosContratanteDoFormulario(form:any,pais:any){
   const empresa=form.tipoContratante==='empresa';
+  const campos=obterCamposPais(pais.codigo);
+  const temCampoFiscalSeparado=campos.fiscal&&campos.fiscal!==(empresa?campos.registo:campos.documento);
   return {
-    pais:paisSelecionado(form.pais).nome,
-    pais_codigo:form.pais,
-    codigo_telefone:paisSelecionado(form.pais).telefone,
+    pais:pais.nome,
+    pais_codigo:pais.codigo,
+    codigo_telefone:pais.telefone,
     tipo_contratante:form.tipoContratante,
     nome_contratante:empresa ? '' : form.nomeContratante,
     bi:empresa ? '' : form.bi,
     nuel:empresa ? form.nuel : '',
-    nuit:form.nuit,
+    nuit:temCampoFiscalSeparado ? form.nuit : '',
     telefone:empresa ? '' : normTel(form.telefone),
     endereco:empresa ? '' : form.endereco,
     email:empresa ? '' : form.email,
@@ -243,9 +278,9 @@ export default function ContratosReal(){
   const [tarefasSel, setTarefasSel] = useState<string[]>(MODELO_TAREFAS['Pedreiro'] || []);
   const [campoExtra, setCampoExtra] = useState('');
   const [mostrarPreview, setMostrarPreview] = useState(true);
+  const [paisSelecionado, setPaisSelecionado] = useState(PAISES[0]);
 
   const [form, setForm] = useState({
-    pais:'MZ',
     tipoContratante:'pessoal',
     nomeContratante:'', bi:'', nuel:'', nuit:'', telefone:'', endereco:'', email:'',
     nomeEmpresa:'', enderecoFisico:'', enderecoEletronico:'', telefoneEmpresa:'', nomeRepresentante:'',
@@ -313,7 +348,8 @@ export default function ContratosReal(){
 
   const lerFicheiro = (file:any, cb:any) => { const r=new FileReader(); r.onload=()=>cb(String(r.result)); r.readAsDataURL(file); };
   const previewTexto = () => {
-    const c:any = { ...dadosContratanteDoFormulario(form), trab_nome:form.trabNome, trab_bi:form.trabBI, trab_nuit:form.trabNUIT, trabNUIT:form.trabNUIT, trab_tel:form.trabTel, trab_end:form.trabEnd, trab_prof:form.trabProf, tarefas: [...tarefasSel, ...(campoExtra.trim()? [`EXTRA: ${campoExtra.trim()}`]:[])], horario_inicio:form.horarioInicio, horario_fim:form.horarioFim, dias:form.dias, data_inicio:form.dataInicio, local_trab:form.localTrab, aloj_transp:form.alojTransp, alojTransp:form.alojTransp, valor:form.valor, dia_pag:form.diaPag, forma_pag:form.formaPag, prazo:form.prazo, alimentacao:form.alimentacao };
+    const nuitContratado=nuitContratadoPais(paisSelecionado.codigo,form.trabNUIT);
+    const c:any = { ...dadosContratanteDoFormulario(form,paisSelecionado), trab_nome:form.trabNome, trab_bi:form.trabBI, trab_nuit:nuitContratado, trabNUIT:nuitContratado, trab_tel:form.trabTel, trab_end:form.trabEnd, trab_prof:form.trabProf, tarefas: [...tarefasSel, ...(campoExtra.trim()? [`EXTRA: ${campoExtra.trim()}`]:[])], horario_inicio:form.horarioInicio, horario_fim:form.horarioFim, dias:form.dias, data_inicio:form.dataInicio, local_trab:form.localTrab, aloj_transp:form.alojTransp, alojTransp:form.alojTransp, valor:form.valor, dia_pag:form.diaPag, forma_pag:form.formaPag, prazo:form.prazo, alimentacao:form.alimentacao };
     return textoComEdicoes(c);
   };
 
@@ -324,7 +360,7 @@ export default function ContratosReal(){
     const an = c?.anexos || {};
     Object.keys(an).forEach(k=>{
       if(k.includes("Logo")) return; // Logo NAO vai para baixo, vai para topo!
-      out.push({ tipo:k, nome: an[k]?.nome||'anexado', data: an[k]?.data||'' });
+      out.push({ tipo:rotuloTipoAnexo(k,codigoPaisContrato(c)), nome: an[k]?.nome||'anexado', data: an[k]?.data||'' });
     });
     return out;
   };
@@ -332,6 +368,7 @@ export default function ContratosReal(){
   const baixarContratoFaturar = async (c:any, enviarWhatsApp=true) => {
     if(!c.id){ alert('O contrato ainda não tem um ID real do Supabase. Guarda-o antes de gerar o PDF.'); return false; }
     const id = String(c.id).substring(0,8);
+    const pais = obterPaisSelecionado(codigoPaisContrato(c)).nome;
     const logo = getLogo(c);
     const anexosBaixo = getAnexosBaixo(c);
     const prepararImagem = (src:string, maxWidth:number, maxHeight:number) => new Promise<any>((resolve,reject)=>{
@@ -431,10 +468,11 @@ export default function ContratosReal(){
     if(imagens.has('assinaturaEmp')) desenharImagem('assinaturaEmp',55,topoAssinaturas-62);
     if(imagens.has('assinaturaTrab')) desenharImagem('assinaturaTrab',325,topoAssinaturas-62);
     paginas[paginaAtual].content += `0.3 0.3 0.3 RG 40 ${topoAssinaturas-68} m 275 ${topoAssinaturas-68} l S 310 ${topoAssinaturas-68} m 555 ${topoAssinaturas-68} l S\n`;
-    const identificacaoContratante=c.tipo_contratante==='empresa' ? `NUEL ${c.nuel||'-'}` : `BI ${c.bi||c.emp_bi||'-'}`;
+    const camposPais=obterCamposPais(codigoPaisContrato(c));
+    const identificacaoContratante=c.tipo_contratante==='empresa' ? `${camposPais.registo} ${c.nuel||c.nuit||'-'}` : `${camposPais.documento} ${c.bi||c.emp_bi||'-'}`;
     y=topoAssinaturas-82;
     escreverParagrafo(`CONTRATANTE: ${c.emp_nome||''} - ${identificacaoContratante} - ${c.assinatura_contratante?.data||''}`,false,8);
-    escreverParagrafo(`CONTRATADO: ${c.trab_nome||''} - BI ${c.trab_bi||'-'} - ${c.assinatura_contratado?.data||''}`,false,8);
+    escreverParagrafo(`CONTRATADO: ${c.trab_nome||''} - ${camposPais.documento} ${c.trab_bi||'-'} - ${c.assinatura_contratado?.data||''}`,false,8);
     y-=10;
     escreverParagrafo('ANEXOS - EM BAIXO',true,11);
     if(!anexosBaixo.length) escreverParagrafo('Sem anexos',false,10);
@@ -447,7 +485,7 @@ export default function ContratosReal(){
         y-=image.height+10;
       }else y-=5;
     });
-    const rodape='Elaborado pela Wezha-Totshe.';
+    const rodape=`Elaborado pela Wezha-Totshe. Conforme a lei de ${pais}.`;
     const xRodape=(595-(rodape.length*8*0.52))/2;
     paginas.forEach((pagina:any)=>{
       pagina.content+=`0.5 0.5 0.5 RG 40 38 m 555 38 l S\n0 0 0 rg BT /F1 8 Tf 1 0 0 1 ${xRodape.toFixed(2)} 22 Tm (${escapePdf(rodape)}) Tj ET\n`;
@@ -482,10 +520,10 @@ export default function ContratosReal(){
     const bytes=new Uint8Array(pdf.length); for(let i=0;i<pdf.length;i++) bytes[i]=pdf.charCodeAt(i)&0xFF;
     const blob=new Blob([bytes],{type:'application/pdf'});
     const url=URL.createObjectURL(blob);
-    const a=document.createElement('a'); a.href=url; a.download=`Contrato ${c.trab_prof} - ID ${id} - ${c.trab_nome} - ASSINADO.pdf`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    const a=document.createElement('a'); a.href=url; a.download=`Contrato ${c.trab_prof} - ${pais} - ID ${id} - ${c.trab_nome} - ASSINADO.pdf`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),10000);
     if(enviarWhatsApp){
-      const msg=`Ola ${c.trab_nome}, segue em anexo o contrato ${c.trab_prof} - ${c.valor} MZN. Confirma por favor se estas de acordo.`;
+      const msg=`Ola ${c.trab_nome}, segue em anexo o contrato ${c.trab_prof} - ${c.valor} ${obterMoedaPais(codigoPaisContrato(c))}. Confirma por favor se estas de acordo.`;
       setTimeout(()=>window.open(`https://wa.me/${telefoneWhatsApp(c.trab_tel,c.pais_codigo)}?text=${encodeURIComponent(msg)}`,'_blank'),700);
     }
     return true;
@@ -494,12 +532,12 @@ export default function ContratosReal(){
   const gerarLinkDistancia = async () => {
     if(!contaId){ alert('⚠️ Sem conta! Faz login na tua Loja no VENDER primeiro. Sem login nao podes enviar link!'); return; }
     if(!sigEmp){ alert('⚠️ Primeiro assina a TUA parte (Contratante) com o dedo! Depois envias o link!'); return; }
-    if(!validarTelefonePais(form.trabTel,form.pais)){ alert('⚠️ Telefone do Contratado inválido para o país selecionado.'); return; }
+    if(!validarTelefonePais(form.trabTel,paisSelecionado.codigo)){ alert('⚠️ Telefone do Contratado inválido para o país selecionado.'); return; }
     // Cria contrato como PENDENTE - falta assinatura do Contratado
     const novo:any = {
       conta_id: contaId, // FASE 7: Sem conta falsa! Se nao houver conta, bloqueia antes!
-      ...dadosContratanteDoFormulario(form), emp_tel: normTel(form.empTel),
-      trab_nome: form.trabNome, trab_bi: form.trabBI, trab_nuit: form.trabNUIT, trab_tel: normTel(form.trabTel), trab_end: form.trabEnd, trab_prof: form.trabProf,
+      ...dadosContratanteDoFormulario(form,paisSelecionado), emp_tel: normTel(form.empTel),
+      trab_nome: form.trabNome, trab_bi: form.trabBI, trab_nuit: nuitContratadoPais(paisSelecionado.codigo,form.trabNUIT), trab_tel: normTel(form.trabTel), trab_end: form.trabEnd, trab_prof: form.trabProf,
       tarefas: tarefasFinais, horario_inicio: form.horarioInicio, horario_fim: form.horarioFim, dias: form.dias, data_inicio: form.dataInicio, local_trab: form.localTrab, aloj_transp: form.alojTransp,
       valor: form.valor, dia_pag: form.diaPag, forma_pag: form.formaPag, prazo: form.prazo, alimentacao: form.alimentacao,
       clausulas: CLAUSULAS, anexos: anexos, logotipo: logoTipo,
@@ -514,8 +552,8 @@ export default function ContratosReal(){
     // Se estiver no localhost, usa o link do Vercel para o distante conseguir abrir!
     const linkFinal = window.location.hostname.includes('localhost') ? `https://contrata-mz.vercel.app/?assinar=${id}` : link;
     setLinkAssinatura(linkFinal);
-    const msg = `Ola ${form.trabNome}, segue o contrato ${form.trabProf} - ${form.valor}. Confirma por favor se estas de acordo: ${linkFinal}`;
-    window.open(`https://wa.me/${telefoneWhatsApp(form.trabTel,form.pais)}?text=${encodeURIComponent(msg)}`,'_blank');
+    const msg = `Ola ${form.trabNome}, segue o contrato ${form.trabProf} - ${form.valor} ${obterMoedaPais(paisSelecionado.codigo)}. Confirma por favor se estas de acordo: ${linkFinal}`;
+    window.open(`https://wa.me/${telefoneWhatsApp(form.trabTel,paisSelecionado.codigo)}?text=${encodeURIComponent(msg)}`,'_blank');
     alert('✅ Link gerado! WhatsApp aberto para o Contratado! Quando ele assinar, o contrato fica ASSINADO!');
     carregarReais();
   };
@@ -535,8 +573,8 @@ export default function ContratosReal(){
   const validar = () => {
     if(!contaId) return 'Sem conta! Faz login na tua Loja no VENDER primeiro. Sem login nao podes criar contrato.';
     if(!form.empNome.trim() || !form.trabNome.trim()) return 'Preenche Contratante e Contratado.';
-    if(!validarTelefonePais(form.empTel,form.pais)) return 'Telefone do Contratante inválido para o país selecionado.';
-    if(!validarTelefonePais(form.trabTel,form.pais)) return 'Telefone do Contratado inválido para o país selecionado.';
+    if(!validarTelefonePais(form.empTel,paisSelecionado.codigo)) return 'Telefone do Contratante inválido para o país selecionado.';
+    if(!validarTelefonePais(form.trabTel,paisSelecionado.codigo)) return 'Telefone do Contratado inválido para o país selecionado.';
     if(!form.valor || Number(form.valor) <= 0) return 'Valor tem de ser maior que 0. Ex: 7500';
     if(!form.dataInicio) return 'Escolhe a Data de Inicio.';
     if(!sigEmp) return 'Falta ASSINATURA do Contratante - desenha com o dedo!';
@@ -555,8 +593,8 @@ export default function ContratosReal(){
     setCarregando(true);
     const novo:any = {
       conta_id: contaId,
-      ...dadosContratanteDoFormulario(form), emp_tel: normTel(form.empTel),
-      trab_nome: form.trabNome, trab_bi: form.trabBI, trab_nuit: form.trabNUIT, trab_tel: normTel(form.trabTel), trab_end: form.trabEnd, trab_prof: form.trabProf,
+      ...dadosContratanteDoFormulario(form,paisSelecionado), emp_tel: normTel(form.empTel),
+      trab_nome: form.trabNome, trab_bi: form.trabBI, trab_nuit: nuitContratadoPais(paisSelecionado.codigo,form.trabNUIT), trab_tel: normTel(form.trabTel), trab_end: form.trabEnd, trab_prof: form.trabProf,
       tarefas: tarefasFinais,
       horario_inicio: form.horarioInicio, horario_fim: form.horarioFim, dias: form.dias, data_inicio: form.dataInicio, local_trab: form.localTrab, aloj_transp: form.alojTransp,
       valor: form.valor, dia_pag: form.diaPag, forma_pag: form.formaPag, prazo: form.prazo, alimentacao: form.alimentacao,
@@ -608,8 +646,8 @@ export default function ContratosReal(){
   const editar = (c:any) => {
     setEditId(c.id);
     setContratoSalvo(null);
+    setPaisSelecionado(obterPaisSelecionado(c.pais_codigo||PAISES.find(p=>p.nome===c.pais)?.codigo||'MZ'));
     setForm({
-      pais:c.pais_codigo||PAISES.find(p=>p.nome===c.pais)?.codigo||'MZ',
       tipoContratante:c.tipo_contratante||'pessoal',
       nomeContratante:c.nome_contratante||c.emp_nome||'', bi:c.bi||c.emp_bi||'', nuel:c.nuel||'', nuit:c.nuit||c.emp_nuit||c.empNUIT||'',
       telefone:c.telefone||c.emp_tel||'', endereco:c.endereco||c.emp_end||'', email:c.email||'',
@@ -628,6 +666,8 @@ export default function ContratosReal(){
 
   const filtrados = lista.filter(c => !pesquisa || (c.trab_nome||'').toLowerCase().includes(pesquisa.toLowerCase()) || (c.emp_nome||'').toLowerCase().includes(pesquisa.toLowerCase()) || (c.trab_prof||'').toLowerCase().includes(pesquisa.toLowerCase()));
   const textosPreview=previewTexto();
+  const camposPaisFormulario=obterCamposPais(paisSelecionado.codigo);
+  const moedaPaisFormulario=obterMoedaPais(paisSelecionado.codigo);
 
   return (
     <div className="min-h-screen bg-[#f8f9fb] p-4 font-sans">
@@ -660,7 +700,7 @@ export default function ContratosReal(){
                       <div>
                         <div className="mb-3">
                           <label className="text-[11px] font-bold">PAÍS *</label>
-                          <select value={form.pais} onChange={e=>setForm({...form,pais:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]">
+                          <select value={paisSelecionado.codigo} onChange={e=>setPaisSelecionado(obterPaisSelecionado(e.target.value))} className="w-full border rounded px-3 py-2 text-[12px]">
                             {PAISES.map(p=><option key={p.codigo} value={p.codigo}>{p.nome} (+{p.telefone})</option>)}
                           </select>
                         </div>
@@ -671,19 +711,19 @@ export default function ContratosReal(){
                           {form.tipoContratante==='pessoal' ? (
                             <>
                               <div><label className="text-[11px] font-bold">Nome do Contratante *</label><input value={form.nomeContratante} onChange={e=>atualizarCampoContratante('nomeContratante',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome completo" /></div>
-                              <div><label className="text-[11px] font-bold">BI</label><input value={form.bi} onChange={e=>atualizarCampoContratante('bi',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="BI" /></div>
-                              <div><label className="text-[11px] font-bold">NUIT</label><input value={form.nuit} onChange={e=>atualizarCampoContratante('nuit',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="NUIT" /></div>
-                              <div><label className="text-[11px] font-bold">Telefone (+{paisSelecionado(form.pais).telefone}) *</label><input value={form.telefone} onChange={e=>atualizarCampoContratante('telefone',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={`+${paisSelecionado(form.pais).telefone}`} /></div>
-                              <div><label className="text-[11px] font-bold">Endereço</label><input value={form.endereco} onChange={e=>atualizarCampoContratante('endereco',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Endereço" /></div>
+                              <div><label className="text-[11px] font-bold">{camposPaisFormulario.documento}</label><input value={form.bi} onChange={e=>atualizarCampoContratante('bi',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.documento} /></div>
+                              {camposPaisFormulario.fiscal && camposPaisFormulario.fiscal!==camposPaisFormulario.documento && <div><label className="text-[11px] font-bold">{camposPaisFormulario.fiscal}</label><input value={form.nuit} onChange={e=>atualizarCampoContratante('nuit',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.fiscal} /></div>}
+                              <div><label className="text-[11px] font-bold">Telefone (+{paisSelecionado.telefone}) *</label><input value={form.telefone} onChange={e=>atualizarCampoContratante('telefone',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={`+${paisSelecionado.telefone}`} /></div>
+                              <div><label className="text-[11px] font-bold">Endereço ({camposPaisFormulario.endereco})</label><input value={form.endereco} onChange={e=>atualizarCampoContratante('endereco',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.endereco} /></div>
                               <div><label className="text-[11px] font-bold">Email</label><input type="email" value={form.email} onChange={e=>atualizarCampoContratante('email',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Email" /></div>
                             </>
                           ) : (
                             <>
                               <div><label className="text-[11px] font-bold">Nome da Empresa *</label><input value={form.nomeEmpresa} onChange={e=>atualizarCampoContratante('nomeEmpresa',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome da empresa" /></div>
-                              <div><label className="text-[11px] font-bold">NUEL</label><input value={form.nuel} onChange={e=>atualizarCampoContratante('nuel',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="NUEL" /></div>
-                              <div><label className="text-[11px] font-bold">NUIT</label><input value={form.nuit} onChange={e=>atualizarCampoContratante('nuit',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="NUIT" /></div>
-                              <div><label className="text-[11px] font-bold">Telefone da empresa (+{paisSelecionado(form.pais).telefone}) *</label><input value={form.telefoneEmpresa} onChange={e=>atualizarCampoContratante('telefoneEmpresa',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={`+${paisSelecionado(form.pais).telefone}`} /></div>
-                              <div className="sm:col-span-2"><label className="text-[11px] font-bold">Endereço físico - rua, bairro, cidade, província</label><input value={form.enderecoFisico} onChange={e=>atualizarCampoContratante('enderecoFisico',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Rua, bairro, cidade, província" /></div>
+                              <div><label className="text-[11px] font-bold">{camposPaisFormulario.registo}</label><input value={form.nuel} onChange={e=>atualizarCampoContratante('nuel',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.registo} /></div>
+                              {camposPaisFormulario.fiscal && camposPaisFormulario.fiscal!==camposPaisFormulario.registo && <div><label className="text-[11px] font-bold">{camposPaisFormulario.fiscal}</label><input value={form.nuit} onChange={e=>atualizarCampoContratante('nuit',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.fiscal} /></div>}
+                              <div><label className="text-[11px] font-bold">Telefone da empresa (+{paisSelecionado.telefone}) *</label><input value={form.telefoneEmpresa} onChange={e=>atualizarCampoContratante('telefoneEmpresa',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={`+${paisSelecionado.telefone}`} /></div>
+                              <div className="sm:col-span-2"><label className="text-[11px] font-bold">Endereço físico - {camposPaisFormulario.endereco}</label><input value={form.enderecoFisico} onChange={e=>atualizarCampoContratante('enderecoFisico',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.endereco} /></div>
                               <div><label className="text-[11px] font-bold">Endereço eletrónico - email da empresa</label><input type="email" value={form.enderecoEletronico} onChange={e=>atualizarCampoContratante('enderecoEletronico',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Email da empresa" /></div>
                               <div><label className="text-[11px] font-bold">Nome do Representante / quem assina</label><input value={form.nomeRepresentante} onChange={e=>atualizarCampoContratante('nomeRepresentante',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome de quem assina" /></div>
                             </>
@@ -691,22 +731,22 @@ export default function ContratosReal(){
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4">
                         <div><label className="text-[11px] font-bold">Contratado Nome *</label><input value={form.trabNome} onChange={e=>setForm({...form, trabNome:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome real" /></div>
-                        <div><label className="text-[11px] font-bold">BI Contratado</label><input value={form.trabBI} onChange={e=>setForm({...form, trabBI:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="BI" /></div>
-                        <div><label className="text-[11px] font-bold">NUIT Contratado (opcional)</label><input value={form.trabNUIT} onChange={e=>setForm({...form, trabNUIT:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="NUIT - opcional" /></div>                         <div><label className="text-[11px] font-bold">Tel Contratado (+{paisSelecionado(form.pais).telefone}) *</label><input value={form.trabTel} onChange={e=>setForm({...form, trabTel:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={`+${paisSelecionado(form.pais).telefone}`} /></div>
+                        <div><label className="text-[11px] font-bold">{camposPaisFormulario.documento} Contratado</label><input value={form.trabBI} onChange={e=>setForm({...form, trabBI:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.documento} /></div>
+                        {camposPaisFormulario.fiscal && camposPaisFormulario.fiscal!==camposPaisFormulario.documento && <div><label className="text-[11px] font-bold">{camposPaisFormulario.fiscal} Contratado (opcional)</label><input value={form.trabNUIT} onChange={e=>setForm({...form, trabNUIT:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.fiscal} /></div>}                         <div><label className="text-[11px] font-bold">Telefone Contratado (+{paisSelecionado.telefone}) *</label><input value={form.trabTel} onChange={e=>setForm({...form, trabTel:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={`+${paisSelecionado.telefone}`} /></div>
                         </div>
                       </div>
                     )}
                     {clausulaAtiva===2 && (<div><p className="font-bold text-[12px]">Objeto e tarefas - {form.trabProf} - {tarefasSel.length} tarefas selecionadas - TICK PARA SELECIONAR</p><p className="text-[10px] text-gray-500">Clica no TICK para pôr no contrato. Clica no X para tirar! Só as selecionadas vão para o preview e para o PDF!</p><div className="mt-2 space-y-1 max-h-[280px] overflow-auto border rounded-lg p-2 bg-gray-50">{(MODELO_TAREFAS[form.trabProf]||[]).map((task:string)=> (<button key={task} onClick={()=>toggleTarefa(task)} className={tarefasSel.includes(task) ? 'w-full text-left px-3 py-2 rounded-lg text-[11px] flex gap-2 items-start bg-[#1e2f4a] text-white' : 'w-full text-left px-3 py-2 rounded-lg text-[11px] flex gap-2 items-start bg-white border'}><span className={tarefasSel.includes(task) ? 'w-4 h-4 flex items-center justify-center rounded border text-[10px] shrink-0 bg-[#c9a227] text-white border-yellow-500' : 'w-4 h-4 flex items-center justify-center rounded border text-[10px] shrink-0 bg-white'}>{tarefasSel.includes(task) ? '✓' : ''}</span><span>{task}</span></button>))}</div><div className="mt-3 bg-yellow-50 border border-yellow-200 rounded-lg p-2"><p className="font-bold text-[11px]">Tarefas selecionadas ({tarefasSel.length}) - aparecem no preview do contrato:</p><div className="flex flex-wrap gap-1 mt-2">{tarefasSel.map((task:string)=> <span key={task} className="bg-[#1e2f4a] text-white text-[10px] px-2 py-1 rounded-full flex items-center gap-1">{task}<button onClick={()=>toggleTarefa(task)} className="bg-red-500 text-white w-4 h-4 rounded-full text-[9px] flex items-center justify-center">X</button></span>)}{tarefasSel.length===0 && <span className="text-[11px] text-gray-500">Nenhuma tarefa selecionada - clica nas de cima!</span>}</div></div><div className="mt-3 bg-yellow-50 border border-yellow-200 rounded-lg p-2"><label className="text-[11px] font-bold">Campo extra - Mais descrição a precisar *</label><textarea value={campoExtra} onChange={e=>setCampoExtra(e.target.value)} placeholder="Ex: Detalhes extras do serviço, material especial, observações importantes..." className="w-full border rounded px-3 py-2 text-[12px] mt-1" rows={2} /><p className="text-[10px] text-gray-500">Campo opcional - se escreveres, aparece no contrato como EXTRA!</p></div></div>)}
-                    {clausulaAtiva===3 && (<div className="grid grid-cols-2 gap-2"><div><label className="text-[11px] font-bold">Horário Início</label><input value={form.horarioInicio} onChange={e=>setForm({...form, horarioInicio:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div><label className="text-[11px] font-bold">Horário Fim</label><input value={form.horarioFim} onChange={e=>setForm({...form, horarioFim:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div><label className="text-[11px] font-bold">Dias</label><input value={form.dias} onChange={e=>setForm({...form, dias:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div><label className="text-[11px] font-bold">Data Início *</label><input type="date" value={form.dataInicio} onChange={e=>setForm({...form, dataInicio:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div className="col-span-2"><label className="text-[11px] font-bold">Local Trabalho - puxa endereço do contratante, mas podes editar</label><input value={form.localTrab} onChange={e=>setForm({...form, localTrab:e.target.value})} placeholder={form.empEnd?`Ex: Casa do contratante - ${form.empEnd}`:'Ex: Casa do contratante'} className="w-full border rounded px-3 py-2 text-[12px]" />{form.empEnd && form.localTrab!==form.empEnd && (<button onClick={()=>setForm({...form, localTrab: form.empEnd})} className="mt-1 bg-yellow-100 border px-2 py-1 rounded-full text-[11px]">Usar endereço do contratante: {form.empEnd}</button>)}<p className="text-[10px] text-gray-500 mt-1">Se deixares vazio, no contrato vai a casa do contratante: {form.empEnd||'-'}</p></div><div className="col-span-2"><label className="text-[11px] font-bold">Alojamento e transporte</label><input value={form.alojTransp} onChange={e=>setForm({...form, alojTransp:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Ex: Contratante garante transporte ou alojamento" /></div></div>)}
-                    {clausulaAtiva===4 && (<div className="grid grid-cols-2 gap-2"><div><label className="text-[11px] font-bold">Valor Salário (MZN) *</label><input value={form.valor} onChange={e=>setForm({...form, valor:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="7500" /></div><div><label className="text-[11px] font-bold">Dia Pagamento *</label><input value={form.diaPag} onChange={e=>setForm({...form, diaPag:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="05" /></div><div><label className="text-[11px] font-bold">Forma Pagamento *</label><select value={form.formaPag} onChange={e=>setForm({...form, formaPag:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]"><option>M-Pesa</option><option>Emola</option><option>Banco</option><option>Numerário</option></select></div><div><label className="text-[11px] font-bold">Prazo Contrato *</label><input value={form.prazo} onChange={e=>setForm({...form, prazo:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div></div>)}
+                    {clausulaAtiva===3 && (<div className="grid grid-cols-2 gap-2"><div><label className="text-[11px] font-bold">Horário Início</label><input value={form.horarioInicio} onChange={e=>setForm({...form, horarioInicio:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div><label className="text-[11px] font-bold">Horário Fim</label><input value={form.horarioFim} onChange={e=>setForm({...form, horarioFim:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div><label className="text-[11px] font-bold">Dias</label><input value={form.dias} onChange={e=>setForm({...form, dias:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div><label className="text-[11px] font-bold">Data Início *</label><input type="date" value={form.dataInicio} onChange={e=>setForm({...form, dataInicio:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div className="col-span-2"><label className="text-[11px] font-bold">Local Trabalho ({camposPaisFormulario.endereco}) - puxa endereço do contratante, mas podes editar</label><input value={form.localTrab} onChange={e=>setForm({...form, localTrab:e.target.value})} placeholder={form.empEnd?`Ex: Casa do contratante - ${form.empEnd}`:`Ex: ${camposPaisFormulario.endereco}`} className="w-full border rounded px-3 py-2 text-[12px]" />{form.empEnd && form.localTrab!==form.empEnd && (<button onClick={()=>setForm({...form, localTrab: form.empEnd})} className="mt-1 bg-yellow-100 border px-2 py-1 rounded-full text-[11px]">Usar endereço do contratante: {form.empEnd}</button>)}<p className="text-[10px] text-gray-500 mt-1">Se deixares vazio, no contrato vai a casa do contratante: {form.empEnd||'-'}</p></div><div className="col-span-2"><label className="text-[11px] font-bold">Alojamento e transporte</label><input value={form.alojTransp} onChange={e=>setForm({...form, alojTransp:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Ex: Contratante garante transporte ou alojamento" /></div></div>)}
+                    {clausulaAtiva===4 && (<div className="grid grid-cols-2 gap-2"><div><label className="text-[11px] font-bold">Valor Salário ({moedaPaisFormulario}) *</label><input value={form.valor} onChange={e=>setForm({...form, valor:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="7500" /></div><div><label className="text-[11px] font-bold">Dia Pagamento *</label><input value={form.diaPag} onChange={e=>setForm({...form, diaPag:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="05" /></div><div><label className="text-[11px] font-bold">Forma Pagamento *</label><select value={form.formaPag} onChange={e=>setForm({...form, formaPag:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]"><option>M-Pesa</option><option>Emola</option><option>Banco</option><option>Numerário</option></select></div><div><label className="text-[11px] font-bold">Prazo Contrato *</label><input value={form.prazo} onChange={e=>setForm({...form, prazo:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div></div>)}
                     {clausulaAtiva===5 && (<div><label className="text-[11px] font-bold">Alimentação e alojamento</label><input value={form.alimentacao} onChange={e=>setForm({...form, alimentacao:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div>)}
                     {clausulaAtiva>=6 && clausulaAtiva<=9 && (<div className="text-[12px] bg-green-50 border border-green-200 rounded p-3"><b>{`Cláusula ${clausulaAtiva-1} - ${CLAUSULAS[clausulaAtiva-1]?.titulo}`} - EDITAVEL ✅</b><p className="text-[10px] text-gray-500 mt-1">Texto ja preenchido - podes editar. O que escreveres vai para o Preview e para o PDF.</p><textarea value={textoEdit[clausulaAtiva-1]!==undefined?textoEdit[clausulaAtiva-1]:textosPreview[clausulaAtiva-1]} onChange={e=>setTextoEdit({...textoEdit, [clausulaAtiva-1]: e.target.value})} className="w-full border rounded px-3 py-2 text-[12px] mt-2 bg-white" rows={6} /></div>)}
                     {clausulaAtiva===10 && (
                       <div>
                         <p className="font-bold text-[12px]">CLÁUSULA 9: ANEXOS - Prova legal</p>
                         <p className="text-[10px] text-gray-500">Escolhe na lista e anexa à direita!</p>
-                        <div className="mt-2 space-y-1">{TIPOS_ANEXO.map(tipo=> <button key={tipo} onClick={()=>setAnexoAtivo(tipo)} className={`w-full text-left px-3 py-2 rounded-lg text-[11px] border ${anexoAtivo===tipo?'bg-[#1e2f4a] text-white':'bg-gray-50'}`}>{tipo} {anexos[tipo]?'✅':''}</button>)}</div>
-                        <div className="mt-3 border rounded-xl p-3 bg-yellow-50"><p className="font-bold text-[11px]">DIREITA - ANEXAR: {anexoAtivo}</p><p className="text-[10px]">Selecionado: {anexos[anexoAtivo]?.nome||'Nenhum'}</p><input type="file" onChange={e=>{ const f=e.target.files?.[0]; if(f) lerFicheiro(f,(d)=>{ setAnexos({...anexos, [anexoAtivo]:{nome:f.name, data:d}}); if(anexoAtivo.includes('Logo')) setLogoTipo(d); }); }} className="mt-2 text-[11px] w-full" /><p className="text-[10px] text-gray-500 mt-1">Total: {Object.keys(anexos).length} ficheiros - {Object.keys(anexos).length} de 10 - 1 opcional permitido</p>{anexos[anexoAtivo]?.data?.startsWith('data:image') && <img src={anexos[anexoAtivo].data} style={{maxWidth:200,marginTop:8,border:'1px solid #ddd'}} alt="anexo" />}</div>
+                        <div className="mt-2 space-y-1">{TIPOS_ANEXO.map(tipo=> <button key={tipo} onClick={()=>setAnexoAtivo(tipo)} className={`w-full text-left px-3 py-2 rounded-lg text-[11px] border ${anexoAtivo===tipo?'bg-[#1e2f4a] text-white':'bg-gray-50'}`}>{rotuloTipoAnexo(tipo,paisSelecionado.codigo)} {anexos[tipo]?'✅':''}</button>)}</div>
+                        <div className="mt-3 border rounded-xl p-3 bg-yellow-50"><p className="font-bold text-[11px]">DIREITA - ANEXAR: {rotuloTipoAnexo(anexoAtivo,paisSelecionado.codigo)}</p><p className="text-[10px]">Selecionado: {anexos[anexoAtivo]?.nome||'Nenhum'}</p><input type="file" onChange={e=>{ const f=e.target.files?.[0]; if(f) lerFicheiro(f,(d)=>{ setAnexos({...anexos, [anexoAtivo]:{nome:f.name, data:d}}); if(anexoAtivo.includes('Logo')) setLogoTipo(d); }); }} className="mt-2 text-[11px] w-full" /><p className="text-[10px] text-gray-500 mt-1">Total: {Object.keys(anexos).length} ficheiros - {Object.keys(anexos).length} de 10 - 1 opcional permitido</p>{anexos[anexoAtivo]?.data?.startsWith('data:image') && <img src={anexos[anexoAtivo].data} style={{maxWidth:200,marginTop:8,border:'1px solid #ddd'}} alt="anexo" />}</div>
                       </div>
                     )}
                     {clausulaAtiva===11 && (
@@ -727,7 +767,7 @@ export default function ContratosReal(){
                             <p className="font-bold text-[12px]">📱 À DISTÂNCIA - Como funciona:</p>
                             <p className="text-[11px] mt-1">1. Tu (Contratante) assinas a tua parte aqui em baixo!<br/>2. Clicas <b>Gerar Link + Enviar WhatsApp</b>!<br/>3. O Contratado, lá longe, clica no link, vê o contrato e desenha a assinatura dele no telefone dele!<br/>4. Quando ele assinar, o contrato fica <b>ASSINADO</b> e tu recebes WhatsApp!</p>
                             {assinaturaDistancia ? (
-                              <div className="mt-3 bg-white border rounded-xl p-3"><p className="font-bold text-[12px]">📄 Assinar este contrato - {assinaturaDistancia.trab_prof} - {assinaturaDistancia.trab_nome}</p><p className="text-[11px]">Contratante: {assinaturaDistancia.emp_nome} - Valor: {assinaturaDistancia.valor} MZN - Inicio: {assinaturaDistancia.data_inicio}</p><p className="text-[11px]">Contratante já assinou ✅ - Falta a tua assinatura!</p><div className="mt-2"><AssinaturaPad label="CONTRATADO - Desenha a tua assinatura aqui!" nome={assinaturaDistancia.trab_nome} onChange={setSigTrab} /></div><button onClick={confirmarAssinaturaDistancia} className="w-full bg-green-600 text-white py-3 rounded-full text-[12px] font-bold mt-3">✅ CONFIRMAR MINHA ASSINATURA - ASSINAR CONTRATO!</button></div>
+                              <div className="mt-3 bg-white border rounded-xl p-3"><p className="font-bold text-[12px]">📄 Assinar este contrato - {assinaturaDistancia.trab_prof} - {assinaturaDistancia.trab_nome}</p><p className="text-[11px]">Contratante: {assinaturaDistancia.emp_nome} - Valor: {assinaturaDistancia.valor} {obterMoedaPais(codigoPaisContrato(assinaturaDistancia))} - Inicio: {assinaturaDistancia.data_inicio}</p><p className="text-[11px]">Contratante já assinou ✅ - Falta a tua assinatura!</p><div className="mt-2"><AssinaturaPad label="CONTRATADO - Desenha a tua assinatura aqui!" nome={assinaturaDistancia.trab_nome} onChange={setSigTrab} /></div><button onClick={confirmarAssinaturaDistancia} className="w-full bg-green-600 text-white py-3 rounded-full text-[12px] font-bold mt-3">✅ CONFIRMAR MINHA ASSINATURA - ASSINAR CONTRATO!</button></div>
                             ) : (
                               <div className="mt-3">
                                 <AssinaturaPad key={form.tipoContratante} label="CONTRATANTE - Assina a tua parte aqui!" nome={form.tipoContratante==='empresa'?(form.nomeRepresentante||form.empNome):form.empNome} onChange={setSigEmp} />
@@ -754,15 +794,15 @@ export default function ContratosReal(){
                     <p className="mt-2"><b>1. TAREFAS ({tarefasSel.length}):</b></p>
                     <ol className="ml-4 list-decimal">{tarefasSel.map((task:string,i:number)=> <li key={i} className="mt-1">{task}</li>)}{campoExtra.trim() && <li className="mt-1"><b>EXTRA:</b> {campoExtra}</li>}{tarefasSel.length===0 && <li>Nenhuma tarefa - seleciona em cima!</li>}</ol>
                     <p className="mt-2"><b>2. HORÁRIO:</b> {form.horarioInicio} às {form.horarioFim} - {form.dias} - {form.dataInicio||'-'} - {form.localTrab||'-'}</p>
-                    <p className="mt-2"><b>3. SALÁRIO:</b> {form.valor||'0'} MZN - Dia {form.diaPag} - {form.formaPag} - Prazo {form.prazo}</p>
+                    <p className="mt-2"><b>3. SALÁRIO:</b> {form.valor||'0'} {moedaPaisFormulario} - Dia {form.diaPag} - {form.formaPag} - Prazo {form.prazo}</p>
                     <p className="mt-2"><b>4. ALIMENTAÇÃO:</b> {form.alimentacao}</p>
                     <p className="mt-2"><b>5. FOLGAS:</b> Domingo e feriados nacionais. 12 dias férias após 1 ano completo. Se trabalhar domingo, paga dobrado.</p>
                     <p className="mt-2"><b>6. PERÍODO EXPERIMENTAL:</b> 15 dias - qualquer parte pode terminar sem multa, pagando dias trabalhados.</p>
                     <p className="mt-2"><b>7. DEVERES DO CONTRATADO:</b> Cumprir horário, executar com qualidade, cuidar de ferramentas, manter local limpo.</p>
                     <p className="mt-2"><b>8. DEVERES DO CONTRATANTE:</b> Pagar no dia, fornecer material, garantir segurança, tratar com respeito.</p>
-                    <p className="mt-2"><b>9. ANEXOS - EM BAIXO:</b> {Object.keys(anexos).filter(k=>!k.includes('Logo')).length} ficheiros - {Object.keys(anexos).filter(k=>!k.includes('Logo')).join(', ')||'Sem anexos'}</p><div className="mt-2 border-t pt-2"><b>📎 Documentos em baixo:</b>{Object.keys(anexos).filter(k=>!k.includes('Logo')).map(k=> <p key={k}>📎 {k}: {anexos[k].nome}</p>)}{Object.keys(anexos).filter(k=>!k.includes('Logo')).length===0 && <p>Sem documentos - Logo vai para o topo, não para aqui!</p>}</div>
+                    <p className="mt-2"><b>9. ANEXOS - EM BAIXO:</b> {Object.keys(anexos).filter(k=>!k.includes('Logo')).length} ficheiros - {Object.keys(anexos).filter(k=>!k.includes('Logo')).map(k=>rotuloTipoAnexo(k,paisSelecionado.codigo)).join(', ')||'Sem anexos'}</p><div className="mt-2 border-t pt-2"><b>📎 Documentos em baixo:</b>{Object.keys(anexos).filter(k=>!k.includes('Logo')).map(k=> <p key={k}>📎 {rotuloTipoAnexo(k,paisSelecionado.codigo)}: {anexos[k].nome}</p>)}{Object.keys(anexos).filter(k=>!k.includes('Logo')).length===0 && <p>Sem documentos - Logo vai para o topo, não para aqui!</p>}</div>
                     <p className="mt-2"><b>10. ASSINATURAS:</b> Contratante {sigEmp?'✅':'⚠️'} | Contratado {sigTrab?'✅':'⚠️'}</p>
-                    <div className="mt-3 border-t pt-2"><b>ANEXOS:</b>{Object.keys(anexos).length===0 ? <span> Sem anexos</span> : Object.keys(anexos).map(k=> <p key={k}>📎 {k}: {anexos[k].nome}</p>)}</div>
+                    <div className="mt-3 border-t pt-2"><b>ANEXOS:</b>{Object.keys(anexos).length===0 ? <span> Sem anexos</span> : Object.keys(anexos).map(k=> <p key={k}>📎 {rotuloTipoAnexo(k,paisSelecionado.codigo)}: {anexos[k].nome}</p>)}</div>
                     <div className="mt-3"><b>ASSINATURAS:</b><p>Contratante: {sigEmp?'✅ Desenhada':'⚠️ Falta'}</p><p>Contratado: {sigTrab?'✅ Desenhada':'⚠️ Falta'}</p></div>
                   </div>
                   {contratoSalvo?.id && (
@@ -788,7 +828,7 @@ export default function ContratosReal(){
                 <p><b>Contratado:</b> {contratoVer.trab_nome} - {contratoVer.trab_tel} - {contratoVer.trab_prof}</p>
                 <p><b>Tarefas:</b> {Array.isArray(contratoVer.tarefas)?contratoVer.tarefas.join(', '):contratoVer.tarefas}</p>
                 <p><b>Horário:</b> {contratoVer.horario_inicio} às {contratoVer.horario_fim} - {contratoVer.dias} - Início {contratoVer.data_inicio} - Local {contratoVer.local_trab}</p>
-                <p><b>Pagamento:</b> {contratoVer.valor} MZN - Dia {contratoVer.dia_pag} - {contratoVer.forma_pag} - Prazo {contratoVer.prazo}</p>
+                <p><b>Pagamento:</b> {contratoVer.valor} {obterMoedaPais(codigoPaisContrato(contratoVer))} - Dia {contratoVer.dia_pag} - {contratoVer.forma_pag} - Prazo {contratoVer.prazo}</p>
                 <p><b>Alimentação:</b> {contratoVer.alimentacao}</p>
                 <div><b>11 Cláusulas Completas:</b>{textoClausulas(contratoVer).map((t,i)=>{ const sep=t.indexOf(':'); return <p key={i} className="mt-3"><b>{sep<0?t:t.slice(0,sep+1)}</b>{sep<0?'':' '+t.slice(sep+1)}</p>; })}</div>
                 <div><b>Assinaturas:</b><div className="flex gap-4 mt-2">{contratoVer.assinatura_contratante?.assinatura && <div><img src={contratoVer.assinatura_contratante.assinatura} style={{maxWidth:180,border:'1px solid #ddd'}}/><p>Contratante - {contratoVer.assinatura_contratante?.data}</p></div>}{contratoVer.assinatura_contratado?.assinatura && <div><img src={contratoVer.assinatura_contratado.assinatura} style={{maxWidth:180,border:'1px solid #ddd'}}/><p>Contratado - {contratoVer.assinatura_contratado?.data}</p></div>}</div></div>
