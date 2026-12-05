@@ -234,6 +234,7 @@ export default function ContratosReal(){
   const [linkAssinatura, setLinkAssinatura] = useState('');
   const [assinaturaDistancia, setAssinaturaDistancia] = useState<any>(null); // Contrato a assinar via link ?assinar=ID // Página livre: sem lista Meus Contratos.
   const [editId, setEditId] = useState<any>(null);
+  const [contratoSalvo, setContratoSalvo] = useState<any>(null);
   const [sigEmp, setSigEmp] = useState('');
   const [sigTrab, setSigTrab] = useState('');
   const [anexos, setAnexos] = useState<any>({});
@@ -550,6 +551,7 @@ export default function ContratosReal(){
     // Usa tarefasFinais (selecionadas com TICK/X) - NAO muta o form! Mutar o form deixava a pagina branca!
     const err = validar();
     if(err){ alert('⚠️ '+err); return; }
+    setContratoSalvo(null);
     setCarregando(true);
     const novo:any = {
       conta_id: contaId,
@@ -565,22 +567,36 @@ export default function ContratosReal(){
       status: 'ASSINADO'
     };
     let res;
-    let contratoId=editId;
-    if(editId){
-      res = await supabase.from('contratos_contratos').update({dados:empacotarContrato(novo).dados}).eq('id', editId).eq('dados->>conta_id', contaId).select('id').single();
-    }else{
-      res = await supabase.from('contratos_contratos').insert([empacotarContrato(novo)]).select('id').single();
+    try{
+      if(editId){
+        res = await supabase.from('contratos_contratos').update({dados:empacotarContrato(novo).dados}).eq('id', editId).eq('dados->>conta_id', contaId).select().single();
+      }else{
+        res = await supabase.from('contratos_contratos').insert([empacotarContrato(novo)]).select().single();
+      }
+    }catch(error:any){
+      alert('Erro ao guardar contrato no Supabase: '+String(error?.message||error));
+      setCarregando(false);
+      return;
     }
-    if(editId) contratoId=res.data?.id;
     if(res.error){ const message=String(res.error.message||res.error); const missing=message.match(/Could not find the '([^']+)' column/i)||message.match(/column ['\"]?([a-zA-Z0-9_]+)['\"]? does not exist/i); if(missing) alert(`Coluna em falta "${missing[1]}": ${message}`); else alert('Erro: '+message); setCarregando(false); return; }
-    if(!contratoId){ alert('Não foi possível confirmar o ID real do contrato no Supabase. Atualiza a lista antes de continuar.'); setCarregando(false); carregarReais(); return; }
-    const pdfGerado=await baixarContratoFaturar({...novo,id:contratoId},false);
-    if(!pdfGerado){ setCarregando(false); return; }
-    const msgTrab='Olá, segue o contrato em PDF. Podes confirmar, por favor?';
-    window.open(`https://wa.me/${telefoneWhatsApp(form.trabTel,form.pais)}?text=${encodeURIComponent(msgTrab)}`,'_blank');
-    alert('✅ CONTRATO REAL CRIADO! Salvo no Supabase + PDF descarregado + WhatsApp aberto para o Contratado!');
-    setEditId(null); setSigEmp(''); setSigTrab(''); carregarReais();
+    const contratoId=res.data?.id;
+    if(!contratoId){ alert('O Supabase não devolveu o ID real do contrato. O PDF continua bloqueado.'); setCarregando(false); return; }
+    const contratoPersistido={...novo,id:contratoId};
+    setContratoSalvo({id:contratoId,contrato:contratoPersistido});
+    setLista(prev=>editId
+      ? prev.map(contrato=>contrato.id===contratoId?contratoPersistido:contrato)
+      : [contratoPersistido,...prev]);
+    alert(`✅ Contrato guardado no Supabase. ID real: ${contratoId}. Agora podes gerar o PDF FINAL.`);
     setCarregando(false);
+  };
+
+  const gerarPdfContratoSalvo = async () => {
+    if(!contratoSalvo?.id){ alert('Guarda o contrato no Supabase antes de gerar o PDF FINAL.'); return; }
+    const pdfGerado=await baixarContratoFaturar({...contratoSalvo.contrato,id:contratoSalvo.id},false);
+    if(!pdfGerado) return;
+    const msgTrab='Olá, segue o contrato em PDF. Podes confirmar, por favor?';
+    window.open(`https://wa.me/${telefoneWhatsApp(contratoSalvo.contrato.trab_tel,contratoSalvo.contrato.pais_codigo)}?text=${encodeURIComponent(msgTrab)}`,'_blank');
+    alert('✅ PDF FINAL gerado para o contrato com ID '+contratoSalvo.id+'.');
   };
 
   const apagar = async (id:any) => {
@@ -591,6 +607,7 @@ export default function ContratosReal(){
 
   const editar = (c:any) => {
     setEditId(c.id);
+    setContratoSalvo(null);
     setForm({
       pais:c.pais_codigo||PAISES.find(p=>p.nome===c.pais)?.codigo||'MZ',
       tipoContratante:c.tipo_contratante||'pessoal',
@@ -748,10 +765,16 @@ export default function ContratosReal(){
                     <div className="mt-3 border-t pt-2"><b>ANEXOS:</b>{Object.keys(anexos).length===0 ? <span> Sem anexos</span> : Object.keys(anexos).map(k=> <p key={k}>📎 {k}: {anexos[k].nome}</p>)}</div>
                     <div className="mt-3"><b>ASSINATURAS:</b><p>Contratante: {sigEmp?'✅ Desenhada':'⚠️ Falta'}</p><p>Contratado: {sigTrab?'✅ Desenhada':'⚠️ Falta'}</p></div>
                   </div>
-                  <button onClick={()=>{ const c:any={ ...dadosContratanteDoFormulario(form), empNUIT:form.nuit, trab_nome:form.trabNome, trab_bi:form.trabBI, trab_nuit:form.trabNUIT, trabNUIT:form.trabNUIT, trab_tel:form.trabTel, trab_end:form.trabEnd, trab_prof:form.trabProf, tarefas: [...tarefasSel, ...(campoExtra.trim()? [`EXTRA: ${campoExtra.trim()}`]:[])], horario_inicio:form.horarioInicio, horario_fim:form.horarioFim, dias:form.dias, data_inicio:form.dataInicio, local_trab:form.localTrab, aloj_transp:form.alojTransp, valor:form.valor, dia_pag:form.diaPag, forma_pag:form.formaPag, prazo:form.prazo, alimentacao:form.alimentacao, anexos:anexos, logotipo:logoTipo, assinatura_contratante:{assinatura:sigEmp}, assinatura_contratado:{assinatura:sigTrab} }; baixarContratoFaturar(c); }} className="w-full bg-[#c9a227] text-white py-2.5 rounded-full text-[12px] font-bold mt-3">PDF FINAL</button>
+                  {contratoSalvo?.id && (
+                    <div className="mt-3 rounded-lg border border-green-300 bg-green-50 p-3 text-[11px]">
+                      <p className="font-bold">Contrato guardado no Supabase</p>
+                      <p className="mt-1 break-all">ID real: {contratoSalvo.id}</p>
+                    </div>
+                  )}
+                  <button onClick={gerarPdfContratoSalvo} disabled={!contratoSalvo?.id || carregando} className="w-full bg-[#c9a227] text-white py-2.5 rounded-full text-[12px] font-bold mt-3 disabled:cursor-not-allowed disabled:opacity-50">PDF FINAL</button>
                 </div>
               </div>
-              <div className="p-4 border-t flex gap-2"><button onClick={handleCriarContrato} disabled={carregando} className="flex-1 bg-[#1e2f4a] text-white py-2.5 rounded-full text-[12px] font-bold">{carregando?'Salvando...':(editId?'GUARDAR ALTERAÇÕES':'CRIAR CONTRATO REAL + WHATSAPP')}</button></div>
+              <div className="p-4 border-t flex gap-2"><button onClick={handleCriarContrato} disabled={carregando} className="flex-1 bg-[#1e2f4a] text-white py-2.5 rounded-full text-[12px] font-bold">{carregando?'Salvando...':(editId?'GUARDAR ALTERAÇÕES':'CRIAR CONTRATO REAL')}</button></div>
             </div>
           </div>
         )}
