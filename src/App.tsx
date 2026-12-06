@@ -19,7 +19,7 @@ import { normalizarTelefoneAuth, supabase as supabaseClient, type UserProfile } 
 import EncontrarReal from './EncontrarReal';
 import ViajarReal from './ViajarReal';
 import VenderReal from './VenderReal';
-import ContratosReal from './ContratosReal';
+import ContratosReal, { PROFISSOES } from './ContratosReal';
 let supabase: any = supabaseClient;
 let supabaseColab: any = supabaseClient;
 const getSupabaseColab = async () => supabaseColab;
@@ -49,15 +49,49 @@ export function LogoWezha({ size=36 }: any){
     </div>
   );
 }
+
+function CoasterIcon({ size=48 }: { size?: number }){
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 72" role="img" aria-label="Autocarro coaster branco com faixa azul">
+      <path d="M12 17a7 7 0 0 1 7-7h53c7 0 12 4 15 11l5 13v22H8V24a7 7 0 0 1 4-7Z" fill="#fff" stroke="#173b70" strokeWidth="3" />
+      <path d="M19 16h52c4 0 7 2 9 6l3 8H16v-8a6 6 0 0 1 3-6Z" fill="#cfe8ff" stroke="#173b70" strokeWidth="2" />
+      <path d="M9 39h83v9H9z" fill="#1976d2" />
+      <path d="M78 17v14h13l-3-9c-1-2-3-5-7-5Z" fill="#cfe8ff" stroke="#173b70" strokeWidth="2" />
+      <text x="54" y="46" textAnchor="middle" fontSize="8" fontWeight="800" fill="#fff">30 LUGARES</text>
+      <path d="M8 52h84v6a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5v-6Z" fill="#fff" stroke="#173b70" strokeWidth="3" />
+      <circle cx="27" cy="61" r="7" fill="#173b70" /><circle cx="27" cy="61" r="3" fill="#dbeafe" />
+      <circle cx="75" cy="61" r="7" fill="#173b70" /><circle cx="75" cy="61" r="3" fill="#dbeafe" />
+    </svg>
+  );
+}
+
 const FRASES: any = {
   encontrar: { titulo: "Estás à procura de um profissional, mestre ou empresa na sua zona ou mais próximo?", sub: "Encontra aqui - Pedreiro, Carpinteiro, Eletricista, Serralheiro, Doméstica, Motorista... perto de ti em Maputo, Matola, Boane, Xai-Xai - contrato legal em 2 minutos!" },
   viajar: { titulo: "Precisas viajar? Viaja tranquilo, sem stress!", sub: "Vê os carros perto de ti, reserva o teu lugar, paga com M-Pesa, e-Mola, mKesh e viaja tranquilo!" },
   vender: { titulo: "Tens uma loja? Vende mais, todos os dias!", sub: "Cria a tua loja, mostra os teus produtos, fatura com M-Pesa e controla o teu stock - tudo no teu telefone!" },
   contratos: { titulo: "Protege o teu trabalho! Contrato legal em 2 minutos!", sub: "Sem contrato, sem prova! Com contrato, estás protegido! Escolhe a profissão, assina e partilha no WhatsApp!" },
 };
+const PROFISSAO_LABELS: Record<string,string> = {
+  Pedreiro:'PEDREIRO',
+  Carpinteiro:'CARPINTEIRO',
+  Domestica:'DOMÉSTICA',
+  Motorista:'MOTORISTA',
+  Eletricista:'ELETRICISTA',
+  Jardineiro:'JARDINEIRO',
+  Seguranca:'SEGURANÇA',
+  Canalizador:'CANALIZADOR',
+  Pintor:'PINTOR',
+  Mecanico:'MECÂNICO',
+  Babysitter:'BABYSITTER',
+  Serralheiro:'SERRALHEIRO',
+  'Servicos/Consultorias':'SERVIÇOS/CONSULTORIAS',
+  'Aluguer de Imovel':'ALUGUER DE IMÓVEL',
+  'Arrendamento de Imoveis':'ARRENDAMENTO DE IMÓVEIS',
+  'Outros/Particular':'OUTROS/PARTICULAR'
+};
 
 export default function App(){
-  const [mostrarSplash, setMostrarSplash] = useState(true);
+  const [mostrarSplash, setMostrarSplash] = useState(false);
   const [authUser, setAuthUser] = useState<any>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -66,7 +100,8 @@ export default function App(){
   const [authError, setAuthError] = useState('');
   const [authMessage, setAuthMessage] = useState('');
   const [authForm, setAuthForm] = useState({ nome:'', email:'', telefone:'', identificador:'', password:'' });
-  const [tab, setTab] = useState<'encontrar'|'viajar'|'vender'|'contratos'>('encontrar');
+  const [tab, setTab] = useState<'home'|'encontrar'|'viajar'|'vender'|'contratos'|'contratos-form'>('home');
+  const [profissaoContrato, setProfissaoContrato] = useState('Seguranca');
   const [cliquesLogo, setCliquesLogo] = useState(0);
   const [mostrarLoginDono, setMostrarLoginDono] = useState(false);
   const [donoLogado, setDonoLogado] = useState(false);
@@ -236,7 +271,7 @@ export default function App(){
   useEffect(()=>{ const t=setTimeout(()=> setMostrarSplash(false), 2500); return ()=> clearTimeout(t); },[]);
   // 3 CLIQUES NO LOGO - reseta apos 3s (cliques lentos tambem contam)
   useEffect(()=>{ if(cliquesLogo===0) return; const t=setTimeout(()=> setCliquesLogo(0), 3000); return ()=> clearTimeout(t); },[cliquesLogo]);
-  const clicarLogo = ()=>{ if(tab!=='contratos') return; const n=cliquesLogo+1; setCliquesLogo(n); if(n>=3){ setCliquesLogo(0); if(donoLogado) setAbaDono('resumo'); else setMostrarLoginDono(true); } };
+  const clicarLogo = ()=>{ if(tab!=='contratos' && tab!=='contratos-form') return; const n=cliquesLogo+1; setCliquesLogo(n); if(n>=3){ setCliquesLogo(0); if(donoLogado) setAbaDono('resumo'); else setMostrarLoginDono(true); } };
 
   const carregarDadosDono = async ()=>{
     setCarregandoDono(true);
@@ -330,12 +365,12 @@ export default function App(){
     alert('Sem ligação ao Supabase. Não foi possível autenticar o acesso reservado.');
   };
 
-  const f = FRASES[tab];
+  const f = FRASES[tab] || FRASES.encontrar;
   const tabs:any = [
-    { id:'encontrar', label:'🔍 ENCONTRAR', cor:'#0B3D91' },
-    { id:'viajar', label:'🚌 VIAJAR', cor:'#0E7A5A' },
-    { id:'vender', label:'🛒 VENDER', cor:'#C9A227' },
-    { id:'contratos', label:'📄 CONTRATOS', cor:'#7C3AED' },
+    { id:'encontrar', label:'ENCONTRAR', icon:'🔍', cor:'#0B3D91' },
+    { id:'viajar', label:'VIAJAR', cor:'#0E7A5A' },
+    { id:'vender', label:'VENDER', icon:'🛒', cor:'#C9A227' },
+    { id:'contratos', label:'CONTRATOS', icon:'📄', cor:'#7C3AED' },
   ];
 
   if(mostrarSplash){
@@ -368,7 +403,7 @@ export default function App(){
         <div style={{background:'#0B3D91', borderBottom:'3px solid #F5B81D', padding:'10px 16px', display:'flex', alignItems:'center', gap:12}}>
           <div onClick={clicarLogo} style={{cursor:'pointer'}}><LogoWezha size={32} /></div>
           <div><div style={{color:'white', fontWeight:900, fontSize:16}}>PAINEL DE GESTÃO - WEZHA</div><div style={{color:'#F5B81D', fontSize:11}}>Painel de Gestão - WEZHA</div></div>
-          <button onClick={()=>{ setDonoLogado(false); setTab('encontrar'); }} style={{marginLeft:'auto', background:'#F5B81D', color:'#0B3D91', border:'none', padding:'8px 14px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>SAIR →</button>
+          <button onClick={()=>{ setDonoLogado(false); setTab('home'); }} style={{marginLeft:'auto', background:'#F5B81D', color:'#0B3D91', border:'none', padding:'8px 14px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>SAIR →</button>
         </div>
         <div style={{maxWidth:'100%', margin:'0 auto', padding:8}}>
           <div style={{display:'flex', gap:6, flexWrap:'wrap'}}>
@@ -460,15 +495,84 @@ export default function App(){
   }
 
   return (
-    <div style={{minHeight:'100vh', background:'linear-gradient(180deg,#EAF0F9 0%, #F6F8FB 30%, #FFF7E0 100%)', fontFamily:'system-ui, sans-serif'}}>
+    <div style={{minHeight:'100vh', background:tab==='home'?'#FFF2B8':'linear-gradient(180deg,#EAF0F9 0%, #F6F8FB 30%, #FFF7E0 100%)', fontFamily:'system-ui, sans-serif'}}>
       <style>{`@keyframes flutuar { 0%,100%{ transform: translateY(0)} 50%{ transform: translateY(-4px)} } @keyframes brilhar { 0%,100%{ box-shadow: 0 0 0 rgba(245,184,29,0)} 50%{ box-shadow: 0 0 18px rgba(245,184,29,.7)} } .btn-tab{ transition: all .25s ease; } .btn-tab:hover{ transform: translateY(-2px) scale(1.03); } .btn-tab.ativo{ animation: brilhar 1.6s infinite; } .logo-flutuar{ animation: flutuar 3s ease-in-out infinite; }`}</style>
+      {tab==='home' && (
+        <main className="mx-auto min-h-screen max-w-6xl px-4 py-4 sm:px-8 sm:py-7">
+          <header className="flex items-center gap-3">
+            <div onClick={clicarLogo} className="flex items-center gap-3" title="WEZHA-TOTSHE">
+              <LogoWezha size={52} />
+              <div><h1 className="text-xl font-black text-[#0B3D91] sm:text-2xl">WEZHA-TOTSHE</h1><p className="text-[11px] font-semibold text-[#475569]">CONTRATA-MZ</p></div>
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              {authUser ? (
+                <>
+                  <span className="max-w-24 truncate text-[10px] font-bold text-[#0B3D91] sm:max-w-none sm:text-[12px]">Olá, {profile?.nome||authUser.user_metadata?.nome||authUser.email}</span>
+                  <button onClick={sairDaConta} className="min-h-11 rounded-xl bg-[#facc15] px-4 py-2 text-[11px] font-black text-[#0B3D91]">SAIR</button>
+                </>
+              ) : (
+                <button onClick={()=>abrirAutenticacao('login')} className="min-h-11 rounded-xl bg-[#facc15] px-4 py-2 text-[11px] font-black text-[#0B3D91] shadow">ENTRAR / REGISTAR-SE</button>
+              )}
+            </div>
+          </header>
+          <section className="mt-6 rounded-2xl bg-gradient-to-r from-green-800 to-green-600 px-5 py-5 text-white shadow-lg sm:mt-10 sm:px-8">
+            <h2 className="text-xl font-black sm:text-2xl">Olá, bem-vindo</h2>
+            <p className="mt-2 text-sm font-semibold">Uma conta para tudo - Vender, Viajar, Encontrar, Contratos.</p>
+          </section>
+          <section className="mt-6 rounded-2xl bg-[#0B3D91] p-4 shadow-xl sm:mt-8 sm:p-7">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
+              <button onClick={()=>setTab('vender')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#F5B81D] px-3 py-5 text-[#102b55] shadow-md transition hover:-translate-y-1 sm:min-h-40">
+                <span className="text-4xl" aria-hidden="true">🛒</span><span className="text-base font-black sm:text-xl">VENDER</span>
+              </button>
+              <button onClick={()=>setTab('viajar')} className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-2xl bg-green-600 px-3 py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
+                <span className="flex h-14 w-20 items-center justify-center rounded-full bg-white/15"><CoasterIcon size={64} /></span><span className="text-base font-black sm:text-xl">VIAJAR</span>
+              </button>
+              <button onClick={()=>setTab('encontrar')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-white px-3 py-5 text-[#0B3D91] shadow-md transition hover:-translate-y-1 sm:min-h-40">
+                <span className="text-4xl" aria-hidden="true">🔍</span><span className="text-base font-black sm:text-xl">ENCONTRAR</span>
+              </button>
+              <button onClick={()=>setTab('contratos')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#7C3AED] px-3 py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
+                <span className="text-4xl" aria-hidden="true">📄</span><span className="text-base font-black sm:text-xl">CONTRATOS</span>
+              </button>
+            </div>
+          </section>
+        </main>
+      )}
+      {tab==='contratos' && (
+        <main className="min-h-screen bg-[#fff8df] px-4 py-5 sm:px-8 sm:py-8">
+          <div className="mx-auto max-w-6xl">
+            <button onClick={()=>setTab('home')} className="mb-5 min-h-11 rounded-xl border border-[#0B3D91] bg-white px-4 py-2 text-[12px] font-black text-[#0B3D91]">← INÍCIO</button>
+            <h1 className="mb-6 text-center text-xl font-black text-[#0B3D91] sm:text-3xl">CONTRATO LEGAL EM 2 MINUTOS - 10 CLÁUSULAS - SEGURANÇA</h1>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {PROFISSOES.map(profissao=>(
+                <button key={profissao} onClick={()=>{setProfissaoContrato(profissao);setTab('contratos-form');}} className="min-h-16 rounded-xl border-2 border-[#0B3D91] bg-white px-3 py-3 text-center text-[12px] font-black text-[#0B3D91] shadow-sm transition hover:bg-[#0B3D91] hover:text-white sm:text-[14px]">
+                  {PROFISSAO_LABELS[profissao]||profissao.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+        </main>
+      )}
+      {tab==='contratos-form' && (
+        <ContratosReal
+          key={profissaoContrato}
+          authUser={authUser}
+          profile={profile}
+          requireAuth={requireAuth}
+          onOpenAccount={()=>abrirAutenticacao('login')}
+          initialProfissao={profissaoContrato}
+          wizardMode={profissaoContrato!=='Arrendamento de Imoveis'&&profissaoContrato!=='Aluguer de Imovel'}
+          onBack={()=>setTab('contratos')}
+        />
+      )}
+      {['encontrar','viajar','vender'].includes(tab) && (
+        <>
       <div style={{position:'sticky', top:0, zIndex:40, background:'#0B3D91', borderBottom:'3px solid #F5B81D', boxShadow:'0 4px 20px rgba(0,0,0,.2)'}}>
         <div style={{maxWidth:'100%', margin:'0 auto', padding:'8px 8px', display:'flex', alignItems:'center', gap:12, flexWrap:'wrap'}}>
           <div onClick={clicarLogo} style={{display:'flex', alignItems:'center', gap:10, background:'white', padding:'4px 12px 4px 4px', borderRadius:999, boxShadow:'0 2px 10px rgba(0,0,0,.2)', cursor:'pointer'}} title="WEZHA - TOTSHE">
             <div className="logo-flutuar"><LogoWezha size={32} /></div>
             <div><div style={{fontWeight:900, fontSize:16, color:'#0B3D91', lineHeight:1}}>WEZHA <span style={{fontSize:9, color:'#F5B81D', background:'#0B3D91', padding:'1px 5px', borderRadius:999}}>TOTSHE</span></div><div style={{fontSize:9, color:'#666'}}>Contrata-MZ • Contratos • Viagens • Vendas</div></div>
           </div>
-          <div style={{display:'flex', gap:6, flexWrap:'wrap'}}>{tabs.map((t:any)=> <button key={t.id} onClick={()=>setTab(t.id)} className={`btn-tab ${tab===t.id?'ativo':''}`} style={{padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background: tab===t.id ? t.cor : 'white', color: tab===t.id ? 'white' : '#0B3D91'}}>{t.label}</button>)}</div>
+          <div style={{display:'flex', gap:6, flexWrap:'wrap'}}><button onClick={()=>setTab('home')} className="btn-tab" style={{padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background:'white', color:'#0B3D91'}}>INÍCIO</button>{tabs.map((t:any)=> <button key={t.id} onClick={()=>setTab(t.id)} className={`btn-tab ${tab===t.id?'ativo':''}`} style={{display:'flex',alignItems:'center',gap:6,padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background: tab===t.id ? t.cor : 'white', color: tab===t.id ? 'white' : '#0B3D91'}}>{t.id==='viajar'?<CoasterIcon size={36}/>:<span aria-hidden="true">{t.icon}</span>}{t.label}</button>)}</div>
           <div style={{marginLeft:'auto', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', justifyContent:'flex-end'}}>
             <div style={{color:'white', fontSize:11, fontWeight:700}}>🇲🇿 Moçambique • Maputo • Matola • Xai-Xai</div>
             {authUser ? (
@@ -490,9 +594,11 @@ export default function App(){
         </div>
       </div>
       <div style={{maxWidth:'100%', margin:'0 auto', padding:'0 8px 30px'}}>
-        {tab==='encontrar' && <EncontrarReal authUser={authUser} profile={profile} requireAuth={requireAuth} />}{tab==='viajar' && <ViajarReal authUser={authUser} profile={profile} requireAuth={requireAuth} />}{tab==='vender' && <VenderReal authUser={authUser} profile={profile} requireAuth={requireAuth} onSignOut={sairDaConta} />}{tab==='contratos' && <ContratosReal authUser={authUser} profile={profile} requireAuth={requireAuth} onOpenAccount={()=>abrirAutenticacao('login')} />}
+        {tab==='encontrar' && <EncontrarReal authUser={authUser} profile={profile} requireAuth={requireAuth} />}{tab==='viajar' && <ViajarReal authUser={authUser} profile={profile} requireAuth={requireAuth} />}{tab==='vender' && <VenderReal authUser={authUser} profile={profile} requireAuth={requireAuth} onSignOut={sairDaConta} />}
       </div>
       <div style={{textAlign:'center', padding:'16px', color:'#0B3D91', fontSize:11}}><div onClick={clicarLogo} style={{display:'flex', justifyContent:'center', alignItems:'center', gap:8, cursor:'pointer'}} title="Clica 3x para entrar como Dono"><LogoWezha size={24} /><b>WEZHA - TOTSHE</b> • Contrata-MZ • Feito em Moçambique 🇲🇿</div><p>Protege o teu trabalho! Sem contrato, sem prova! Com contrato, estás protegido!</p></div>
+        </>
+      )}
 
       {authModalOpen && (
         <div onClick={()=>{ if(!authLoading) setAuthModalOpen(false); }} style={{position:'fixed', inset:0, background:'rgba(0,0,0,.62)', zIndex:150, display:'flex', alignItems:'center', justifyContent:'center', padding:16}}>

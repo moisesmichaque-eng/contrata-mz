@@ -109,7 +109,28 @@ const CLAUSULAS = [
   { id:11, titulo:"Disposições finais", short:"Assinaturas" },
 ];
 
-const PROFISSOES = ["Pedreiro","Carpinteiro","Domestica","Motorista","Eletricista","Jardineiro","Seguranca","Canalizador","Pintor","Mecanico","Babysitter","Serralheiro","Servicos/Consultorias","Aluguer de Imovel","Arrendamento de Imoveis","Outros/Particular"];
+export const PROFISSOES = ["Pedreiro","Carpinteiro","Domestica","Motorista","Eletricista","Jardineiro","Seguranca","Canalizador","Pintor","Mecanico","Babysitter","Serralheiro","Servicos/Consultorias","Aluguer de Imovel","Arrendamento de Imoveis","Outros/Particular"];
+const formatarProfissao=(profissao:string)=>({
+  Domestica:'Doméstica',
+  Seguranca:'Segurança',
+  Mecanico:'Mecânico',
+  'Servicos/Consultorias':'Serviços/Consultorias',
+  'Aluguer de Imovel':'Aluguer de Imóvel',
+  'Arrendamento de Imoveis':'Arrendamento de Imóveis',
+  'Outros/Particular':'Outros/Particular'
+}[profissao]||profissao);
+const PASSOS_TRABALHO = [
+  'CONTRATANTE',
+  'CONTRATADO',
+  'CLÁUSULA 1 - OBJECTO E TAREFAS',
+  'CLÁUSULA 2 - HORÁRIO E LOCAL',
+  'CLÁUSULA 3 - SALÁRIO E PAGAMENTO',
+  'CLÁUSULAS 4 E 5 - ALIMENTAÇÃO E FOLGAS',
+  'CLÁUSULA 6 - PERÍODO EXPERIMENTAL',
+  'CLÁUSULAS 7 E 8 - DEVERES DAS PARTES',
+  'CLÁUSULA 9 - ANEXOS',
+  'CLÁUSULA 10 - ASSINATURAS'
+];
 const MODELO_TAREFAS: any = {
   "Pedreiro": ["1. Medir e marcar fundações com nível e prumo","2. Fazer fundações e alicerces com betão","3. Levantar paredes com blocos / tijolos","4. Fazer reboco interior e exterior","5. Fazer betonilha e pavimento","6. Colocar azulejos e mosaicos","7. Fazer caixas de esgoto e drenagem","8. Reparar fissuras e infiltrações","9. Garantir obra limpa e organizada","10. Entregar obra com acabamento e fotografia"],
   "Carpinteiro": ["1. Medir, cortar e montar madeira com precisão milimétrica","2. Fabricar portas, janelas, armários e prateleiras","3. Instalar forro de madeira, lambril e deck com acabamento","4. Fazer estrutura de telhado, caibros e ripas","5. Instalar fechaduras, dobradiças e puxadores","6. Lixar, envernizar e pintar madeira","7. Reparar móveis, portas e estruturas de madeira","8. Construir escadas, corrimão e guarda-corpo de madeira","9. Fazer cofragem para betão","10. Entregar com acabamento e fotografado"],
@@ -281,10 +302,10 @@ function AssinaturaPad({ label, nome, onChange }: any){
   );
 }
 
-export default function ContratosReal({ authUser, profile, requireAuth, onOpenAccount }: { authUser?: any; profile?: UserProfile | null; requireAuth?: () => boolean; onOpenAccount?: () => void } = {}){
+export default function ContratosReal({ authUser, profile, requireAuth, onOpenAccount, initialProfissao, wizardMode = false, onBack }: { authUser?: any; profile?: UserProfile | null; requireAuth?: () => void; onOpenAccount?: () => void; initialProfissao?: string; wizardMode?: boolean; onBack?: () => void } = {}){
   const contaId=authUser?.id||null;
   const [lista, setLista] = useState<any[]>([]);
-  const [clausulaAtiva, setClausulaAtiva] = useState(2);
+  const [passoAtivo, setClausulaAtiva] = useState(wizardMode ? 1 : 2);
   const editorRef = useRef<HTMLDivElement|null>(null);
   const primeiroRenderWizard = useRef(true);
   const [carregando, setCarregando] = useState(false);
@@ -1029,9 +1050,11 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
   const isAluguer=form.trabProf==='Aluguer de Imovel';
   const modoContrato=isArrendamento?'arrendamento':isAluguer?'aluguer':'trabalho';
   const totalPassos=isArrendamento?8:10;
-  const passoAtual=isArrendamento
-    ? Math.max(1,Math.min(8,clausulaAtiva))
-    : clausulaAtiva===1 ? 0 : Math.max(1,Math.min(10,clausulaAtiva-1));
+  const passoAtual=wizardMode
+    ? Math.max(1,Math.min(10,passoAtivo))
+    : isArrendamento
+    ? Math.max(1,Math.min(8,passoAtivo))
+    : passoAtivo===1 ? 0 : Math.max(1,Math.min(10,passoAtivo-1));
   const artigosArrendamento=[
     'ARTIGO 1 - OBJECTO',
     'ARTIGO 2 - OBRIGAÇÕES DO LOCADOR',
@@ -1042,11 +1065,32 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
     'ARTIGO 7 - LITÍGIOS',
     'ARTIGO 8 - ANEXOS / FOTOS DO IMÓVEL'
   ];
-  const passosWizard=isArrendamento
+  const passosWizard=wizardMode
+    ? PASSOS_TRABALHO.map((titulo,index)=>({id:index+1,titulo}))
+    : isArrendamento
     ? artigosArrendamento.map((titulo,index)=>({id:index+1,titulo}))
     : CLAUSULAS.filter(cl=>cl.id>1).map(cl=>({id:cl.id,titulo:`CLÁUSULA ${cl.id-1} - ${cl.titulo.toUpperCase()}`}));
+  const clausulaAtiva=wizardMode
+    ? ({1:1,2:1,3:2,4:3,5:4,6:5,7:7,8:8,9:10,10:11} as Record<number,number>)[passoAtivo]
+    : passoAtivo;
+  const idFormulario=clausulaAtiva;
+  const progressoTotal=wizardMode?10:totalPassos;
   const camposPreenchidos=(valores:any[])=>valores.every(valor=>String(valor??'').trim().length>0);
   const passoPreenchido=(id:number)=>{
+    if(wizardMode){
+      if(id===1) return form.tipoContratante==='pessoal'
+        ? camposPreenchidos([form.nomeContratante,form.bi,form.telefone,form.endereco])
+        : camposPreenchidos([form.nomeEmpresa,form.nuel,form.telefoneEmpresa,form.enderecoFisico]);
+      if(id===2) return camposPreenchidos([form.trabNome,form.trabBI,form.trabTel,form.trabEnd,form.trabProf]);
+      if(id===3) return tarefasSel.length>0;
+      if(id===4) return camposPreenchidos([form.dataInicio,form.localTrab]);
+      if(id===5) return camposPreenchidos([form.valor,form.diaPag,form.prazo]);
+      if(id===6) return camposPreenchidos([form.alimentacao,textosPreview[5]]);
+      if(id===7) return camposPreenchidos([textosPreview[6]]);
+      if(id===8) return camposPreenchidos([textosPreview[7],textosPreview[8]]);
+      if(id===9) return Object.keys(anexos).some(tipo=>!tipo.includes('Logo'));
+      return Boolean(sigEmp&&sigTrab);
+    }
     if(isArrendamento){
       if(id===1) return camposPreenchidos([arrendamento.imovelDescricao,arrendamento.imovelCasaNumero,arrendamento.imovelBairro,arrendamento.imovelQuarteirao,arrendamento.imovelFinalidade]);
       if(id===2) return camposPreenchidos([arrendamento.locadorNome,arrendamento.locadorEnderecoBairro,arrendamento.locadorCidade,arrendamento.locadorNaturalDe,arrendamento.locadorBiNumero,arrendamento.locadorBiEmissaoData,arrendamento.locadorBiEmissaoLocal,arrendamento.locadorCasaNumero,arrendamento.locadorLocalizadaBairro,arrendamento.locadorQuarteirao]);
@@ -1076,7 +1120,8 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
     setMostrarPreview(false);
   };
   const navegarPasso=(direcao:number)=>{
-    const maximo=isArrendamento?8:11;
+    if(wizardMode&&passoAtivo===1&&direcao<0){ onBack?.(); return; }
+    const maximo=wizardMode?10:isArrendamento?8:11;
     setMostrarPreview(false);
     setClausulaAtiva(atual=>{
       if(!isArrendamento&&atual===1&&direcao>0) return 2;
@@ -1087,6 +1132,12 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
     <div key={campo}>
       <label className="text-[11px] font-bold">{label}</label>
       <input type={type} value={arrendamento[campo]||''} onChange={e=>atualizarArrendamento(campo,e.target.value)} placeholder={campo==='locatarioTelefone'?'84xxxxxxx ou +258 84xxxxxxx':undefined} className="w-full border rounded px-3 py-2 text-[12px]" />
+    </div>
+  );
+  const campoTextoClausula=(indice:number,titulo:string)=>(
+    <div key={indice} className="text-[12px] rounded border border-green-200 bg-green-50 p-3">
+      <b>{titulo} - EDITÁVEL</b>
+      <textarea value={textoEdit[indice]!==undefined?textoEdit[indice]:textosPreview[indice]} onChange={e=>setTextoEdit({...textoEdit,[indice]:e.target.value})} className="mt-2 w-full rounded border bg-white px-3 py-2 text-[12px]" rows={5} />
     </div>
   );
   const ficheiroArrendamento=(label:string,campo:string)=>(
@@ -1112,10 +1163,17 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
     setMostrarPreview(false);
   };
   useEffect(()=>{
+    if(!initialProfissao || !PROFISSOES.includes(initialProfissao)) return;
+    const tarefas=MODELO_TAREFAS[initialProfissao]||MODELO_TAREFAS["Outros/Particular"];
+    setForm(anterior=>({...anterior,trabProf:initialProfissao,tarefas}));
+    setTarefasSel(tarefas);
+    setClausulaAtiva(initialProfissao==='Arrendamento de Imoveis'?1:wizardMode?1:2);
+  },[initialProfissao,wizardMode]);
+  useEffect(()=>{
     if(primeiroRenderWizard.current){ primeiroRenderWizard.current=false; return; }
     if(mostrarPreview || typeof window==='undefined' || window.innerWidth>=768) return;
     editorRef.current?.scrollIntoView({behavior:'smooth',block:'start'});
-  },[clausulaAtiva,mostrarPreview]);
+  },[passoAtivo,mostrarPreview]);
 
   return (
     <div className="min-h-screen bg-[#f8f9fb] px-3 pt-3 pb-28 font-sans sm:p-4 sm:pb-28">
@@ -1123,6 +1181,12 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
         {mostrarForm && (
           <div className="mt-4">
             <div className="bg-white rounded-2xl w-full max-w-6xl">
+              {wizardMode ? (
+                <div className="border-b p-4">
+                  <button type="button" onClick={onBack} className="mb-3 min-h-11 rounded-xl border px-4 py-2 text-[12px] font-black text-[#0B3D91]">← VOLTAR ÀS PROFISSÕES</button>
+                  <h1 className="text-center text-[16px] font-black text-[#0B3D91] sm:text-xl">CONTRATO DE PRESTAÇÃO DE SERVIÇOS - {formatarProfissao(form.trabProf).toUpperCase()}</h1>
+                </div>
+              ) : (
               <div className="border-b p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
@@ -1156,23 +1220,24 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
                   </div>
                 )}
               </div>
+              )}
               <div className="px-4 pt-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-[12px] font-black text-gray-900">{!isArrendamento&&clausulaAtiva===1?'Dados iniciais (fora dos passos)':`Passo ${passoAtual} de ${totalPassos}`}</p>
+                    <p className="text-[12px] font-black text-gray-900">{!wizardMode&&!isArrendamento&&passoAtivo===1?'Dados iniciais (fora dos passos)':`Passo ${passoAtual} de ${progressoTotal}`}</p>
                     <p className="text-[10px] text-gray-500">{isArrendamento?'Arrendamento':'Contrato'} - acompanhe o preenchimento</p>
                   </div>
-                  <span className="text-[11px] font-bold text-green-700">{!isArrendamento&&clausulaAtiva===1?'0':passoAtual}/{totalPassos}</span>
+                  <span className="text-[11px] font-bold text-green-700">{!wizardMode&&!isArrendamento&&passoAtivo===1?'0':passoAtual}/{progressoTotal}</span>
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-200">
-                  <div className="h-full rounded-full bg-green-600 transition-all" style={{width:`${(passoAtual/totalPassos)*100}%`}} />
+                  <div className="h-full rounded-full bg-green-600 transition-all" style={{width:`${(passoAtual/progressoTotal)*100}%`}} />
                 </div>
               </div>
               <div className={`grid grid-cols-1 gap-3 p-3 ${mostrarPreview?'xl:grid-cols-1':'xl:grid-cols-12'}`}>
                 {/* COL 1 - Edita sua escolha */}
                 <div className={`min-w-0 rounded-xl bg-gray-50 p-3 ${mostrarPreview?'hidden':'xl:col-span-4'}`}>
                   <h4 className="font-bold text-[13px]">Edita a sua escolha</h4>
-                  {!isArrendamento && (
+                  {!isArrendamento && !wizardMode && (
                     <section className="mt-3 mb-3 rounded-xl border-2 border-yellow-400 bg-yellow-50 p-3">
                       <label className="block text-[12px] font-bold">PAÍS *</label>
                       <select value={paisSelecionado.codigo} onChange={e=>setPaisSelecionado(obterPaisSelecionado(e.target.value))} className="mt-1 w-full rounded-lg border-2 border-yellow-400 bg-yellow-50 px-3 py-3 text-[14px] font-bold">
@@ -1183,13 +1248,13 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
                       </div>
                     </section>
                   )}
-                  {!isArrendamento && <button type="button" onClick={()=>setClausulaAtiva(1)} className={`mb-3 flex min-h-16 w-full items-center justify-between gap-3 rounded-xl border-2 px-3 py-3 text-left ${clausulaAtiva===1?'border-[#1e2f4a] bg-[#1e2f4a] text-white':'border-yellow-300 bg-white text-gray-900'}`}>
+                  {!isArrendamento && !wizardMode && <button type="button" onClick={()=>setClausulaAtiva(1)} className={`mb-3 flex min-h-16 w-full items-center justify-between gap-3 rounded-xl border-2 px-3 py-3 text-left ${passoAtivo===1?'border-[#1e2f4a] bg-[#1e2f4a] text-white':'border-yellow-300 bg-white text-gray-900'}`}>
                     <span><b className="block text-[12px]">PAÍS E PARTES</b><span className="text-[10px] opacity-75">Dados iniciais - fora dos 10 passos</span></span><span className="text-xl" aria-hidden="true">›</span>
                   </button>}
                   <p className="text-[10px] font-semibold text-gray-500">{isArrendamento?'Artigos do contrato de arrendamento':`Passos do contrato - ${form.trabProf}`}</p>
                   <div className="mt-2 space-y-2">
                     {passosWizard.map(passo=>{
-                      const selecionado=clausulaAtiva===passo.id;
+                      const selecionado=passoAtivo===passo.id;
                       const preenchido=passoPreenchido(passo.id);
                       return <button type="button" key={passo.id} onClick={()=>setClausulaAtiva(passo.id)} className={`flex min-h-[76px] w-full items-center justify-between gap-3 rounded-xl border-2 px-3 py-3 text-left shadow-sm transition-colors ${selecionado?'border-[#1e2f4a] bg-[#1e2f4a] text-white':'border-gray-200 bg-white text-gray-900 hover:border-green-500'}`}>
                         <span className="min-w-0">
@@ -1203,7 +1268,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
                 </div>
                 {/* COL 2 - Edita */}
                 <div ref={editorRef} className={`scroll-mt-24 min-w-0 rounded-xl border bg-white p-3 ${mostrarPreview?'hidden':'xl:col-span-8'}`}>
-                  <h4 className="font-bold text-[13px]">{isArrendamento?'DADOS DO ARRENDAMENTO':`${clausulaAtiva===1?'PAÍS E PARTES':`CLÁUSULA ${clausulaAtiva-1}: ${CLAUSULAS[clausulaAtiva-1]?.titulo.toUpperCase()}`} - ${form.trabProf.toUpperCase()}`}</h4>
+                  <h4 className="font-bold text-[13px]">{isArrendamento?'DADOS DO ARRENDAMENTO':wizardMode?passosWizard.find(passo=>passo.id===passoAtivo)?.titulo:`${clausulaAtiva===1?'PAÍS E PARTES':`CLÁUSULA ${clausulaAtiva-1}: ${CLAUSULAS[clausulaAtiva-1]?.titulo.toUpperCase()}`} - ${form.trabProf.toUpperCase()}`}</h4>
                   <div className="mt-3">
                     {isArrendamento ? (
                       <div className="space-y-4">
@@ -1309,9 +1374,20 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
                       </div>
                     ) : (
                       <>
-                    {clausulaAtiva===1 && (
+                    {(wizardMode?(passoAtivo===1||passoAtivo===2):clausulaAtiva===1) && (
                       <div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {wizardMode&&passoAtivo===1&&(
+                          <section className="mb-3 rounded-xl border-2 border-yellow-400 bg-yellow-50 p-3">
+                            <label className="block text-[12px] font-bold">PAÍS *</label>
+                            <select value={paisSelecionado.codigo} onChange={e=>setPaisSelecionado(obterPaisSelecionado(e.target.value))} className="mt-1 w-full rounded-lg border-2 border-yellow-400 bg-yellow-50 px-3 py-3 text-[14px] font-bold">
+                              {PAISES.map(p=><option key={p.codigo} value={p.codigo}>{p.nome} (+{p.telefone})</option>)}
+                            </select>
+                            <div className="mt-3 grid grid-cols-2 gap-2">
+                              {['pessoal','empresa'].map(tipo=><button key={tipo} type="button" onClick={()=>{if(form.tipoContratante!==tipo)limparDadosContratante(tipo);}} className={`min-h-12 rounded-lg border-2 px-2 py-3 text-[13px] font-bold ${form.tipoContratante===tipo?'border-green-700 bg-green-600 text-white':'border-gray-300 bg-white text-gray-800'}`}>{tipo.toUpperCase()}</button>)}
+                            </div>
+                          </section>
+                        )}
+                        {(!wizardMode||passoAtivo===1)&&<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {form.tipoContratante==='pessoal' ? (
                             <>
                               <div><label className="text-[11px] font-bold">Nome do Contratante *</label><input value={form.nomeContratante} onChange={e=>atualizarCampoContratante('nomeContratante',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome completo" /></div>
@@ -1337,22 +1413,31 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
                             </>
                           )}
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4">
+                        }
+                        {(!wizardMode||passoAtivo===2)&&<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4">
                         <div><label className="text-[11px] font-bold">Contratado Nome *</label><input value={form.trabNome} onChange={e=>setForm({...form, trabNome:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome real" /></div>
                         <div><label className="text-[11px] font-bold">Nome do Pai</label><input value={form.trabPai} onChange={e=>setForm({...form, trabPai:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome do pai" /></div>
                         <div><label className="text-[11px] font-bold">Nome da Mãe</label><input value={form.trabMae} onChange={e=>setForm({...form, trabMae:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome da mãe" /></div>
                         <div><label className="text-[11px] font-bold">{camposPaisFormulario.documento} Contratado</label><input value={form.trabBI} onChange={e=>setForm({...form, trabBI:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.documento} /></div>
                         <div><label className="text-[11px] font-bold">Data de Emissão do BI</label><input type="date" value={form.trabBiEmissaoData} onChange={e=>setForm({...form, trabBiEmissaoData:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div>
                         <div><label className="text-[11px] font-bold">Local de Emissão</label><input value={form.trabBiEmissaoLocal} onChange={e=>setForm({...form, trabBiEmissaoLocal:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Local de emissão" /></div>
-                        {camposPaisFormulario.fiscal && camposPaisFormulario.fiscal!==camposPaisFormulario.documento && <div><label className="text-[11px] font-bold">{camposPaisFormulario.fiscal} Contratado (opcional)</label><input value={form.trabNUIT} onChange={e=>setForm({...form, trabNUIT:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.fiscal} /></div>}                         <div><label className="text-[11px] font-bold">Telefone Contratado (+{paisSelecionado.telefone}) *</label><input value={form.trabTel} onChange={e=>setForm({...form, trabTel:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={`+${paisSelecionado.telefone}`} /></div>
+                        {camposPaisFormulario.fiscal && camposPaisFormulario.fiscal!==camposPaisFormulario.documento && <div><label className="text-[11px] font-bold">{camposPaisFormulario.fiscal} Contratado (opcional)</label><input value={form.trabNUIT} onChange={e=>setForm({...form, trabNUIT:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.fiscal} /></div>}
+                        <div><label className="text-[11px] font-bold">Telefone Contratado (+{paisSelecionado.telefone}) *</label><input value={form.trabTel} onChange={e=>setForm({...form, trabTel:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={`+${paisSelecionado.telefone}`} /></div>
+                        <div><label className="text-[11px] font-bold">Endereço do Contratado</label><input value={form.trabEnd} onChange={e=>setForm({...form, trabEnd:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Rua / Bairro / Cidade / Província" /></div>
+                        <div><label className="text-[11px] font-bold">Função</label><select value={form.trabProf} onChange={e=>selecionarProfissao(e.target.value)} className="w-full border rounded bg-white px-3 py-2 text-[12px]">{PROFISSOES.filter(profissao=>profissao!=='Arrendamento de Imoveis'&&profissao!=='Aluguer de Imovel').map(profissao=><option key={profissao} value={profissao}>{formatarProfissao(profissao)}</option>)}</select></div>
                         </div>
+                        }
                       </div>
                     )}
-                    {clausulaAtiva===2 && (<div><p className="font-bold text-[12px]">Objeto e tarefas - {form.trabProf} - {tarefasSel.length} tarefas selecionadas - TICK PARA SELECIONAR</p><p className="text-[10px] text-gray-500">Clica no TICK para pôr no contrato. Clica no X para tirar! Só as selecionadas vão para o preview e para o PDF!</p><div className="mt-2 space-y-1 max-h-[280px] overflow-auto border rounded-lg p-2 bg-gray-50">{(MODELO_TAREFAS[form.trabProf]||[]).map((task:string)=> (<button key={task} onClick={()=>toggleTarefa(task)} className={tarefasSel.includes(task) ? 'w-full text-left px-3 py-2 rounded-lg text-[11px] flex gap-2 items-start bg-[#1e2f4a] text-white' : 'w-full text-left px-3 py-2 rounded-lg text-[11px] flex gap-2 items-start bg-white border'}><span className={tarefasSel.includes(task) ? 'w-4 h-4 flex items-center justify-center rounded border text-[10px] shrink-0 bg-[#c9a227] text-white border-yellow-500' : 'w-4 h-4 flex items-center justify-center rounded border text-[10px] shrink-0 bg-white'}>{tarefasSel.includes(task) ? '✓' : ''}</span><span>{task}</span></button>))}</div><div className="mt-3 bg-yellow-50 border border-yellow-200 rounded-lg p-2"><p className="font-bold text-[11px]">Tarefas selecionadas ({tarefasSel.length}) - aparecem no preview do contrato:</p><div className="flex flex-wrap gap-1 mt-2">{tarefasSel.map((task:string)=> <span key={task} className="bg-[#1e2f4a] text-white text-[10px] px-2 py-1 rounded-full flex items-center gap-1">{task}<button onClick={()=>toggleTarefa(task)} className="bg-red-500 text-white w-4 h-4 rounded-full text-[9px] flex items-center justify-center">X</button></span>)}{tarefasSel.length===0 && <span className="text-[11px] text-gray-500">Nenhuma tarefa selecionada - clica nas de cima!</span>}</div></div><div className="mt-3 bg-yellow-50 border border-yellow-200 rounded-lg p-2"><label className="text-[11px] font-bold">Campo extra - Mais descrição a precisar *</label><textarea value={campoExtra} onChange={e=>setCampoExtra(e.target.value)} placeholder="Ex: Detalhes extras do serviço, material especial, observações importantes..." className="w-full border rounded px-3 py-2 text-[12px] mt-1" rows={2} /><p className="text-[10px] text-gray-500">Campo opcional - se escreveres, aparece no contrato como EXTRA!</p></div></div>)}
+                    {idFormulario===2 && (<div><p className="font-bold text-[12px]">Objeto e tarefas - {form.trabProf} - {tarefasSel.length} tarefas selecionadas - TICK PARA SELECIONAR</p><p className="text-[10px] text-gray-500">Clica no TICK para pôr no contrato. Clica no X para tirar! Só as selecionadas vão para o preview e para o PDF!</p><div className="mt-2 space-y-1 max-h-[280px] overflow-auto border rounded-lg p-2 bg-gray-50">{(MODELO_TAREFAS[form.trabProf]||[]).map((task:string)=> (<button key={task} onClick={()=>toggleTarefa(task)} className={tarefasSel.includes(task) ? 'w-full text-left px-3 py-2 rounded-lg text-[11px] flex gap-2 items-start bg-[#1e2f4a] text-white' : 'w-full text-left px-3 py-2 rounded-lg text-[11px] flex gap-2 items-start bg-white border'}><span className={tarefasSel.includes(task) ? 'w-4 h-4 flex items-center justify-center rounded border text-[10px] shrink-0 bg-[#c9a227] text-white border-yellow-500' : 'w-4 h-4 flex items-center justify-center rounded border text-[10px] shrink-0 bg-white'}>{tarefasSel.includes(task) ? '✓' : ''}</span><span>{task}</span></button>))}</div><div className="mt-3 bg-yellow-50 border border-yellow-200 rounded-lg p-2"><p className="font-bold text-[11px]">Tarefas selecionadas ({tarefasSel.length}) - aparecem no preview do contrato:</p><div className="flex flex-wrap gap-1 mt-2">{tarefasSel.map((task:string)=> <span key={task} className="bg-[#1e2f4a] text-white text-[10px] px-2 py-1 rounded-full flex items-center gap-1">{task}<button onClick={()=>toggleTarefa(task)} className="bg-red-500 text-white w-4 h-4 rounded-full text-[9px] flex items-center justify-center">X</button></span>)}{tarefasSel.length===0 && <span className="text-[11px] text-gray-500">Nenhuma tarefa selecionada - clica nas de cima!</span>}</div></div><div className="mt-3 bg-yellow-50 border border-yellow-200 rounded-lg p-2"><label className="text-[11px] font-bold">Campo extra - Mais descrição a precisar *</label><textarea value={campoExtra} onChange={e=>setCampoExtra(e.target.value)} placeholder="Ex: Detalhes extras do serviço, material especial, observações importantes..." className="w-full border rounded px-3 py-2 text-[12px] mt-1" rows={2} /><p className="text-[10px] text-gray-500">Campo opcional - se escreveres, aparece no contrato como EXTRA!</p></div></div>)}
                     {clausulaAtiva===3 && (<div className="grid grid-cols-2 gap-2"><div><label className="text-[11px] font-bold">Horário Início</label><input value={form.horarioInicio} onChange={e=>setForm({...form, horarioInicio:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div><label className="text-[11px] font-bold">Horário Fim</label><input value={form.horarioFim} onChange={e=>setForm({...form, horarioFim:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div><label className="text-[11px] font-bold">Dias</label><input value={form.dias} onChange={e=>setForm({...form, dias:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div><label className="text-[11px] font-bold">Data Início *</label><input type="date" value={form.dataInicio} onChange={e=>setForm({...form, dataInicio:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div className="col-span-2"><label className="text-[11px] font-bold">Local Trabalho ({camposPaisFormulario.endereco}) - puxa endereço do contratante, mas podes editar</label><input value={form.localTrab} onChange={e=>setForm({...form, localTrab:e.target.value})} placeholder={form.empEnd?`Ex: Casa do contratante - ${form.empEnd}`:`Ex: ${camposPaisFormulario.endereco}`} className="w-full border rounded px-3 py-2 text-[12px]" />{form.empEnd && form.localTrab!==form.empEnd && (<button onClick={()=>setForm({...form, localTrab: form.empEnd})} className="mt-1 bg-yellow-100 border px-2 py-1 rounded-full text-[11px]">Usar endereço do contratante: {form.empEnd}</button>)}<p className="text-[10px] text-gray-500 mt-1">Se deixares vazio, no contrato vai a casa do contratante: {form.empEnd||'-'}</p></div><div className="col-span-2"><label className="text-[11px] font-bold">Alojamento e transporte</label><input value={form.alojTransp} onChange={e=>setForm({...form, alojTransp:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Ex: Contratante garante transporte ou alojamento" /></div></div>)}
                     {clausulaAtiva===4 && (<div className="grid grid-cols-2 gap-2"><div><label className="text-[11px] font-bold">Valor Salário ({moedaPaisFormulario}) *</label><input value={form.valor} onChange={e=>setForm({...form, valor:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="7500" /></div><div><label className="text-[11px] font-bold">Dia Pagamento *</label><input value={form.diaPag} onChange={e=>setForm({...form, diaPag:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="05" /></div><div><label className="text-[11px] font-bold">Forma Pagamento *</label><select value={form.formaPag} onChange={e=>setForm({...form, formaPag:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]"><option>M-Pesa</option><option>Emola</option><option>Banco</option><option>Numerário</option></select></div><div><label className="text-[11px] font-bold">Prazo Contrato *</label><input value={form.prazo} onChange={e=>setForm({...form, prazo:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div></div>)}
                     {clausulaAtiva===5 && (<div><label className="text-[11px] font-bold">Alimentação e alojamento</label><input value={form.alimentacao} onChange={e=>setForm({...form, alimentacao:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div>)}
                     {clausulaAtiva>=6 && clausulaAtiva<=9 && (<div className="text-[12px] bg-green-50 border border-green-200 rounded p-3"><b>{`Cláusula ${clausulaAtiva-1} - ${CLAUSULAS[clausulaAtiva-1]?.titulo}`} - EDITAVEL ✅</b><p className="text-[10px] text-gray-500 mt-1">Texto ja preenchido - podes editar. O que escreveres vai para o Preview e para o PDF.</p><textarea value={textoEdit[clausulaAtiva-1]!==undefined?textoEdit[clausulaAtiva-1]:textosPreview[clausulaAtiva-1]} onChange={e=>setTextoEdit({...textoEdit, [clausulaAtiva-1]: e.target.value})} className="w-full border rounded px-3 py-2 text-[12px] mt-2 bg-white" rows={6} /></div>)}
+                    {wizardMode&&passoAtivo===6&&campoTextoClausula(5,'Cláusula 5 - Folgas e férias')}
+                    {wizardMode&&passoAtivo===8&&campoTextoClausula(8,'Cláusula 8 - Deveres do Contratante')}
+                    {wizardMode&&passoAtivo===9&&campoTextoClausula(9,'Cláusula 9 - Rescisão e multas')}
+                    {wizardMode&&passoAtivo===10&&campoTextoClausula(10,'Disposições finais')}
                     {clausulaAtiva===10 && (
                       <div>
                         <p className="font-bold text-[12px]">CLÁUSULA 9: ANEXOS - Prova legal</p>
