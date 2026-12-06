@@ -223,10 +223,9 @@ export default function App(){
   };
 
   const f = FRASES[tab];
-  const MOSTRAR_VIAJAR = typeof window!=='undefined' && new URLSearchParams(window.location.search).get('viajar')==='mostrar';
   const tabs:any = [
     { id:'encontrar', label:'🔍 ENCONTRAR', cor:'#0B3D91' },
-    ...(MOSTRAR_VIAJAR ? [{ id:'viajar', label:'🚌 VIAJAR', cor:'#0E7A5A' }] : []),
+    { id:'viajar', label:'🚌 VIAJAR', cor:'#0E7A5A' },
     { id:'vender', label:'🛒 VENDER', cor:'#C9A227' },
     { id:'contratos', label:'📄 CONTRATOS', cor:'#7C3AED' },
   ];
@@ -265,7 +264,7 @@ export default function App(){
         </div>
         <div style={{maxWidth:'100%', margin:'0 auto', padding:8}}>
           <div style={{display:'flex', gap:6, flexWrap:'wrap'}}>
-            {['resumo','encontrar', ...(MOSTRAR_VIAJAR?['viajar']:[]), 'vender','contratos','atividades','colaboradores'].map((a:any)=> <button key={a} onClick={()=>{ setAbaDono(a); if(a==='colaboradores') carregarColaboradores(); }} style={{padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background: abaDono===a ? '#0B3D91' : 'white', color: abaDono===a ? 'white' : '#0B3D91'}}>{a.toUpperCase()}</button>)}
+            {['resumo','encontrar','viajar','vender','contratos','atividades','colaboradores'].map((a:any)=> <button key={a} onClick={()=>{ setAbaDono(a); if(a==='colaboradores') carregarColaboradores(); }} style={{padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background: abaDono===a ? '#0B3D91' : 'white', color: abaDono===a ? 'white' : '#0B3D91'}}>{a.toUpperCase()}</button>)}
             <button onClick={carregarDadosDono} style={{padding:'8px 14px', borderRadius:999, border:'1px solid #0B3D91', background:'white', fontWeight:800, fontSize:11, cursor:'pointer'}}>🔄 ATUALIZAR</button>
           </div>
           {carregandoDono && <p>A carregar...</p>}
