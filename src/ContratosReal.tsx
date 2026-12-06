@@ -164,13 +164,13 @@ function textoArrendamento(c:any){
   const a=c.arrendamento||{};
   const valor=(value:any)=>String(value??'').trim()||'—';
   return [
-    `ARTIGO 1 - OBJECTO: O Locador ${valor(a.locadorNome)}, com endereço físico no Bairro ${valor(a.locadorEnderecoBairro)}, Cidade ${valor(a.locadorCidade)}, natural de ${valor(a.locadorNaturalDe)}, titular do BI n.º ${valor(a.locadorBiNumero)}, emitido em ${valor(a.locadorBiEmissaoData)} em ${valor(a.locadorBiEmissaoLocal)}, conforme Arquivo de Identificação Civil de ${valor(a.locadorDocumento?.nome)}, casa n.º ${valor(a.locadorCasaNumero)}, localizada no Bairro ${valor(a.locadorLocalizadaBairro)}, Quarteirão ${valor(a.locadorQuarteirao)}; e o Locatário ${valor(a.locatarioNome)}, residente no Bairro ${valor(a.locatarioResidenteBairro)}, Quarteirão ${valor(a.locatarioResidenteQuarteirao)}, Casa n.º ${valor(a.locatarioResidenteCasaNumero)}, Província ${valor(a.locatarioProvincia)}, filho de ${valor(a.locatarioPai)} e de ${valor(a.locatarioMae)}, natural de ${valor(a.locatarioNaturalDe)}, titular do BI n.º ${valor(a.locatarioBiNumero)}, emitido em ${valor(a.locatarioBiEmissaoData)} em ${valor(a.locatarioBiEmissaoLocal)}, válido até ${valor(a.locatarioValidade)}, conforme Arquivo de Identificação Civil de ${valor(a.locatarioDocumento?.nome)}, acordam o arrendamento do imóvel: ${valor(a.imovelDescricao)}, situado no Bairro ${valor(a.imovelBairro)}, Quarteirão ${valor(a.imovelQuarteirao)}, Cidade ${valor(a.imovelCidade)}, para ${valor(a.imovelFinalidade)}.`,
+    `ARTIGO 1 - OBJECTO: O Locador ${valor(a.locadorNome)}, com endereço físico no Bairro ${valor(a.locadorEnderecoBairro)}, Cidade ${valor(a.locadorCidade)}, natural de ${valor(a.locadorNaturalDe)}, titular do BI n.º ${valor(a.locadorBiNumero)}, emitido em ${valor(a.locadorBiEmissaoData)} em ${valor(a.locadorBiEmissaoLocal)}, conforme Arquivo de Identificação Civil de ${valor(a.locadorDocumento?.nome)}, casa n.º ${valor(a.locadorCasaNumero)}, localizada no Bairro ${valor(a.locadorLocalizadaBairro)}, Quarteirão ${valor(a.locadorQuarteirao)}; e o Locatário ${valor(a.locatarioNome)}, residente no Bairro ${valor(a.locatarioResidenteBairro)}, Quarteirão ${valor(a.locatarioResidenteQuarteirao)}, Casa n.º ${valor(a.locatarioResidenteCasaNumero)}, Província ${valor(a.locatarioProvincia)}, filho de ${valor(a.locatarioPai)} e de ${valor(a.locatarioMae)}, natural de ${valor(a.locatarioNaturalDe)}, titular do BI n.º ${valor(a.locatarioBiNumero)}, emitido em ${valor(a.locatarioBiEmissaoData)} em ${valor(a.locatarioBiEmissaoLocal)}, válido até ${valor(a.locatarioValidade)}, conforme Arquivo de Identificação Civil de ${valor(a.locatarioDocumento?.nome)}, acordam o arrendamento do imóvel: ${valor(a.imovelDescricao)}, situado na Casa n.º ${valor(a.imovelCasaNumero)}, Bairro ${valor(a.imovelBairro)}, Quarteirão ${valor(a.imovelQuarteirao)}, Cidade ${valor(a.imovelCidade)}, para ${valor(a.imovelFinalidade)}.`,
     `ARTIGO 2 - OBRIGAÇÕES DO LOCADOR: O Locador obriga-se a entregar o imóvel em condições de servir à finalidade acordada, garantir o uso pacífico durante o prazo, informar o Locatário de limitações relevantes e realizar as reparações que legalmente lhe competirem.`,
     `ARTIGO 3 - OBRIGAÇÕES DO LOCATÁRIO: O Locatário obriga-se a usar o imóvel exclusivamente para ${valor(a.imovelFinalidade)}, pagar pontualmente a renda, conservar o imóvel, comunicar danos que exijam reparação e não ceder ou alterar o uso do imóvel sem autorização do Locador.`,
     `ARTIGO 4 - PRAZO E FORMAS DE PAGAMENTO: O arrendamento tem o prazo de ${valor(a.prazoMeses)} meses, com início em ${valor(a.dataInicio)}. A renda mensal é de ${valor(a.rendaMensal)} MT, pagável no dia ${valor(a.diaPagamento)} de cada mês, por meio de ${valor(a.banco)}, conta bancária ${valor(a.contaBancaria)}, NIB ${valor(a.nib)}.`,
-    `ARTIGO 5 - CAUSA DE INCUMPRIMENTO: Constitui incumprimento a falta de pagamento da renda no prazo acordado, o uso do imóvel para finalidade diferente de ${valor(a.imovelFinalidade)}, a cedência não autorizada, ou a violação das obrigações assumidas neste contrato. A parte em falta deve ser notificada para corrigir o incumprimento nos termos aplicáveis.`,
-    `ARTIGO 6 - RESCISÃO: O contrato pode cessar por acordo escrito das partes, pelo fim do prazo ou nos demais casos previstos na lei. A parte que pretenda rescindir deve comunicar a outra por escrito, respeitando os prazos legais e as obrigações vencidas.`,
-    `ARTIGO 7 - LITÍGIOS: As partes procurarão resolver amigavelmente qualquer divergência. Não sendo possível, será competente a entidade ou tribunal legalmente competente na República de Moçambique.`
+    `ARTIGO 5 - CAUSA DE INCUMPRIMENTO: ${a.artigo5Texto??'Constitui incumprimento a falta de pagamento da renda no prazo acordado, o uso do imóvel para finalidade diferente da acordada, a cedência não autorizada, ou a violação das obrigações assumidas neste contrato. A parte em falta deve ser notificada para corrigir o incumprimento nos termos aplicáveis.'}`,
+    `ARTIGO 6 - RESCISÃO: ${a.artigo6Texto??'O contrato pode cessar por acordo escrito das partes, pelo fim do prazo ou nos demais casos previstos na lei. A parte que pretenda rescindir deve comunicar a outra por escrito, respeitando os prazos legais e as obrigações vencidas.'}`,
+    `ARTIGO 7 - LITÍGIOS: ${a.artigo7Texto??'As partes procurarão resolver amigavelmente qualquer divergência. Não sendo possível, será competente a entidade ou tribunal legalmente competente na República de Moçambique.'}`
   ];
 }
 
@@ -304,8 +304,11 @@ export default function ContratosReal(){
     locatarioNome:'', locatarioResidenteBairro:'', locatarioResidenteQuarteirao:'', locatarioResidenteCasaNumero:'',
     locatarioProvincia:'', locatarioPai:'', locatarioMae:'', locatarioNaturalDe:'', locatarioBiNumero:'',
     locatarioBiEmissaoData:'', locatarioBiEmissaoLocal:'', locatarioDocumento:null, locatarioValidade:'',
-    imovelDescricao:'', imovelBairro:'', imovelQuarteirao:'', imovelCidade:'', imovelFinalidade:'Moradia / Residência',
-    prazoMeses:'', dataInicio:'', rendaMensal:'', diaPagamento:'', banco:'', contaBancaria:'', nib:''
+    imovelDescricao:'', imovelCasaNumero:'', imovelBairro:'', imovelQuarteirao:'', imovelCidade:'', imovelFinalidade:'Moradia / Residência',
+    prazoMeses:'', dataInicio:'', rendaMensal:'', diaPagamento:'', banco:'', contaBancaria:'', nib:'',
+    artigo5Texto:'Constitui incumprimento a falta de pagamento da renda no prazo acordado, o uso do imóvel para finalidade diferente da acordada, a cedência não autorizada, ou a violação das obrigações assumidas neste contrato. A parte em falta deve ser notificada para corrigir o incumprimento nos termos aplicáveis.',
+    artigo6Texto:'O contrato pode cessar por acordo escrito das partes, pelo fim do prazo ou nos demais casos previstos na lei. A parte que pretenda rescindir deve comunicar a outra por escrito, respeitando os prazos legais e as obrigações vencidas.',
+    artigo7Texto:'As partes procurarão resolver amigavelmente qualquer divergência. Não sendo possível, será competente a entidade ou tribunal legalmente competente na República de Moçambique.'
   });
 
   const [form, setForm] = useState({
@@ -758,6 +761,7 @@ export default function ContratosReal(){
   const editar = (c:any) => {
     setEditId(c.id);
     setContratoSalvo(null);
+    if(c.tipo_contrato==='ARRENDAMENTO') setClausulaAtiva(1);
     setPaisSelecionado(obterPaisSelecionado(c.pais_codigo||PAISES.find(p=>p.nome===c.pais)?.codigo||'MZ'));
     setForm({
       tipoContratante:c.tipo_contratante||'pessoal',
@@ -803,6 +807,7 @@ export default function ContratosReal(){
       setSigEmp('');
       setSigTrab('');
     }
+    if(profissao==='Arrendamento de Imoveis' && !isArrendamento) setClausulaAtiva(1);
     const tarefas=MODELO_TAREFAS[profissao]||MODELO_TAREFAS["Outros/Particular"];
     setForm({...form,trabProf:profissao,tarefas});
     setTarefasSel(tarefas);
@@ -829,7 +834,7 @@ export default function ContratosReal(){
                   <p className="text-[10px] text-gray-500">{isArrendamento?'Artigos do contrato de arrendamento':'Seleciona a cláusula para editar - 10 tarefas de '+form.trabProf}</p>
                   <div className="mt-2 space-y-1">
                     {isArrendamento
-                      ? ['ARTIGO 1 - OBJECTO','ARTIGO 2 - OBRIGAÇÕES DO LOCADOR','ARTIGO 3 - OBRIGAÇÕES DO LOCATÁRIO','ARTIGO 4 - PRAZO E FORMAS DE PAGAMENTO','ARTIGO 5 - CAUSA DE INCUMPRIMENTO','ARTIGO 6 - RESCISÃO','ARTIGO 7 - LITÍGIOS'].map((artigo,index)=><div key={artigo} className="w-full text-left px-3 py-2 rounded-lg text-[11px] bg-white border"><b>{artigo}</b><br/><span className="text-[10px] opacity-70">Artigo {index+1}</span></div>)
+                      ? ['ARTIGO 1 - OBJECTO','ARTIGO 2 - OBRIGAÇÕES DO LOCADOR','ARTIGO 3 - OBRIGAÇÕES DO LOCATÁRIO','ARTIGO 4 - PRAZO E FORMAS DE PAGAMENTO','ARTIGO 5 - CAUSA DE INCUMPRIMENTO','ARTIGO 6 - RESCISÃO','ARTIGO 7 - LITÍGIOS'].map((artigo,index)=><button type="button" key={artigo} onClick={()=>setClausulaAtiva(index+1)} className={`w-full text-left px-3 py-2 rounded-lg text-[11px] ${clausulaAtiva===index+1?'bg-[#1e2f4a] text-white':'bg-white border'}`}><b>{artigo}</b><br/><span className="text-[10px] opacity-70">Artigo {index+1}</span></button>)
                       : CLAUSULAS.map(cl=> <button key={cl.id} onClick={()=>setClausulaAtiva(cl.id)} className={`w-full text-left px-3 py-2 rounded-lg text-[11px] ${clausulaAtiva===cl.id?'bg-[#1e2f4a] text-white':'bg-white border'}`}><b>{cl.id===1?'PAÍS E PARTES':`CLAUSULA ${cl.id-1}. ${cl.titulo}`}</b><br/><span className="text-[10px] opacity-70">{cl.short}</span></button>)}
                   </div>
                 </div>
@@ -839,7 +844,7 @@ export default function ContratosReal(){
                   <div className="mt-3">
                     {isArrendamento ? (
                       <div className="space-y-4">
-                        <section className="rounded-xl border p-3">
+                        {clausulaAtiva===2 && (<section className="rounded-xl border p-3">
                           <h5 className="font-bold text-[12px] mb-2">LOCADOR</h5>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {campoArrendamento('Nome','locadorNome')}
@@ -854,8 +859,8 @@ export default function ContratosReal(){
                             {campoArrendamento('Localizada em Bairro','locadorLocalizadaBairro')}
                             {campoArrendamento('Quarteirão','locadorQuarteirao')}
                           </div>
-                        </section>
-                        <section className="rounded-xl border p-3">
+                        </section>)}
+                        {clausulaAtiva===3 && (<section className="rounded-xl border p-3">
                           <h5 className="font-bold text-[12px] mb-2">LOCATÁRIO</h5>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {campoArrendamento('Nome','locatarioNome')}
@@ -872,14 +877,15 @@ export default function ContratosReal(){
                             {ficheiroArrendamento('Arquivo de Identificação Civil do Locatário','locatarioDocumento')}
                             {campoArrendamento('Validade','locatarioValidade','date')}
                           </div>
-                        </section>
-                        <section className="rounded-xl border p-3">
+                        </section>)}
+                        {clausulaAtiva===1 && (<section className="rounded-xl border p-3">
                           <h5 className="font-bold text-[12px] mb-2">IMÓVEL</h5>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <div className="sm:col-span-2">
-                              <label className="text-[11px] font-bold">Descrição</label>
+                              <label className="text-[11px] font-bold">Imóvel</label>
                               <textarea value={arrendamento.imovelDescricao} onChange={e=>atualizarArrendamento('imovelDescricao',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" rows={3} placeholder="Sala, cozinha, quarto, casa de banho..." />
                             </div>
+                            {campoArrendamento('Casa nº','imovelCasaNumero')}
                             {campoArrendamento('Bairro','imovelBairro')}
                             {campoArrendamento('Quarteirão','imovelQuarteirao')}
                             {campoArrendamento('Cidade','imovelCidade')}
@@ -890,8 +896,8 @@ export default function ContratosReal(){
                               </select>
                             </div>
                           </div>
-                        </section>
-                        <section className="rounded-xl border p-3">
+                        </section>)}
+                        {clausulaAtiva===4 && (<section className="rounded-xl border p-3">
                           <h5 className="font-bold text-[12px] mb-2">PAGAMENTO</h5>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {campoArrendamento('Prazo em meses','prazoMeses','number')}
@@ -902,14 +908,24 @@ export default function ContratosReal(){
                             {campoArrendamento('Conta Bancária','contaBancaria')}
                             {campoArrendamento('NIB','nib')}
                           </div>
-                        </section>
-                        <section className="rounded-xl border p-3">
-                          <h5 className="font-bold text-[12px] mb-2">ASSINATURAS</h5>
+                        </section>)}
+                        {clausulaAtiva===5 && (<section className="rounded-xl border p-3">
+                          <h5 className="font-bold text-[12px] mb-2">ARTIGO 5 - CAUSA DE INCUMPRIMENTO</h5>
+                          <textarea value={arrendamento.artigo5Texto} onChange={e=>atualizarArrendamento('artigo5Texto',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" rows={6} />
+                        </section>)}
+                        {clausulaAtiva===6 && (<section className="rounded-xl border p-3">
+                          <h5 className="font-bold text-[12px] mb-2">ARTIGO 6 - RESCISÃO</h5>
+                          <textarea value={arrendamento.artigo6Texto} onChange={e=>atualizarArrendamento('artigo6Texto',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" rows={6} />
+                        </section>)}
+                        {clausulaAtiva===7 && (<section className="rounded-xl border p-3">
+                          <h5 className="font-bold text-[12px] mb-2">ARTIGO 7 - LITÍGIOS</h5>
+                          <textarea value={arrendamento.artigo7Texto} onChange={e=>atualizarArrendamento('artigo7Texto',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" rows={6} />
+                          <h5 className="font-bold text-[12px] my-3">ASSINATURAS</h5>
                           <div className="space-y-3">
                             <AssinaturaPad label="O LOCADOR" nome={arrendamento.locadorNome} onChange={setSigEmp} />
                             <AssinaturaPad label="O LOCATÁRIO" nome={arrendamento.locatarioNome} onChange={setSigTrab} />
                           </div>
-                        </section>
+                        </section>)}
                       </div>
                     ) : (
                       <>
