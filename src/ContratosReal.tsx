@@ -160,6 +160,20 @@ function textoClausulas(c:any){
   ];
 }
 
+function textoArrendamento(c:any){
+  const a=c.arrendamento||{};
+  const valor=(value:any)=>String(value??'').trim()||'—';
+  return [
+    `ARTIGO 1 - OBJECTO: O Locador ${valor(a.locadorNome)}, com endereço físico no Bairro ${valor(a.locadorEnderecoBairro)}, Cidade ${valor(a.locadorCidade)}, natural de ${valor(a.locadorNaturalDe)}, titular do BI n.º ${valor(a.locadorBiNumero)}, emitido em ${valor(a.locadorBiEmissaoData)} em ${valor(a.locadorBiEmissaoLocal)}, conforme Arquivo de Identificação Civil de ${valor(a.locadorDocumento?.nome)}, casa n.º ${valor(a.locadorCasaNumero)}, localizada no Bairro ${valor(a.locadorLocalizadaBairro)}, Quarteirão ${valor(a.locadorQuarteirao)}; e o Locatário ${valor(a.locatarioNome)}, residente no Bairro ${valor(a.locatarioResidenteBairro)}, Quarteirão ${valor(a.locatarioResidenteQuarteirao)}, Casa n.º ${valor(a.locatarioResidenteCasaNumero)}, Província ${valor(a.locatarioProvincia)}, filho de ${valor(a.locatarioPai)} e de ${valor(a.locatarioMae)}, natural de ${valor(a.locatarioNaturalDe)}, titular do BI n.º ${valor(a.locatarioBiNumero)}, emitido em ${valor(a.locatarioBiEmissaoData)} em ${valor(a.locatarioBiEmissaoLocal)}, válido até ${valor(a.locatarioValidade)}, conforme Arquivo de Identificação Civil de ${valor(a.locatarioDocumento?.nome)}, acordam o arrendamento do imóvel: ${valor(a.imovelDescricao)}, situado no Bairro ${valor(a.imovelBairro)}, Quarteirão ${valor(a.imovelQuarteirao)}, Cidade ${valor(a.imovelCidade)}, para ${valor(a.imovelFinalidade)}.`,
+    `ARTIGO 2 - OBRIGAÇÕES DO LOCADOR: O Locador obriga-se a entregar o imóvel em condições de servir à finalidade acordada, garantir o uso pacífico durante o prazo, informar o Locatário de limitações relevantes e realizar as reparações que legalmente lhe competirem.`,
+    `ARTIGO 3 - OBRIGAÇÕES DO LOCATÁRIO: O Locatário obriga-se a usar o imóvel exclusivamente para ${valor(a.imovelFinalidade)}, pagar pontualmente a renda, conservar o imóvel, comunicar danos que exijam reparação e não ceder ou alterar o uso do imóvel sem autorização do Locador.`,
+    `ARTIGO 4 - PRAZO E FORMAS DE PAGAMENTO: O arrendamento tem o prazo de ${valor(a.prazoMeses)} meses, com início em ${valor(a.dataInicio)}. A renda mensal é de ${valor(a.rendaMensal)} MT, pagável no dia ${valor(a.diaPagamento)} de cada mês, por meio de ${valor(a.banco)}, conta bancária ${valor(a.contaBancaria)}, NIB ${valor(a.nib)}.`,
+    `ARTIGO 5 - CAUSA DE INCUMPRIMENTO: Constitui incumprimento a falta de pagamento da renda no prazo acordado, o uso do imóvel para finalidade diferente de ${valor(a.imovelFinalidade)}, a cedência não autorizada, ou a violação das obrigações assumidas neste contrato. A parte em falta deve ser notificada para corrigir o incumprimento nos termos aplicáveis.`,
+    `ARTIGO 6 - RESCISÃO: O contrato pode cessar por acordo escrito das partes, pelo fim do prazo ou nos demais casos previstos na lei. A parte que pretenda rescindir deve comunicar a outra por escrito, respeitando os prazos legais e as obrigações vencidas.`,
+    `ARTIGO 7 - LITÍGIOS: As partes procurarão resolver amigavelmente qualquer divergência. Não sendo possível, será competente a entidade ou tribunal legalmente competente na República de Moçambique.`
+  ];
+}
+
 function dadosContratante(c:any){
   const campo=(label:string,value:any)=>value!==undefined && value!==null && String(value).trim() ? `${label}: ${String(value).trim()}` : '';
   const campos=obterCamposPais(codigoPaisContrato(c));
@@ -283,6 +297,16 @@ export default function ContratosReal(){
   const [campoExtra, setCampoExtra] = useState('');
   const [mostrarPreview, setMostrarPreview] = useState(true);
   const [paisSelecionado, setPaisSelecionado] = useState(PAISES[0]);
+  const [arrendamento, setArrendamento] = useState<any>({
+    locadorNome:'', locadorEnderecoBairro:'', locadorCidade:'', locadorNaturalDe:'', locadorBiNumero:'',
+    locadorBiEmissaoData:'', locadorBiEmissaoLocal:'', locadorDocumento:null, locadorCasaNumero:'',
+    locadorLocalizadaBairro:'', locadorQuarteirao:'',
+    locatarioNome:'', locatarioResidenteBairro:'', locatarioResidenteQuarteirao:'', locatarioResidenteCasaNumero:'',
+    locatarioProvincia:'', locatarioPai:'', locatarioMae:'', locatarioNaturalDe:'', locatarioBiNumero:'',
+    locatarioBiEmissaoData:'', locatarioBiEmissaoLocal:'', locatarioDocumento:null, locatarioValidade:'',
+    imovelDescricao:'', imovelBairro:'', imovelQuarteirao:'', imovelCidade:'', imovelFinalidade:'Moradia / Residência',
+    prazoMeses:'', dataInicio:'', rendaMensal:'', diaPagamento:'', banco:'', contaBancaria:'', nib:''
+  });
 
   const [form, setForm] = useState({
     tipoContratante:'pessoal',
@@ -353,6 +377,11 @@ export default function ContratosReal(){
   });
 
   const lerFicheiro = (file:any, cb:any) => { const r=new FileReader(); r.onload=()=>cb(String(r.result)); r.readAsDataURL(file); };
+  const atualizarArrendamento = (campo:string, valor:any) => setArrendamento((anterior:any)=>({...anterior,[campo]:valor}));
+  const carregarDocumentoArrendamento = (campo:string, ficheiro:any) => {
+    if(!ficheiro) return;
+    lerFicheiro(ficheiro,(data:string)=>atualizarArrendamento(campo,{nome:ficheiro.name,data}));
+  };
   const previewTexto = () => {
     const nuitContratado=nuitContratadoPais(paisSelecionado.codigo,form.trabNUIT);
     const c:any = { ...dadosContratanteDoFormulario(form,paisSelecionado), trab_nome:form.trabNome, contratado_pai:form.trabPai, contratado_mae:form.trabMae, trab_bi:form.trabBI, contratado_bi_emissao_data:form.trabBiEmissaoData, contratado_bi_emissao_local:form.trabBiEmissaoLocal, trab_nuit:nuitContratado, trabNUIT:nuitContratado, trab_tel:form.trabTel, trab_end:form.trabEnd, trab_prof:form.trabProf, tarefas: [...tarefasSel, ...(campoExtra.trim()? [`EXTRA: ${campoExtra.trim()}`]:[])], horario_inicio:form.horarioInicio, horario_fim:form.horarioFim, dias:form.dias, data_inicio:form.dataInicio, local_trab:form.localTrab, aloj_transp:form.alojTransp, alojTransp:form.alojTransp, valor:form.valor, dia_pag:form.diaPag, forma_pag:form.formaPag, prazo:form.prazo, alimentacao:form.alimentacao };
@@ -373,6 +402,7 @@ export default function ContratosReal(){
   // FASE 7: DOWNLOAD só PDF + WhatsApp! SEM EXCEL! Contrato só em PDF!
   const baixarContratoFaturar = async (c:any, enviarWhatsApp=true) => {
     if(!c.id){ alert('O contrato ainda não tem um ID real do Supabase. Guarda-o antes de gerar o PDF.'); return false; }
+    const isArrendamentoContrato=c.tipo_contrato==='ARRENDAMENTO';
     const id = String(c.id).substring(0,8);
     const pais = obterPaisSelecionado(codigoPaisContrato(c)).nome;
     const logo = getLogo(c);
@@ -396,8 +426,15 @@ export default function ContratosReal(){
     });
     const imagensPdf:any[] = [];
     if(String(logo||'').startsWith('data:image')) imagensPdf.push({key:'logo',src:logo,maxWidth:180,maxHeight:70});
-    if(String(c.assinatura_contratante?.assinatura||'').startsWith('data:image')) imagensPdf.push({key:'assinaturaEmp',src:c.assinatura_contratante.assinatura,maxWidth:210,maxHeight:55});
-    if(String(c.assinatura_contratado?.assinatura||'').startsWith('data:image')) imagensPdf.push({key:'assinaturaTrab',src:c.assinatura_contratado.assinatura,maxWidth:210,maxHeight:55});
+    const assinaturaLocador=c.assinatura_locador?.assinatura;
+    const assinaturaLocatario=c.assinatura_locatario?.assinatura;
+    if(isArrendamentoContrato){
+      if(String(assinaturaLocador||'').startsWith('data:image')) imagensPdf.push({key:'assinaturaLocador',src:assinaturaLocador,maxWidth:210,maxHeight:55});
+      if(String(assinaturaLocatario||'').startsWith('data:image')) imagensPdf.push({key:'assinaturaLocatario',src:assinaturaLocatario,maxWidth:210,maxHeight:55});
+    }else{
+      if(String(c.assinatura_contratante?.assinatura||'').startsWith('data:image')) imagensPdf.push({key:'assinaturaEmp',src:c.assinatura_contratante.assinatura,maxWidth:210,maxHeight:55});
+      if(String(c.assinatura_contratado?.assinatura||'').startsWith('data:image')) imagensPdf.push({key:'assinaturaTrab',src:c.assinatura_contratado.assinatura,maxWidth:210,maxHeight:55});
+    }
     anexosBaixo.forEach((anexo:any,index:number)=>{ if(String(anexo.data||'').startsWith('data:image')) imagensPdf.push({key:`anexo${index}`,src:anexo.data,maxWidth:300,maxHeight:180}); });
     const imagens = new Map<string,any>();
     try{ for(const imagem of imagensPdf) imagens.set(imagem.key,await prepararImagem(imagem.src,imagem.maxWidth,imagem.maxHeight)); }
@@ -451,7 +488,7 @@ export default function ContratosReal(){
       return text && text!=='-' ? text : '';
     };
     const contratanteEmpresa=c.tipo_contratante==='empresa'||(!c.tipo_contratante&&c.nome_empresa);
-    const camposCabecalhoContratante=[
+    const camposCabecalhoContratante=isArrendamentoContrato ? [] : [
       `Nome: ${preenchido(c.nome_empresa||c.nome_contratante||c.emp_nome)}`,
       `Telefone: ${preenchido(c.telefone_empresa||c.telefone||c.emp_tel)}`,
       `Email: ${preenchido(c.endereco_eletronico||c.email||c.emp_email)}`,
@@ -466,11 +503,11 @@ export default function ContratosReal(){
     const yInicioCabecalho=812;
     y=yInicioCabecalho;
     y=imagens.has('logo')?738:yInicioCabecalho;
-    escreverParagrafo(`CONTRATO DE PRESTAÇÃO DE SERVIÇOS - ${c.trab_prof}`,true,10,40,515);
+    escreverParagrafo(isArrendamentoContrato?'CONTRATO DE ARRENDAMENTO DE IMÓVEL':`CONTRATO DE PRESTAÇÃO DE SERVIÇOS - ${c.trab_prof}`,true,10,40,515);
     escreverParagrafo(`Gerado em ${new Date().toLocaleString('pt-MZ')} - Wezha-Totshe - ID ${id}`,false,7,40,515);
     y-=14;
     paginas[paginaAtual].content += `0.5 0.5 0.5 RG 40 ${y} m 555 ${y} l S\n`; y-=14;
-    const textosPdf=textoComEdicoes(c);
+    const textosPdf=isArrendamentoContrato?textoArrendamento(c):textoComEdicoes(c);
     escreverParagrafo(textosPdf[0],false,10);
     y-=14;
     textosPdf.slice(1).forEach((texto:string)=>{
@@ -482,14 +519,21 @@ export default function ContratosReal(){
     if(y<190) novaPagina();
     escreverParagrafo('ASSINATURAS',true,11);
     const topoAssinaturas=y+3;
-    if(imagens.has('assinaturaEmp')) desenharImagem('assinaturaEmp',55,topoAssinaturas-62);
-    if(imagens.has('assinaturaTrab')) desenharImagem('assinaturaTrab',325,topoAssinaturas-62);
+    const imagemAssinaturaLocador=isArrendamentoContrato?'assinaturaLocador':'assinaturaEmp';
+    const imagemAssinaturaLocatario=isArrendamentoContrato?'assinaturaLocatario':'assinaturaTrab';
+    if(imagens.has(imagemAssinaturaLocador)) desenharImagem(imagemAssinaturaLocador,55,topoAssinaturas-62);
+    if(imagens.has(imagemAssinaturaLocatario)) desenharImagem(imagemAssinaturaLocatario,325,topoAssinaturas-62);
     paginas[paginaAtual].content += `0.3 0.3 0.3 RG 40 ${topoAssinaturas-68} m 275 ${topoAssinaturas-68} l S 310 ${topoAssinaturas-68} m 555 ${topoAssinaturas-68} l S\n`;
-    const camposPais=obterCamposPais(codigoPaisContrato(c));
-    const identificacaoContratante=c.tipo_contratante==='empresa' ? `${camposPais.registo} ${c.nuel||c.nuit||'-'}` : `${camposPais.documento} ${c.bi||c.emp_bi||'-'}`;
     y=topoAssinaturas-82;
-    escreverParagrafo(`CONTRATANTE: ${c.emp_nome||''} - ${identificacaoContratante} - ${c.assinatura_contratante?.data||''}`,false,8);
-    escreverParagrafo(`CONTRATADO: ${c.trab_nome||''} - ${camposPais.documento} ${c.trab_bi||'-'} - ${c.assinatura_contratado?.data||''}`,false,8);
+    if(isArrendamentoContrato){
+      escreverParagrafo(`O Locador: ${c.arrendamento?.locadorNome||''} - ${c.assinatura_locador?.data||''}`,false,8);
+      escreverParagrafo(`O Locatário: ${c.arrendamento?.locatarioNome||''} - ${c.assinatura_locatario?.data||''}`,false,8);
+    }else{
+      const camposPais=obterCamposPais(codigoPaisContrato(c));
+      const identificacaoContratante=c.tipo_contratante==='empresa' ? `${camposPais.registo} ${c.nuel||c.nuit||'-'}` : `${camposPais.documento} ${c.bi||c.emp_bi||'-'}`;
+      escreverParagrafo(`CONTRATANTE: ${c.emp_nome||''} - ${identificacaoContratante} - ${c.assinatura_contratante?.data||''}`,false,8);
+      escreverParagrafo(`CONTRATADO: ${c.trab_nome||''} - ${camposPais.documento} ${c.trab_bi||'-'} - ${c.assinatura_contratado?.data||''}`,false,8);
+    }
     y-=10;
     escreverParagrafo('ANEXOS - EM BAIXO',true,11);
     if(!anexosBaixo.length) escreverParagrafo('Sem anexos',false,10);
@@ -539,7 +583,7 @@ export default function ContratosReal(){
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a'); a.href=url; a.download=`Contrato ${c.trab_prof} - ${pais} - ID ${id} - ${c.trab_nome} - ASSINADO.pdf`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),10000);
-    if(enviarWhatsApp){
+    if(enviarWhatsApp && !isArrendamentoContrato){
       const msg=`Ola ${c.trab_nome}, segue em anexo o contrato ${c.trab_prof} - ${c.valor} ${obterMoedaPais(codigoPaisContrato(c))}. Confirma por favor se estas de acordo.`;
       setTimeout(()=>window.open(`https://wa.me/${telefoneWhatsApp(c.trab_tel,c.pais_codigo)}?text=${encodeURIComponent(msg)}`,'_blank'),700);
     }
@@ -600,6 +644,57 @@ export default function ContratosReal(){
   const toggleTarefa = (task:string) => { setTarefasSel(prev => prev.includes(task) ? prev.filter(x=>x!==task) : [...prev, task]); };
   const tarefasFinais = [...tarefasSel, ...(campoExtra.trim()? [`EXTRA: ${campoExtra.trim()}`]:[])];
   const handleCriarContrato = async () => {
+    if(isArrendamento){
+      if(!arrendamento.locadorNome.trim() || !arrendamento.locatarioNome.trim()) { alert('Preenche o nome do Locador e do Locatário.'); return; }
+      if(!arrendamento.imovelDescricao.trim()) { alert('Preenche a descrição do imóvel.'); return; }
+      if(!arrendamento.prazoMeses || Number(arrendamento.prazoMeses)<=0) { alert('Preenche o prazo do arrendamento em meses.'); return; }
+      if(!arrendamento.dataInicio) { alert('Escolhe a data de início do arrendamento.'); return; }
+      if(!arrendamento.rendaMensal || Number(arrendamento.rendaMensal)<=0) { alert('A renda mensal deve ser maior que zero.'); return; }
+      if(!sigEmp || !sigTrab) { alert('Faltam as assinaturas do Locador e do Locatário.'); return; }
+      setContratoSalvo(null);
+      setCarregando(true);
+      const dataAssinatura=new Date().toLocaleString('pt-MZ');
+      const novo:any={
+        conta_id:contaId,
+        tipo_contrato:'ARRENDAMENTO',
+        trab_prof:'Arrendamento de Imoveis',
+        emp_nome:arrendamento.locadorNome,
+        trab_nome:arrendamento.locatarioNome,
+        data_inicio:arrendamento.dataInicio,
+        valor:arrendamento.rendaMensal,
+        prazo:`${arrendamento.prazoMeses} meses`,
+        local_trab:[arrendamento.imovelBairro,arrendamento.imovelQuarteirao,arrendamento.imovelCidade].filter(Boolean).join(', '),
+        pais:'Moçambique',
+        pais_codigo:'MZ',
+        arrendamento:{...arrendamento},
+        assinatura_locador:{concordo:true,data:dataAssinatura,assinatura:sigEmp},
+        assinatura_locatario:{concordo:true,data:dataAssinatura,assinatura:sigTrab},
+        status:'ASSINADO'
+      };
+      let res;
+      try{
+        if(editId){
+          res=await supabase.from('contratos_contratos').update({dados:empacotarContrato(novo).dados}).eq('id',editId).eq('dados->>conta_id',contaId).select().single();
+        }else{
+          res=await supabase.from('contratos_contratos').insert([empacotarContrato(novo)]).select().single();
+        }
+      }catch(error:any){
+        alert('Erro ao guardar arrendamento no Supabase: '+String(error?.message||error));
+        setCarregando(false);
+        return;
+      }
+      if(res.error){ alert('Erro ao guardar arrendamento no Supabase: '+String(res.error.message||res.error)); setCarregando(false); return; }
+      const contratoId=res.data?.id;
+      if(!contratoId){ alert('O Supabase não devolveu o ID real do arrendamento.'); setCarregando(false); return; }
+      const contratoPersistido={...novo,id:contratoId};
+      setContratoSalvo({id:contratoId,contrato:contratoPersistido});
+      setLista(prev=>editId
+        ? prev.map(contrato=>contrato.id===contratoId?contratoPersistido:contrato)
+        : [contratoPersistido,...prev]);
+      alert(`✅ Arrendamento guardado no Supabase. ID real: ${contratoId}. Agora podes gerar o PDF FINAL.`);
+      setCarregando(false);
+      return;
+    }
     if(!normTel(form.trabTel)){ alert('Preenche o telefone do Contratado para enviar pelo WhatsApp'); return; }
     // Usa tarefasFinais (selecionadas com TICK/X) - NAO muta o form! Mutar o form deixava a pagina branca!
     const err = validar();
@@ -647,8 +742,10 @@ export default function ContratosReal(){
     if(!contratoSalvo?.id){ alert('Guarda o contrato no Supabase antes de gerar o PDF FINAL.'); return; }
     const pdfGerado=await baixarContratoFaturar({...contratoSalvo.contrato,id:contratoSalvo.id},false);
     if(!pdfGerado) return;
-    const msgTrab='Olá, segue o contrato em PDF. Podes confirmar, por favor?';
-    window.open(`https://wa.me/${telefoneWhatsApp(contratoSalvo.contrato.trab_tel,contratoSalvo.contrato.pais_codigo)}?text=${encodeURIComponent(msgTrab)}`,'_blank');
+    if(contratoSalvo.contrato.tipo_contrato!=='ARRENDAMENTO'){
+      const msgTrab='Olá, segue o contrato em PDF. Podes confirmar, por favor?';
+      window.open(`https://wa.me/${telefoneWhatsApp(contratoSalvo.contrato.trab_tel,contratoSalvo.contrato.pais_codigo)}?text=${encodeURIComponent(msgTrab)}`,'_blank');
+    }
     alert('✅ PDF FINAL gerado para o contrato com ID '+contratoSalvo.id+'.');
   };
 
@@ -674,7 +771,8 @@ export default function ContratosReal(){
       tarefas: c.tarefas||[], horarioInicio:c.horario_inicio||'06:00', horarioFim:c.horario_fim||'17:00', dias:c.dias||'', dataInicio:c.data_inicio||'', localTrab:c.local_trab||'',
       valor:c.valor||'', diaPag:c.dia_pag||'05', formaPag:c.forma_pag||'M-Pesa', prazo:c.prazo||'', alimentacao:c.alimentacao||'', alojTransp:c.aloj_transp||c.alojTransp||'',
     });
-    setSigEmp(c.assinatura_contratante?.assinatura||''); setSigTrab(c.assinatura_contratado?.assinatura||''); setAnexos(c.anexos||{}); setLogoTipo(c.logotipo||''); setTarefasSel(Array.isArray(c.tarefas)? c.tarefas : []); setCampoExtra('');
+    setArrendamento({...arrendamento,...(c.arrendamento||{})});
+    setSigEmp(c.assinatura_locador?.assinatura||c.assinatura_contratante?.assinatura||''); setSigTrab(c.assinatura_locatario?.assinatura||c.assinatura_contratado?.assinatura||''); setAnexos(c.anexos||{}); setLogoTipo(c.logotipo||''); setTarefasSel(Array.isArray(c.tarefas)? c.tarefas : []); setCampoExtra('');
     setMostrarForm(true);
   };
 
@@ -684,6 +782,31 @@ export default function ContratosReal(){
   const textosPreview=previewTexto();
   const camposPaisFormulario=obterCamposPais(paisSelecionado.codigo);
   const moedaPaisFormulario=obterMoedaPais(paisSelecionado.codigo);
+  const isArrendamento=form.trabProf==='Arrendamento de Imoveis';
+  const campoArrendamento=(label:string,campo:string,type='text')=>(
+    <div key={campo}>
+      <label className="text-[11px] font-bold">{label}</label>
+      <input type={type} value={arrendamento[campo]||''} onChange={e=>atualizarArrendamento(campo,e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" />
+    </div>
+  );
+  const ficheiroArrendamento=(label:string,campo:string)=>(
+    <div key={campo}>
+      <label className="text-[11px] font-bold">{label}</label>
+      <input type="file" onChange={e=>carregarDocumentoArrendamento(campo,e.target.files?.[0])} className="w-full text-[11px] mt-1" />
+      <p className="text-[10px] text-gray-500 mt-1">{arrendamento[campo]?.nome||'Nenhum ficheiro selecionado'}</p>
+    </div>
+  );
+  const selecionarProfissao=(profissao:string)=>{
+    if((profissao==='Arrendamento de Imoveis')!==isArrendamento){
+      setContratoSalvo(null);
+      setEditId(null);
+      setSigEmp('');
+      setSigTrab('');
+    }
+    const tarefas=MODELO_TAREFAS[profissao]||MODELO_TAREFAS["Outros/Particular"];
+    setForm({...form,trabProf:profissao,tarefas});
+    setTarefasSel(tarefas);
+  };
 
   return (
     <div className="min-h-screen bg-[#f8f9fb] p-4 font-sans">
@@ -692,10 +815,10 @@ export default function ContratosReal(){
           <div className="mt-4">
             <div className="bg-white rounded-2xl w-full max-w-6xl">
               <div className="p-4 border-b">
-                <div className="flex justify-between items-center"><h3 className="font-bold text-[15px]">CONTRATO LEGAL EM 2 MINUTOS - 10 CLÁUSULAS - {form.trabProf.toUpperCase()}</h3></div>
-                <p className="text-[11px] text-gray-500">Escolhe a profissão / Aluguer em cima - as tarefas geram sozinhas! Novo: Aluguer de Imovel + Arrendamento! Enquanto escreves, o preview à direita atualiza!</p>
+                <div className="flex justify-between items-center"><h3 className="font-bold text-[15px]">{isArrendamento?'CONTRATO DE ARRENDAMENTO DE IMÓVEL':'CONTRATO LEGAL EM 2 MINUTOS - 10 CLÁUSULAS - '+form.trabProf.toUpperCase()}</h3></div>
+                <p className="text-[11px] text-gray-500">{isArrendamento?'Preenche os dados do Locador, Locatário, imóvel e pagamento. O preview à direita atualiza.':'Escolhe a profissão / Aluguer em cima - as tarefas geram sozinhas! Novo: Aluguer de Imovel + Arrendamento! Enquanto escreves, o preview à direita atualiza!'}</p>
                 <div className="flex gap-1 mt-3 flex-wrap">
-                  {PROFISSOES.map(p=> <button key={p} onClick={()=>{ setForm({...form, trabProf:p, tarefas: MODELO_TAREFAS[p]||MODELO_TAREFAS["Outros/Particular"]}); setTarefasSel(MODELO_TAREFAS[p]||MODELO_TAREFAS["Outros/Particular"]); }} className={`px-2.5 py-1.5 rounded-full text-[10px] font-bold ${form.trabProf===p?'bg-[#c9a227] text-white':'bg-gray-100'}`}>{p.toUpperCase()}</button>)}
+                  {PROFISSOES.map(p=> <button key={p} onClick={()=>selecionarProfissao(p)} className={`px-2.5 py-1.5 rounded-full text-[10px] font-bold ${form.trabProf===p?'bg-[#c9a227] text-white':'bg-gray-100'}`}>{p.toUpperCase()}</button>)}
                 </div>
                 {/* Logo vem dos Anexos (Cláusula 9) - sem barra no topo */}
               </div>
@@ -703,15 +826,93 @@ export default function ContratosReal(){
                 {/* COL 1 - Edita sua escolha */}
                 <div className="bg-gray-50 rounded-xl p-3 min-w-0">
                   <h4 className="font-bold text-[12px]">Edita a sua escolha</h4>
-                  <p className="text-[10px] text-gray-500">Seleciona a cláusula para editar - 10 tarefas de {form.trabProf}</p>
+                  <p className="text-[10px] text-gray-500">{isArrendamento?'Artigos do contrato de arrendamento':'Seleciona a cláusula para editar - 10 tarefas de '+form.trabProf}</p>
                   <div className="mt-2 space-y-1">
-                    {CLAUSULAS.map(cl=> <button key={cl.id} onClick={()=>setClausulaAtiva(cl.id)} className={`w-full text-left px-3 py-2 rounded-lg text-[11px] ${clausulaAtiva===cl.id?'bg-[#1e2f4a] text-white':'bg-white border'}`}><b>{cl.id===1?'PAÍS E PARTES':`CLAUSULA ${cl.id-1}. ${cl.titulo}`}</b><br/><span className="text-[10px] opacity-70">{cl.short}</span></button>)}
+                    {isArrendamento
+                      ? ['ARTIGO 1 - OBJECTO','ARTIGO 2 - OBRIGAÇÕES DO LOCADOR','ARTIGO 3 - OBRIGAÇÕES DO LOCATÁRIO','ARTIGO 4 - PRAZO E FORMAS DE PAGAMENTO','ARTIGO 5 - CAUSA DE INCUMPRIMENTO','ARTIGO 6 - RESCISÃO','ARTIGO 7 - LITÍGIOS'].map((artigo,index)=><div key={artigo} className="w-full text-left px-3 py-2 rounded-lg text-[11px] bg-white border"><b>{artigo}</b><br/><span className="text-[10px] opacity-70">Artigo {index+1}</span></div>)
+                      : CLAUSULAS.map(cl=> <button key={cl.id} onClick={()=>setClausulaAtiva(cl.id)} className={`w-full text-left px-3 py-2 rounded-lg text-[11px] ${clausulaAtiva===cl.id?'bg-[#1e2f4a] text-white':'bg-white border'}`}><b>{cl.id===1?'PAÍS E PARTES':`CLAUSULA ${cl.id-1}. ${cl.titulo}`}</b><br/><span className="text-[10px] opacity-70">{cl.short}</span></button>)}
                   </div>
                 </div>
                 {/* COL 2 - Edita */}
                 <div className="bg-white border rounded-xl p-3 min-w-0">
-                  <h4 className="font-bold text-[13px]">{clausulaAtiva===1?'PAÍS E PARTES':`CLÁUSULA ${clausulaAtiva-1}: ${CLAUSULAS[clausulaAtiva-1]?.titulo.toUpperCase()}`} - {form.trabProf.toUpperCase()}</h4>
+                  <h4 className="font-bold text-[13px]">{isArrendamento?'DADOS DO ARRENDAMENTO':`${clausulaAtiva===1?'PAÍS E PARTES':`CLÁUSULA ${clausulaAtiva-1}: ${CLAUSULAS[clausulaAtiva-1]?.titulo.toUpperCase()}`} - ${form.trabProf.toUpperCase()}`}</h4>
                   <div className="mt-3">
+                    {isArrendamento ? (
+                      <div className="space-y-4">
+                        <section className="rounded-xl border p-3">
+                          <h5 className="font-bold text-[12px] mb-2">LOCADOR</h5>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {campoArrendamento('Nome','locadorNome')}
+                            {campoArrendamento('Endereço físico - Bairro','locadorEnderecoBairro')}
+                            {campoArrendamento('Cidade','locadorCidade')}
+                            {campoArrendamento('Natural de','locadorNaturalDe')}
+                            {campoArrendamento('BI número','locadorBiNumero')}
+                            {campoArrendamento('Data de Emissão do BI','locadorBiEmissaoData','date')}
+                            {campoArrendamento('Local de Emissão','locadorBiEmissaoLocal')}
+                            {ficheiroArrendamento('Arquivo de Identificação Civil do Locador','locadorDocumento')}
+                            {campoArrendamento('Casa nº','locadorCasaNumero')}
+                            {campoArrendamento('Localizada em Bairro','locadorLocalizadaBairro')}
+                            {campoArrendamento('Quarteirão','locadorQuarteirao')}
+                          </div>
+                        </section>
+                        <section className="rounded-xl border p-3">
+                          <h5 className="font-bold text-[12px] mb-2">LOCATÁRIO</h5>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {campoArrendamento('Nome','locatarioNome')}
+                            {campoArrendamento('Residente em Bairro','locatarioResidenteBairro')}
+                            {campoArrendamento('Quarteirão','locatarioResidenteQuarteirao')}
+                            {campoArrendamento('Casa nº','locatarioResidenteCasaNumero')}
+                            {campoArrendamento('Província','locatarioProvincia')}
+                            {campoArrendamento('Filho de (Pai)','locatarioPai')}
+                            {campoArrendamento('e de (Mãe)','locatarioMae')}
+                            {campoArrendamento('Natural de','locatarioNaturalDe')}
+                            {campoArrendamento('BI número','locatarioBiNumero')}
+                            {campoArrendamento('Data de Emissão','locatarioBiEmissaoData','date')}
+                            {campoArrendamento('Local de Emissão','locatarioBiEmissaoLocal')}
+                            {ficheiroArrendamento('Arquivo de Identificação Civil do Locatário','locatarioDocumento')}
+                            {campoArrendamento('Validade','locatarioValidade','date')}
+                          </div>
+                        </section>
+                        <section className="rounded-xl border p-3">
+                          <h5 className="font-bold text-[12px] mb-2">IMÓVEL</h5>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div className="sm:col-span-2">
+                              <label className="text-[11px] font-bold">Descrição</label>
+                              <textarea value={arrendamento.imovelDescricao} onChange={e=>atualizarArrendamento('imovelDescricao',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" rows={3} placeholder="Sala, cozinha, quarto, casa de banho..." />
+                            </div>
+                            {campoArrendamento('Bairro','imovelBairro')}
+                            {campoArrendamento('Quarteirão','imovelQuarteirao')}
+                            {campoArrendamento('Cidade','imovelCidade')}
+                            <div>
+                              <label className="text-[11px] font-bold">Finalidade</label>
+                              <select value={arrendamento.imovelFinalidade} onChange={e=>atualizarArrendamento('imovelFinalidade',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]">
+                                <option>Moradia / Residência</option>
+                              </select>
+                            </div>
+                          </div>
+                        </section>
+                        <section className="rounded-xl border p-3">
+                          <h5 className="font-bold text-[12px] mb-2">PAGAMENTO</h5>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {campoArrendamento('Prazo em meses','prazoMeses','number')}
+                            {campoArrendamento('Data de Início','dataInicio','date')}
+                            {campoArrendamento('Renda Mensal em MT','rendaMensal','number')}
+                            {campoArrendamento('Dia de Pagamento','diaPagamento','number')}
+                            {campoArrendamento('Banco','banco')}
+                            {campoArrendamento('Conta Bancária','contaBancaria')}
+                            {campoArrendamento('NIB','nib')}
+                          </div>
+                        </section>
+                        <section className="rounded-xl border p-3">
+                          <h5 className="font-bold text-[12px] mb-2">ASSINATURAS</h5>
+                          <div className="space-y-3">
+                            <AssinaturaPad label="O LOCADOR" nome={arrendamento.locadorNome} onChange={setSigEmp} />
+                            <AssinaturaPad label="O LOCATÁRIO" nome={arrendamento.locatarioNome} onChange={setSigTrab} />
+                          </div>
+                        </section>
+                      </div>
+                    ) : (
+                      <>
                     {clausulaAtiva===1 && (
                       <div>
                         <div className="mb-3">
@@ -806,12 +1007,22 @@ export default function ContratosReal(){
                       </div>
                     )}
                         <div className="flex gap-2 mt-4"><button onClick={()=>setClausulaAtiva(Math.max(1,clausulaAtiva-1))} className="flex-1 border py-2 rounded-full text-[11px]">Voltar</button><button onClick={()=>setClausulaAtiva(Math.min(11,clausulaAtiva+1))} className="flex-1 bg-[#1e2f4a] text-white py-2 rounded-full text-[11px] font-bold">Próximo - {clausulaAtiva}/11</button></div>
+                      </>
+                    )}
                   </div>
                 </div>
                 {/* COL 3 - PREVIEW AO VIVO */}
                 <div className="bg-white border rounded-xl p-3">
-                  <h4 className="font-bold text-[12px]">3 - PREVIEW DO CONTRATO - {form.trabProf.toUpperCase()} - {(Array.isArray(form.tarefas)?form.tarefas.length:0)} TAREFAS - VENDO O QUE ESTÁ A SER EDITADO</h4>
+                  <h4 className="font-bold text-[12px]">{isArrendamento?'PREVIEW DO ARRENDAMENTO':'3 - PREVIEW DO CONTRATO - '+form.trabProf.toUpperCase()+' - '+(Array.isArray(form.tarefas)?form.tarefas.length:0)+' TAREFAS - VENDO O QUE ESTÁ A SER EDITADO'}</h4>
                   <div className="mt-2 text-[11px] leading-relaxed max-h-[520px] overflow-auto" style={{textAlign:'justify'}}>
+                    {isArrendamento ? (
+                      <div>
+                        <p className="font-bold text-[13px] border-b pb-2">CONTRATO DE ARRENDAMENTO DE IMÓVEL</p>
+                        {textoArrendamento({arrendamento}).map((artigo,index)=>{const sep=artigo.indexOf(':');return <p key={index} className="mt-3"><b>{artigo.slice(0,sep+1)}</b>{artigo.slice(sep+1)}</p>;})}
+                        <div className="mt-3"><b>ASSINATURAS:</b><p>O Locador: {sigEmp?'✅ Desenhada':'⚠️ Falta'}</p><p>O Locatário: {sigTrab?'✅ Desenhada':'⚠️ Falta'}</p></div>
+                      </div>
+                    ) : (
+                      <>
                     {(anexos['Logo Tipo / Empresa']?.data || logoTipo) ? <div style={{display:'flex',alignItems:'center',gap:10}}><img src={anexos['Logo Tipo / Empresa']?.data || logoTipo} style={{maxHeight:70,maxWidth:180}} alt="logo" /><div><b style={{fontSize:13}}>CONTRATO {form.trabProf.toUpperCase()}</b><p style={{fontSize:10,margin:0,color:'#666'}}>{form.empNome||''} - {form.trabNome||''}</p></div></div> : <div style={{fontSize:10,color:'#999'}}>— Sem logo — Logo fica no topo superior esquerdo!</div>}
                     <p className="font-bold text-[13px] mt-1 border-b pb-2">CONTRATO {form.trabProf.toUpperCase()} - 10 CLÁUSULAS</p>
                     <p className="mt-2">{textosPreview[0]} {textosPreview[1]}</p>
@@ -828,6 +1039,8 @@ export default function ContratosReal(){
                     <p className="mt-2"><b>10. ASSINATURAS:</b> Contratante {sigEmp?'✅':'⚠️'} | Contratado {sigTrab?'✅':'⚠️'}</p>
                     <div className="mt-3 border-t pt-2"><b>ANEXOS:</b>{Object.keys(anexos).length===0 ? <span> Sem anexos</span> : Object.keys(anexos).map(k=> <p key={k}>📎 {rotuloTipoAnexo(k,paisSelecionado.codigo)}: {anexos[k].nome}</p>)}</div>
                     <div className="mt-3"><b>ASSINATURAS:</b><p>Contratante: {sigEmp?'✅ Desenhada':'⚠️ Falta'}</p><p>Contratado: {sigTrab?'✅ Desenhada':'⚠️ Falta'}</p></div>
+                      </>
+                    )}
                   </div>
                   {contratoSalvo?.id && (
                     <div className="mt-3 rounded-lg border border-green-300 bg-green-50 p-3 text-[11px]">
@@ -838,7 +1051,7 @@ export default function ContratosReal(){
                   <button onClick={gerarPdfContratoSalvo} disabled={!contratoSalvo?.id || carregando} className="w-full bg-[#c9a227] text-white py-2.5 rounded-full text-[12px] font-bold mt-3 disabled:cursor-not-allowed disabled:opacity-50">PDF FINAL</button>
                 </div>
               </div>
-              <div className="p-4 border-t flex gap-2"><button onClick={handleCriarContrato} disabled={carregando} className="flex-1 bg-[#1e2f4a] text-white py-2.5 rounded-full text-[12px] font-bold">{carregando?'Salvando...':(editId?'GUARDAR ALTERAÇÕES':'CRIAR CONTRATO REAL')}</button></div>
+              <div className="p-4 border-t flex gap-2"><button onClick={handleCriarContrato} disabled={carregando} className="flex-1 bg-[#1e2f4a] text-white py-2.5 rounded-full text-[12px] font-bold">{carregando?'Salvando...':(editId?'GUARDAR ALTERAÇÕES':isArrendamento?'GUARDAR ARRENDAMENTO REAL':'CRIAR CONTRATO REAL')}</button></div>
             </div>
           </div>
         )}
@@ -846,8 +1059,15 @@ export default function ContratosReal(){
 {contratoVer && (
           <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-auto p-6">
-              <div className="flex justify-between"><h3 className="font-bold">Contrato {contratoVer.trab_prof} - {contratoVer.trab_nome} - 10 Cláusulas</h3><button onClick={()=>setContratoVer(null)} className="text-2xl">×</button></div>
+              <div className="flex justify-between"><h3 className="font-bold">{contratoVer.tipo_contrato==='ARRENDAMENTO'?'Arrendamento de Imóvel - '+(contratoVer.arrendamento?.imovelBairro||''): 'Contrato '+contratoVer.trab_prof+' - '+contratoVer.trab_nome+' - 10 Cláusulas'}</h3><button onClick={()=>setContratoVer(null)} className="text-2xl">×</button></div>
               <div className="mt-4 space-y-3 text-[12px]" style={{textAlign:'justify'}}>
+                {contratoVer.tipo_contrato==='ARRENDAMENTO' ? (
+                  <>
+                    {textoArrendamento(contratoVer).map((t,i)=>{const sep=t.indexOf(':');return <p key={i} className="mt-3"><b>{t.slice(0,sep+1)}</b>{t.slice(sep+1)}</p>;})}
+                    <div><b>Assinaturas:</b><div className="flex gap-4 mt-2">{contratoVer.assinatura_locador?.assinatura && <div><img src={contratoVer.assinatura_locador.assinatura} style={{maxWidth:180,border:'1px solid #ddd'}}/><p>O Locador - {contratoVer.assinatura_locador?.data}</p></div>}{contratoVer.assinatura_locatario?.assinatura && <div><img src={contratoVer.assinatura_locatario.assinatura} style={{maxWidth:180,border:'1px solid #ddd'}}/><p>O Locatário - {contratoVer.assinatura_locatario?.data}</p></div>}</div></div>
+                  </>
+                ) : (
+                  <>
                 <p><b>{dadosContratante(contratoVer)}</b></p>
                 <p><b>Contratado:</b> {contratoVer.trab_nome} - {contratoVer.trab_tel} - {contratoVer.trab_prof}</p>
                 <p><b>Tarefas:</b> {Array.isArray(contratoVer.tarefas)?contratoVer.tarefas.join(', '):contratoVer.tarefas}</p>
@@ -856,8 +1076,10 @@ export default function ContratosReal(){
                 <p><b>Alimentação:</b> {contratoVer.alimentacao}</p>
                 <div><b>11 Cláusulas Completas:</b>{textoClausulas(contratoVer).map((t,i)=>{ const sep=t.indexOf(':'); return <p key={i} className="mt-3"><b>{sep<0?t:t.slice(0,sep+1)}</b>{sep<0?'':' '+t.slice(sep+1)}</p>; })}</div>
                 <div><b>Assinaturas:</b><div className="flex gap-4 mt-2">{contratoVer.assinatura_contratante?.assinatura && <div><img src={contratoVer.assinatura_contratante.assinatura} style={{maxWidth:180,border:'1px solid #ddd'}}/><p>Contratante - {contratoVer.assinatura_contratante?.data}</p></div>}{contratoVer.assinatura_contratado?.assinatura && <div><img src={contratoVer.assinatura_contratado.assinatura} style={{maxWidth:180,border:'1px solid #ddd'}}/><p>Contratado - {contratoVer.assinatura_contratado?.data}</p></div>}</div></div>
+                  </>
+                )}
               </div>
-              <div className="flex gap-2 mt-4"><button onClick={()=>baixarContratoFaturar(contratoVer)} className="flex-1 bg-[#1e2f4a] text-white py-2 rounded-full text-[12px] font-bold">GERAR PDF 11 CLÁUSULAS + WHATSAPP</button><button onClick={()=>setContratoVer(null)} className="flex-1 border py-2 rounded-full text-[12px]">Fechar</button></div>
+              <div className="flex gap-2 mt-4"><button onClick={()=>baixarContratoFaturar(contratoVer)} className="flex-1 bg-[#1e2f4a] text-white py-2 rounded-full text-[12px] font-bold">{contratoVer.tipo_contrato==='ARRENDAMENTO'?'GERAR PDF DO ARRENDAMENTO':'GERAR PDF 11 CLÁUSULAS + WHATSAPP'}</button><button onClick={()=>setContratoVer(null)} className="flex-1 border py-2 rounded-full text-[12px]">Fechar</button></div>
             </div>
           </div>
         )}
