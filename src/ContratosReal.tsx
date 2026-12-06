@@ -285,10 +285,12 @@ function AssinaturaPad({ label, nome, onChange }: any){
   );
 }
 
-export default function ContratosReal(){
+export default function ContratosReal({ onOpenAccount }: { onOpenAccount?: () => void } = {}){
   const [contaId,setContaId] = useState<any>(null);
   const [lista, setLista] = useState<any[]>([]);
-  const [clausulaAtiva, setClausulaAtiva] = useState(1);
+  const [clausulaAtiva, setClausulaAtiva] = useState(2);
+  const editorRef = useRef<HTMLDivElement|null>(null);
+  const primeiroRenderWizard = useRef(true);
   const [carregando, setCarregando] = useState(false);
   const [mostrarForm, setMostrarForm] = useState(true); // FASE 5: Primeira pagina JA e o criador! Sem 2 paineis!
   const [contratoVer, setContratoVer] = useState<any>(null);
@@ -307,7 +309,7 @@ export default function ContratosReal(){
   const [logoTipo, setLogoTipo] = useState('');
   const [tarefasSel, setTarefasSel] = useState<string[]>(MODELO_TAREFAS['Pedreiro'] || []);
   const [campoExtra, setCampoExtra] = useState('');
-  const [mostrarPreview, setMostrarPreview] = useState(true);
+  const [mostrarPreview, setMostrarPreview] = useState(false);
   const [paisSelecionado, setPaisSelecionado] = useState(PAISES[0]);
   const [arrendamento, setArrendamento] = useState<any>({
     locadorNome:'', locadorEnderecoBairro:'', locadorCidade:'', locadorNaturalDe:'', locadorBiNumero:'',
@@ -367,7 +369,7 @@ export default function ContratosReal(){
       }
     }catch(e:any){ alert('Erro ao carregar contrato para assinatura: '+String(e?.message||e)); }
     const profSel = localStorage.getItem('prof_selecionado_contrato');
-    if(profSel){ try{ const p=JSON.parse(profSel); setForm(f=>({...f, trabNome:p.nome, trabTel:p.telefone||p.whatsapp, trabProf:p.profissao, tarefas: MODELO_TAREFAS[p.profissao]||MODELO_TAREFAS["Outros/Particular"]})); }catch(e){} }
+    if(profSel){ try{ const p=JSON.parse(profSel); const profissao=p.profissao||'Pedreiro'; setForm(f=>({...f, trabNome:p.nome, trabTel:p.telefone||p.whatsapp, trabProf:profissao, tarefas: MODELO_TAREFAS[profissao]||MODELO_TAREFAS["Outros/Particular"]})); setClausulaAtiva(profissao==='Arrendamento de Imoveis'?1:2); }catch(e){} }
   },[]);
 
   const limparDadosContratante = (tipoContratante:string) => {
@@ -965,7 +967,7 @@ export default function ContratosReal(){
   const editar = (c:any) => {
     setEditId(c.id);
     setContratoSalvo(null);
-    if(c.tipo_contrato==='ARRENDAMENTO') setClausulaAtiva(1);
+    setClausulaAtiva(c.tipo_contrato==='ARRENDAMENTO'?1:2);
     setPaisSelecionado(obterPaisSelecionado(c.pais_codigo||PAISES.find(p=>p.nome===c.pais)?.codigo||'MZ'));
     setForm({
       tipoContratante:c.tipo_contratante||'pessoal',
@@ -1010,6 +1012,63 @@ export default function ContratosReal(){
   const camposPaisFormulario=obterCamposPais(paisSelecionado.codigo);
   const moedaPaisFormulario=obterMoedaPais(paisSelecionado.codigo);
   const isArrendamento=form.trabProf==='Arrendamento de Imoveis';
+  const isAluguer=form.trabProf==='Aluguer de Imovel';
+  const modoContrato=isArrendamento?'arrendamento':isAluguer?'aluguer':'trabalho';
+  const totalPassos=isArrendamento?8:10;
+  const passoAtual=isArrendamento
+    ? Math.max(1,Math.min(8,clausulaAtiva))
+    : clausulaAtiva===1 ? 0 : Math.max(1,Math.min(10,clausulaAtiva-1));
+  const artigosArrendamento=[
+    'ARTIGO 1 - OBJECTO',
+    'ARTIGO 2 - OBRIGAÇÕES DO LOCADOR',
+    'ARTIGO 3 - OBRIGAÇÕES DO LOCATÁRIO',
+    'ARTIGO 4 - PRAZO E FORMAS DE PAGAMENTO',
+    'ARTIGO 5 - CAUSA DE INCUMPRIMENTO',
+    'ARTIGO 6 - RESCISÃO',
+    'ARTIGO 7 - LITÍGIOS',
+    'ARTIGO 8 - ANEXOS / FOTOS DO IMÓVEL'
+  ];
+  const passosWizard=isArrendamento
+    ? artigosArrendamento.map((titulo,index)=>({id:index+1,titulo}))
+    : CLAUSULAS.filter(cl=>cl.id>1).map(cl=>({id:cl.id,titulo:`CLÁUSULA ${cl.id-1} - ${cl.titulo.toUpperCase()}`}));
+  const camposPreenchidos=(valores:any[])=>valores.every(valor=>String(valor??'').trim().length>0);
+  const passoPreenchido=(id:number)=>{
+    if(isArrendamento){
+      if(id===1) return camposPreenchidos([arrendamento.imovelDescricao,arrendamento.imovelCasaNumero,arrendamento.imovelBairro,arrendamento.imovelQuarteirao,arrendamento.imovelFinalidade]);
+      if(id===2) return camposPreenchidos([arrendamento.locadorNome,arrendamento.locadorEnderecoBairro,arrendamento.locadorCidade,arrendamento.locadorNaturalDe,arrendamento.locadorBiNumero,arrendamento.locadorBiEmissaoData,arrendamento.locadorBiEmissaoLocal,arrendamento.locadorCasaNumero,arrendamento.locadorLocalizadaBairro,arrendamento.locadorQuarteirao]);
+      if(id===3) return camposPreenchidos([arrendamento.locatarioNome,arrendamento.locatarioResidenteBairro,arrendamento.locatarioResidenteQuarteirao,arrendamento.locatarioResidenteCasaNumero,arrendamento.locatarioProvincia,arrendamento.locatarioPai,arrendamento.locatarioMae,arrendamento.locatarioNaturalDe,arrendamento.locatarioBiNumero,arrendamento.locatarioBiEmissaoData,arrendamento.locatarioBiEmissaoLocal,arrendamento.locatarioValidade]);
+      if(id===4) return camposPreenchidos([arrendamento.prazoMeses,arrendamento.dataInicio,arrendamento.rendaMensal,arrendamento.diaPagamento,arrendamento.banco,arrendamento.contaBancaria,arrendamento.nib]);
+      if(id===5) return camposPreenchidos([arrendamento.artigo5Texto]);
+      if(id===6) return camposPreenchidos([arrendamento.artigo6Texto]);
+      if(id===7) return camposPreenchidos([arrendamento.artigo7Texto]);
+      return Array.isArray(arrendamento.fotosImovel)&&arrendamento.fotosImovel.length>0;
+    }
+    if(id===2) return tarefasSel.length>0;
+    if(id===3) return camposPreenchidos([form.dataInicio,form.localTrab]);
+    if(id===4) return camposPreenchidos([form.valor,form.diaPag,form.prazo]);
+    if(id===5) return camposPreenchidos([form.alimentacao]);
+    if(id>=6&&id<=9) return camposPreenchidos([textoEdit[id-1]!==undefined?textoEdit[id-1]:textosPreview[id-1]]);
+    if(id===10) return Object.keys(anexos).some(tipo=>!tipo.includes('Logo'));
+    return Boolean(sigEmp&&sigTrab);
+  };
+  const selecionarModo=(modo:string)=>{
+    const profissao=modo==='arrendamento'
+      ? 'Arrendamento de Imoveis'
+      : modo==='aluguer'
+        ? 'Aluguer de Imovel'
+        : (isArrendamento||isAluguer ? 'Pedreiro' : form.trabProf);
+    selecionarProfissao(profissao);
+    setClausulaAtiva(modo==='arrendamento'?1:2);
+    setMostrarPreview(false);
+  };
+  const navegarPasso=(direcao:number)=>{
+    const maximo=isArrendamento?8:11;
+    setMostrarPreview(false);
+    setClausulaAtiva(atual=>{
+      if(!isArrendamento&&atual===1&&direcao>0) return 2;
+      return Math.max(1,Math.min(maximo,atual+direcao));
+    });
+  };
   const campoArrendamento=(label:string,campo:string,type='text')=>(
     <div key={campo}>
       <label className="text-[11px] font-bold">{label}</label>
@@ -1036,26 +1095,69 @@ export default function ContratosReal(){
     const tarefas=MODELO_TAREFAS[profissao]||MODELO_TAREFAS["Outros/Particular"];
     setForm({...form,trabProf:profissao,tarefas});
     setTarefasSel(tarefas);
+    setMostrarPreview(false);
   };
+  useEffect(()=>{
+    if(primeiroRenderWizard.current){ primeiroRenderWizard.current=false; return; }
+    if(mostrarPreview || typeof window==='undefined' || window.innerWidth>=768) return;
+    editorRef.current?.scrollIntoView({behavior:'smooth',block:'start'});
+  },[clausulaAtiva,mostrarPreview]);
 
   return (
-    <div className="min-h-screen bg-[#f8f9fb] p-4 font-sans">
+    <div className="min-h-screen bg-[#f8f9fb] px-3 pt-3 pb-28 font-sans sm:p-4 sm:pb-28">
       <div className="max-w-6xl mx-auto min-w-0">
         {mostrarForm && (
           <div className="mt-4">
             <div className="bg-white rounded-2xl w-full max-w-6xl">
-              <div className="p-4 border-b">
-                <div className="flex justify-between items-center"><h3 className="font-bold text-[15px]">{isArrendamento?'CONTRATO DE ARRENDAMENTO DE IMÓVEL':'CONTRATO LEGAL EM 2 MINUTOS - 10 CLÁUSULAS - '+form.trabProf.toUpperCase()}</h3></div>
-                <p className="text-[11px] text-gray-500">{isArrendamento?'Preenche os dados do Locador, Locatário, imóvel e pagamento. O preview à direita atualiza.':'Escolhe a profissão / Aluguer em cima - as tarefas geram sozinhas! Novo: Aluguer de Imovel + Arrendamento! Enquanto escreves, o preview à direita atualiza!'}</p>
-                <div className="flex gap-1 mt-3 flex-wrap">
-                  {PROFISSOES.map(p=> <button key={p} onClick={()=>selecionarProfissao(p)} className={`px-2.5 py-1.5 rounded-full text-[10px] font-bold ${form.trabProf===p?'bg-[#c9a227] text-white':'bg-gray-100'}`}>{p.toUpperCase()}</button>)}
+              <div className="border-b p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <img src="/logo-wezha.jpg" alt="WEZHA-TOTSHE" className="h-12 w-12 shrink-0 rounded-full bg-white object-contain p-1 shadow" />
+                    <div className="min-w-0">
+                      <p className="font-black text-[15px] leading-tight text-[#0B3D91]">WEZHA-TOTSHE</p>
+                      <p className="text-[10px] text-gray-500">Contratos reais</p>
+                    </div>
+                  </div>
+                  <button type="button" onClick={onOpenAccount} className="min-h-11 shrink-0 rounded-xl bg-[#facc15] px-4 py-2 text-[11px] font-black text-gray-900 shadow-sm">
+                    ENTRAR / REGISTAR-SE
+                  </button>
                 </div>
-                {/* Logo vem dos Anexos (Cláusula 9) - sem barra no topo */}
+                <div className="mt-4 rounded-2xl bg-gradient-to-r from-green-800 to-green-700 p-4 text-white">
+                  <h1 className="text-[16px] font-black">Olá, bem-vindo</h1>
+                  <p className="mt-1 text-[11px] font-medium">Uma conta para tudo - Vender, Viajar, Encontrar, Contratos.</p>
+                </div>
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  {[
+                    {id:'trabalho',label:'Trabalho'},
+                    {id:'arrendamento',label:'Arrendamento'},
+                    {id:'aluguer',label:'Aluguer'}
+                  ].map(opcao=><button type="button" key={opcao.id} onClick={()=>selecionarModo(opcao.id)} className={`min-h-11 rounded-xl border-2 px-2 py-2 text-[11px] font-black sm:text-[13px] ${modoContrato===opcao.id?'border-green-700 bg-green-600 text-white':'border-gray-200 bg-white text-gray-700'}`}>{opcao.label}</button>)}
+                </div>
+                {modoContrato==='trabalho' && (
+                  <div className="mt-3">
+                    <label className="text-[11px] font-bold text-gray-700">Profissão / serviço</label>
+                    <select value={form.trabProf} onChange={e=>selecionarProfissao(e.target.value)} className="mt-1 w-full rounded-xl border px-3 py-3 text-[13px] font-semibold">
+                      {PROFISSOES.filter(p=>p!=='Arrendamento de Imoveis'&&p!=='Aluguer de Imovel').map(profissao=><option key={profissao} value={profissao}>{profissao}</option>)}
+                    </select>
+                  </div>
+                )}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 p-3">
+              <div className="px-4 pt-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[12px] font-black text-gray-900">{!isArrendamento&&clausulaAtiva===1?'Dados iniciais (fora dos passos)':`Passo ${passoAtual} de ${totalPassos}`}</p>
+                    <p className="text-[10px] text-gray-500">{isArrendamento?'Arrendamento':'Contrato'} - acompanhe o preenchimento</p>
+                  </div>
+                  <span className="text-[11px] font-bold text-green-700">{!isArrendamento&&clausulaAtiva===1?'0':passoAtual}/{totalPassos}</span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-200">
+                  <div className="h-full rounded-full bg-green-600 transition-all" style={{width:`${(passoAtual/totalPassos)*100}%`}} />
+                </div>
+              </div>
+              <div className={`grid grid-cols-1 gap-3 p-3 ${mostrarPreview?'xl:grid-cols-1':'xl:grid-cols-12'}`}>
                 {/* COL 1 - Edita sua escolha */}
-                <div className="bg-gray-50 rounded-xl p-3 min-w-0">
-                  <h4 className="font-bold text-[12px]">Edita a sua escolha</h4>
+                <div className={`min-w-0 rounded-xl bg-gray-50 p-3 ${mostrarPreview?'hidden':'xl:col-span-4'}`}>
+                  <h4 className="font-bold text-[13px]">Edita a sua escolha</h4>
                   {!isArrendamento && (
                     <section className="mt-3 mb-3 rounded-xl border-2 border-yellow-400 bg-yellow-50 p-3">
                       <label className="block text-[12px] font-bold">PAÍS *</label>
@@ -1067,15 +1169,26 @@ export default function ContratosReal(){
                       </div>
                     </section>
                   )}
-                  <p className="text-[10px] text-gray-500">{isArrendamento?'Artigos do contrato de arrendamento':'Seleciona a cláusula para editar - 10 tarefas de '+form.trabProf}</p>
-                  <div className="mt-2 space-y-1">
-                    {isArrendamento
-                      ? ['ARTIGO 1 - OBJECTO','ARTIGO 2 - OBRIGAÇÕES DO LOCADOR','ARTIGO 3 - OBRIGAÇÕES DO LOCATÁRIO','ARTIGO 4 - PRAZO E FORMAS DE PAGAMENTO','ARTIGO 5 - CAUSA DE INCUMPRIMENTO','ARTIGO 6 - RESCISÃO','ARTIGO 7 - LITÍGIOS','ARTIGO 8 - ANEXOS / FOTOS DO IMÓVEL'].map((artigo,index)=><button type="button" key={artigo} onClick={()=>setClausulaAtiva(index+1)} className={`w-full text-left px-3 py-2 rounded-lg text-[11px] ${clausulaAtiva===index+1?'bg-[#1e2f4a] text-white':'bg-white border'}`}><b>{artigo}</b><br/><span className="text-[10px] opacity-70">Artigo {index+1}</span></button>)
-                      : CLAUSULAS.map(cl=> <button key={cl.id} onClick={()=>setClausulaAtiva(cl.id)} className={`w-full text-left px-3 py-2 rounded-lg text-[11px] ${clausulaAtiva===cl.id?'bg-[#1e2f4a] text-white':'bg-white border'}`}><b>{cl.id===1?'PAÍS E PARTES':`CLAUSULA ${cl.id-1}. ${cl.titulo}`}</b><br/><span className="text-[10px] opacity-70">{cl.short}</span></button>)}
+                  {!isArrendamento && <button type="button" onClick={()=>setClausulaAtiva(1)} className={`mb-3 flex min-h-16 w-full items-center justify-between gap-3 rounded-xl border-2 px-3 py-3 text-left ${clausulaAtiva===1?'border-[#1e2f4a] bg-[#1e2f4a] text-white':'border-yellow-300 bg-white text-gray-900'}`}>
+                    <span><b className="block text-[12px]">PAÍS E PARTES</b><span className="text-[10px] opacity-75">Dados iniciais - fora dos 10 passos</span></span><span className="text-xl" aria-hidden="true">›</span>
+                  </button>}
+                  <p className="text-[10px] font-semibold text-gray-500">{isArrendamento?'Artigos do contrato de arrendamento':`Passos do contrato - ${form.trabProf}`}</p>
+                  <div className="mt-2 space-y-2">
+                    {passosWizard.map(passo=>{
+                      const selecionado=clausulaAtiva===passo.id;
+                      const preenchido=passoPreenchido(passo.id);
+                      return <button type="button" key={passo.id} onClick={()=>setClausulaAtiva(passo.id)} className={`flex min-h-[76px] w-full items-center justify-between gap-3 rounded-xl border-2 px-3 py-3 text-left shadow-sm transition-colors ${selecionado?'border-[#1e2f4a] bg-[#1e2f4a] text-white':'border-gray-200 bg-white text-gray-900 hover:border-green-500'}`}>
+                        <span className="min-w-0">
+                          <b className="block text-[11px] leading-snug sm:text-[12px]">{passo.titulo}</b>
+                          <span className={`mt-1 block text-[10px] font-bold ${selecionado?'text-white/80':preenchido?'text-green-700':'text-amber-700'}`}>{preenchido?'Preenchido':'Falta preencher'}</span>
+                        </span>
+                        <span className="shrink-0 text-2xl leading-none" aria-hidden="true">›</span>
+                      </button>;
+                    })}
                   </div>
                 </div>
                 {/* COL 2 - Edita */}
-                <div className="bg-white border rounded-xl p-3 min-w-0">
+                <div ref={editorRef} className={`scroll-mt-24 min-w-0 rounded-xl border bg-white p-3 ${mostrarPreview?'hidden':'xl:col-span-8'}`}>
                   <h4 className="font-bold text-[13px]">{isArrendamento?'DADOS DO ARRENDAMENTO':`${clausulaAtiva===1?'PAÍS E PARTES':`CLÁUSULA ${clausulaAtiva-1}: ${CLAUSULAS[clausulaAtiva-1]?.titulo.toUpperCase()}`} - ${form.trabProf.toUpperCase()}`}</h4>
                   <div className="mt-3">
                     {isArrendamento ? (
@@ -1266,13 +1379,12 @@ export default function ContratosReal(){
                         )}
                       </div>
                     )}
-                        <div className="flex gap-2 mt-4"><button onClick={()=>setClausulaAtiva(Math.max(1,clausulaAtiva-1))} className="flex-1 border py-2 rounded-full text-[11px]">Voltar</button><button onClick={()=>setClausulaAtiva(Math.min(11,clausulaAtiva+1))} className="flex-1 bg-[#1e2f4a] text-white py-2 rounded-full text-[11px] font-bold">Próximo - {clausulaAtiva}/11</button></div>
                       </>
                     )}
                   </div>
                 </div>
                 {/* COL 3 - PREVIEW AO VIVO */}
-                <div className="bg-white border rounded-xl p-3">
+                <div className={`min-w-0 rounded-xl border bg-white p-3 ${mostrarPreview?'xl:col-span-12':'hidden'}`}>
                   <h4 className="font-bold text-[12px]">{isArrendamento?'PREVIEW DO ARRENDAMENTO':'3 - PREVIEW DO CONTRATO - '+form.trabProf.toUpperCase()+' - '+(Array.isArray(form.tarefas)?form.tarefas.length:0)+' TAREFAS - VENDO O QUE ESTÁ A SER EDITADO'}</h4>
                   <div className="mt-2 text-[11px] leading-relaxed max-h-[520px] overflow-auto" style={{textAlign:'justify'}}>
                     {isArrendamento ? (
@@ -1314,6 +1426,15 @@ export default function ContratosReal(){
               <div className="p-4 border-t flex gap-2"><button onClick={handleCriarContrato} disabled={carregando} className="flex-1 bg-[#1e2f4a] text-white py-2.5 rounded-full text-[12px] font-bold">{carregando?'Salvando...':(editId?'GUARDAR ALTERAÇÕES':isArrendamento?'GUARDAR ARRENDAMENTO REAL':'CRIAR CONTRATO REAL')}</button></div>
             </div>
           </div>
+        )}
+        {mostrarForm && (
+          <nav aria-label="Navegação do contrato" className="fixed bottom-0 left-0 right-0 z-40 border-t bg-white/95 px-3 py-2 shadow-[0_-4px_18px_rgba(0,0,0,0.12)] backdrop-blur" style={{paddingBottom:'calc(0.5rem + env(safe-area-inset-bottom))'}}>
+            <div className="mx-auto grid max-w-6xl grid-cols-3 gap-2">
+              <button type="button" onClick={()=>navegarPasso(-1)} className="min-h-12 rounded-xl bg-gray-200 px-2 text-[12px] font-black text-gray-800">VOLTAR</button>
+              <button type="button" onClick={()=>setMostrarPreview(atual=>!atual)} className={`min-h-12 rounded-xl px-2 text-[12px] font-black ${mostrarPreview?'bg-amber-300 text-gray-900':'bg-[#facc15] text-gray-900'}`}>PREVIEW</button>
+              <button type="button" onClick={()=>navegarPasso(1)} className="min-h-12 rounded-xl bg-green-600 px-2 text-[12px] font-black text-white">SEGUINTE</button>
+            </div>
+          </nav>
         )}
 
 {contratoVer && (
