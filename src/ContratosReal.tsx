@@ -1056,6 +1056,17 @@ export default function ContratosReal(){
                 {/* COL 1 - Edita sua escolha */}
                 <div className="bg-gray-50 rounded-xl p-3 min-w-0">
                   <h4 className="font-bold text-[12px]">Edita a sua escolha</h4>
+                  {!isArrendamento && (
+                    <section className="mt-3 mb-3 rounded-xl border-2 border-yellow-400 bg-yellow-50 p-3">
+                      <label className="block text-[12px] font-bold">PAÍS *</label>
+                      <select value={paisSelecionado.codigo} onChange={e=>setPaisSelecionado(obterPaisSelecionado(e.target.value))} className="mt-1 w-full rounded-lg border-2 border-yellow-400 bg-yellow-50 px-3 py-3 text-[14px] font-bold">
+                        {PAISES.map(p=><option key={p.codigo} value={p.codigo}>{p.nome} (+{p.telefone})</option>)}
+                      </select>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        {['pessoal','empresa'].map(tipo=><button key={tipo} type="button" onClick={()=>{ if(form.tipoContratante!==tipo) limparDadosContratante(tipo); }} className={`min-h-12 rounded-lg border-2 px-2 py-3 text-[13px] font-bold ${form.tipoContratante===tipo?'border-green-700 bg-green-600 text-white':'border-gray-300 bg-white text-gray-800'}`}>{tipo.toUpperCase()}</button>)}
+                      </div>
+                    </section>
+                  )}
                   <p className="text-[10px] text-gray-500">{isArrendamento?'Artigos do contrato de arrendamento':'Seleciona a cláusula para editar - 10 tarefas de '+form.trabProf}</p>
                   <div className="mt-2 space-y-1">
                     {isArrendamento
@@ -1173,15 +1184,6 @@ export default function ContratosReal(){
                       <>
                     {clausulaAtiva===1 && (
                       <div>
-                        <div className="mb-3">
-                          <label className="text-[11px] font-bold">PAÍS *</label>
-                          <select value={paisSelecionado.codigo} onChange={e=>setPaisSelecionado(obterPaisSelecionado(e.target.value))} className="w-full border rounded px-3 py-2 text-[12px]">
-                            {PAISES.map(p=><option key={p.codigo} value={p.codigo}>{p.nome} (+{p.telefone})</option>)}
-                          </select>
-                        </div>
-                        <div className="flex gap-1 mb-3">
-                          {['pessoal','empresa'].map(tipo=><button key={tipo} type="button" onClick={()=>{ if(form.tipoContratante!==tipo) limparDadosContratante(tipo); }} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${form.tipoContratante===tipo?'bg-[#1e2f4a] text-white':'bg-gray-100 border'}`}>{tipo.toUpperCase()}</button>)}
-                        </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {form.tipoContratante==='pessoal' ? (
                             <>
