@@ -2,13 +2,9 @@
 // VenderReal.tsx - V51 = V50 + envia email ao criar/reparar conta (a tabela 'lojas' exige email).
 
 import React, { useState, useEffect } from 'react';
-import { createClient } from '@supabase/supabase-js';
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://bkwkulxuprpboozaehfh.supabase.co';
-const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.[STRIPPED 127 bytes].XXXX';
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON);
-export { supabase };
+import { supabase, type UserProfile } from './supabase';
 
-export default function VenderFixIVATabs(){
+export default function VenderFixIVATabs({ authUser, profile, requireAuth, onSignOut }: { authUser?: any; profile?: UserProfile | null; requireAuth?: () => boolean; onSignOut?: () => void } = {}){
   const [lojaLogada, setLojaLogada] = useState<any>(null);
   const [negocioTab, setNegocioTab] = useState<'painel'|'faturar'|'vender'|'vendas'|'stock'|'clientes'|'fornecedores'|'caixa'|'relatorios'|'fechar'>('painel');
   const [stockProdutos, setStockProdutos] = useState<any[]>([]);
@@ -63,85 +59,40 @@ const hojeISO = new Date().toISOString().slice(0,10);
 
   const [formNovoItem, setFormNovoItem] = useState({codigo:'', nome:'', marca:'', categoria:'Cimento', preco:'', stockInicialArmazem:'', stockInicialLoja:'', armazem:'Matola - Principal'});
   const [perfilEdit, setPerfilEdit] = useState({nomeLoja:'', nuit:'', endereco:'', provincia:'', distrito:'', ramo:'', tel:'', password:'', novaPassword:'', logoData:'', funcionarios: [] as any[]});
-
+  const [formLojaLogin, setFormLojaLogin] = useState({nomeLoja:'', tel:'', password:'', email:'', nuit:'', endereco:'', provincia:'Maputo Cidade', distrito:'', ramo:'', logoData:''});
   const [mostrarLogin, setMostrarLogin] = useState<'cadastro'|'login'>('cadastro');
-  const [formLojaLogin, setFormLojaLogin] = useState({nomeLoja:'', tel:'', password:'', email:'', nuit:'', endereco:'', provincia:'', distrito:'', ramo:'', logoData:''});
   const [activacao, setActivacao] = useState<any>(null);
   const [codigoActivacao, setCodigoActivacao] = useState('');
   const [cliquesDono, setCliquesDono] = useState(0);
   const tocarLogoDono = () => { const n = cliquesDono + 1; setCliquesDono(n); if (n >= 3) { setCliquesDono(0); setMostrarAdmin(true); } setTimeout(()=>setCliquesDono(0), 2000); }; // REAL: loja nova comeca vazia, sem dados da loja anterior
 
   const criarContaLoja = async () => {
-    if(!formLojaLogin.nomeLoja || !formLojaLogin.tel || !formLojaLogin.password){ alert('Nome, Telefone e Password'); return; }
-    const emailReal = (formLojaLogin.email||'').trim();
-    if(emailReal && !emailReal.includes('@')){ alert('Escreve um email valido ou deixa o campo Email vazio'); return; }
-    const conta_id = `conta_${Date.now()}`;
-    const estado = emailReal ? 'pendente' : 'activa';
-    const novaLoja:any = { conta_id, nome_loja: formLojaLogin.nomeLoja, username: formLojaLogin.tel, password: formLojaLogin.password, nuit: formLojaLogin.nuit, endereco: formLojaLogin.endereco, provincia: formLojaLogin.provincia, cidade: formLojaLogin.distrito, ramo: formLojaLogin.ramo, logoData: formLojaLogin.logoData, email: emailReal || null, estado };
-    // V56.4 CORRECAO: o username E o TELEFONE. Se esse telefone ja tem conta,
-    // o Supabase devolvia "duplicate key" e a mensagem antiga confundia.
-    // Agora verifica primeiro e manda fazer LOGIN.
-    const { data: jaExiste } = await supabase.from('lojas').select('id').eq('username', formLojaLogin.tel).limit(1);
-    if(jaExiste && jaExiste.length>0){ alert('Este telefone ja tem conta. Nao precisas criar outra. Carrega em LOGIN e entra com este telefone e a tua password.'); setMostrarLogin('login'); return; }
-    try{
-      const { error } = await supabase.from('lojas').insert([novaLoja]);
-      if(error){ alert('Nao foi possivel guardar a conta no Supabase. Erro: '+error.message+' Tenta outra vez. Duvidas? vendas@wezha-totshe.com'); return; }
-      if(estado==='pendente'){
-        const { error: errOtp } = await supabase.auth.signInWithOtp({ email: emailReal });
-        if(errOtp){ alert('Conta criada mas nao foi possivel enviar o LINK. Erro: '+errOtp.message+' Carrega em Reenviar LINK.'); }
-        else alert('Enviámos um LINK para '+emailReal+'. Abre o email e carrega no LINK para activar a conta.');
-        setCodigoActivacao('');
-        setActivacao({ conta_id, email: emailReal, nomeLoja: novaLoja.nome_loja, tel: formLojaLogin.tel, nome: formLojaLogin.nomeLoja });
-        return;
-      }
-      localStorage.setItem('loja_sessao', JSON.stringify(novaLoja));
-      setLojaLogada(novaLoja);
-      setPerfilEdit({nomeLoja:novaLoja.nome_loja||'', nuit:novaLoja.nuit||'', endereco:novaLoja.endereco||'', provincia:novaLoja.provincia||'', distrito:novaLoja.cidade||'', ramo:novaLoja.ramo||'', tel:novaLoja.username||'', password:'', novaPassword:'', logoData:novaLoja.logoData||'', funcionarios: []});
-      carregarTudo(novaLoja.conta_id);
-    }catch(e:any){ alert(e.message); }
-  };
-
-  // V56.2: activacao SO por LINK. Funcao de codigo de 6 removida - estava morta (nunca chamada) e confundia.
-
-  const reenviarCodigo = async () => { // V56: reenvia LINK (nome antigo mantido para nao partir nada)
-    if(!activacao?.email){ alert('Sem email para reenviar'); return; }
-    const { error } = await supabase.auth.signInWithOtp({ email: activacao.email });
-    if(error){ alert('Nao foi possivel reenviar. Erro: '+error.message); return; }
-    alert('LINK novo enviado para '+activacao.email + '. Abre o email e carrega no LINK.');
-  };
-
-  // V56 - ACTIVACAO POR LINK (WhatsApp ou Email): ?ativar=conta_id activa sem codigo.
-  useEffect(()=>{ try{ const q = new URLSearchParams(window.location.search); const atv = q.get('ativar'); if(atv){ (async()=>{ const { error } = await supabase.from('lojas').update({ estado: 'activa' }).eq('conta_id', atv); if(!error){ alert('Conta activada com sucesso! Agora faz LOGIN com o teu Telefone e Password.'); window.history.replaceState({}, '', window.location.pathname); } })(); } }catch(e){} }, []);
-
-  // V50 - AUTO-REPARACAO: se a conta existe no telefone mas nao no Supabase, volta a envia-la.
-  // Isto recupera as contas criadas antes da correcao, quando cada dono abrir o site no telefone dele.
-  const repararContaLoja = async (loja:any) => {
-    if(!loja || !loja.conta_id) return;
-    try{
-      const { data } = await supabase.from('lojas').select('conta_id').eq('conta_id', loja.conta_id).limit(1);
-      if(data && data.length>0) return;
-      const contaParaGravar:any = { conta_id: loja.conta_id, nome_loja: loja.nome_loja||'', username: loja.username||'', password: loja.password||'', nuit: loja.nuit||'', endereco: loja.endereco||'', provincia: loja.provincia||'', cidade: loja.cidade||'', ramo: loja.ramo||'', logoData: loja.logoData||'', bloqueada: loja.bloqueada||false, email: loja.email || null, estado: loja.estado || 'activa' };
-      const { error } = await supabase.from('lojas').insert([contaParaGravar]);
-      if(error){ alert('A tua conta ainda nao esta guardada no Supabase. Erro: '+error.message+' Nao facas logout ate resolveres. Duvidas? vendas@wezha-totshe.com'); }
-    }catch(e:any){ /* sem internet: tenta na proxima abertura */ }
-  };
-
-  const fazerLoginLoja = async () => {
-    if(!formLojaLogin.tel || !formLojaLogin.password){ alert('Telefone ou Email e Password'); return; }
-    let { data, error } = await supabase.from('lojas').select('*').eq('username', formLojaLogin.tel).eq('password', formLojaLogin.password).limit(1);
-    if(!data || data.length===0){ const r2 = await supabase.from('lojas').select('*').eq('email', formLojaLogin.tel).eq('password', formLojaLogin.password).limit(1); data = r2.data; error = r2.error; }
-    if(error || !data || data.length===0){ alert('Loja não encontrada - verifica telefone/email e password ou cria conta'); return; }
-    const loja = data[0];
-    if((loja as any).bloqueada){ alert('Conta bloqueada. Fala connosco: vendas@wezha-totshe.com'); return; }
-    if((loja as any).estado==='pendente'){
-      if(loja.email){ setCodigoActivacao(''); setActivacao({ conta_id: loja.conta_id, email: loja.email, nomeLoja: loja.nome_loja }); await supabase.auth.signInWithOtp({ email: loja.email }); alert('A tua conta ainda nao esta activada. Enviámos um LINK novo para '+loja.email+'. Abre o email e carrega no LINK.'); return; }
-      await supabase.from('lojas').update({ estado: 'activa' }).eq('conta_id', loja.conta_id);
-    }
-    localStorage.setItem('loja_sessao', JSON.stringify(loja));
+    if(!authUser){ requireAuth?.(); return; }
+    if(!profile){ alert('O perfil Supabase ainda não está disponível. Volta a entrar antes de criar a loja.'); return; }
+    if(!formLojaLogin.nomeLoja.trim()){ alert('Escreve o Nome da Loja / Empresa.'); return; }
+    const novaLoja:any = {
+      conta_id:authUser.id,
+      nome_loja:formLojaLogin.nomeLoja.trim(),
+      username:profile.telefone,
+      email:profile.email,
+      telefone:profile.telefone,
+      nuit:formLojaLogin.nuit,
+      endereco:formLojaLogin.endereco,
+      provincia:formLojaLogin.provincia,
+      cidade:formLojaLogin.distrito,
+      ramo:formLojaLogin.ramo,
+      logoData:formLojaLogin.logoData,
+      estado:'activa'
+    };
+    const {data,error}=await supabase.from('lojas').insert([novaLoja]).select().single();
+    if(error){ alert('Não foi possível guardar a loja no Supabase: '+error.message); return; }
+    const loja=data||novaLoja;
     setLojaLogada(loja);
-    setPerfilEdit({nomeLoja:loja.nome_loja||'', nuit:loja.nuit||'', endereco:loja.endereco||'', provincia:loja.provincia||'', distrito:loja.cidade||'', ramo:loja.ramo||'', tel:loja.username||'', password:'', novaPassword:'', logoData:loja.logoData||'', funcionarios: loja.funcionarios||[]});
-    carregarTudo(loja.conta_id);
+    setPerfilEdit({nomeLoja:loja.nome_loja||'', nuit:loja.nuit||'', endereco:loja.endereco||'', provincia:loja.provincia||'', distrito:loja.cidade||'', ramo:loja.ramo||'', tel:profile.telefone, password:'', novaPassword:'', logoData:loja.logoData||'', funcionarios: []});
+    carregarTudo(authUser.id);
   };
+  const fazerLoginLoja = () => { requireAuth?.(); };
+  const reenviarCodigo = () => { alert('A ativação e o login são geridos pelo Supabase Auth.'); };
 
   const [novoFunc, setNovoFunc] = useState({nome:'', tel:'', password:'', cargo:'Vendedor Caixa'});
 
@@ -188,7 +139,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
   const [precoDonoOk, setPrecoDonoOk] = useState(false);
   const [buscaPreco, setBuscaPreco] = useState('');
   const [novoPrecoPorId, setNovoPrecoPorId] = useState<any>({});
-  const [historicoPrecos, setHistoricoPrecos] = useState<any[]>(()=>{ try{ return JSON.parse(localStorage.getItem(`precos_historico_${JSON.parse(localStorage.getItem('loja_sessao')||'{}').conta_id||''}`)||'[]'); }catch(e){ return []; } });
+  const [historicoPrecos, setHistoricoPrecos] = useState<any[]>([]);
 
   // ===== V37 - DONO DA APLICACAO (administrador de todas as lojas) =====
   // Separado do dono da loja. Entra pela tela de entrada com a password de admin.
@@ -407,10 +358,12 @@ const hojeISO = new Date().toISOString().slice(0,10);
   };
 
   const verificarSenhaDono = async () => {
-    let senhaCerta = lojaLogada?.password||'';
-    if(!senhaCerta){ const { data } = await supabase.from('lojas').select('password').eq('conta_id', lojaLogada.conta_id).limit(1); senhaCerta = data?.[0]?.password||''; }
-    if(senhaDono && senhaDono===senhaCerta){ setPrecoDonoOk(true); setSenhaDono(''); }
-    else alert('Password errada - So o dono muda preco.');
+    if(!authUser){ requireAuth?.(); return; }
+    if(!profile?.email || !senhaDono){ alert('Escreve a palavra-passe da tua conta Supabase.'); return; }
+    const {error}=await supabase.auth.signInWithPassword({email:profile.email,password:senhaDono});
+    if(error){ alert('Palavra-passe Supabase inválida: '+error.message); return; }
+    setPrecoDonoOk(true);
+    setSenhaDono('');
   };
   const salvarNovoPreco = async (prod:any) => {
     const novo = Number(novoPrecoPorId[prod.id]);
@@ -421,31 +374,35 @@ const hojeISO = new Date().toISOString().slice(0,10);
     const reg = { produto: prod.nome, codigo: prod.codigo||'', antigo: prod.precoUnit, novo, data: new Date().toLocaleString('pt-MZ') };
     const lista = [reg, ...historicoPrecos].slice(0, 30);
     setHistoricoPrecos(lista);
-    try{ localStorage.setItem(`precos_historico_${lojaLogada.conta_id}`, JSON.stringify(lista)); }catch(e){}
+    try{ localStorage.setItem(`precos_historico_${authUser.id}`, JSON.stringify(lista)); }catch(e){}
     setNovoPrecoPorId({...novoPrecoPorId, [prod.id]: ''});
     alert(`Preco mudado! ${prod.nome}: ${prod.precoUnit}MT -> ${novo}MT`);
     carregarTudo(lojaLogada.conta_id);
   };
 
   useEffect(()=>{
-    const sessao = localStorage.getItem('loja_sessao');
-    if(sessao){ try{ const l=JSON.parse(sessao); setLojaLogada(l); carregarTudo(l.conta_id); repararContaLoja(l); setPerfilEdit({nomeLoja:l.nome_loja||'', nuit:l.nuit||'', endereco:l.endereco||'', provincia:l.provincia||'', distrito:l.cidade||'', ramo:l.ramo||'', tel:l.username||'', password:'', novaPassword:'', logoData:l.logoData||'', funcionarios: l.funcionarios||[]}); }catch(e){} }
-    // V55 - LINK DO EMAIL: o link SO activa a conta, nao entra nela. A pessoa entra depois com a password.
-    const { data: listenerAuth } = supabase.auth.onAuthStateChange(async (evento, session)=>{
-      if(evento!=='SIGNED_IN' || !session?.user?.email) return;
-      if(!window.location.hash.includes('access_token')) return;
-      const { data } = await supabase.from('lojas').select('*').eq('email', session.user.email).eq('estado', 'pendente').limit(1);
-      const loja = data?.[0]; if(!loja) return;
-      await supabase.from('lojas').update({ estado: 'activa' }).eq('conta_id', loja.conta_id);
-      await supabase.auth.signOut();
-      try{ window.history.replaceState(null, '', window.location.pathname); }catch(e){}
-      setFormLojaLogin((f:any)=>({ ...f, tel: session.user.email }));
-      setActivacao(null);
-      setMostrarLogin('login');
-      alert('Conta activada! O link só serve para activar. Agora entra com a tua password.');
+    let active=true;
+    if(!authUser){
+      setLojaLogada(null);
+      setStockProdutos([]);
+      setFaturas([]);
+      return ()=>{active=false;};
+    }
+    supabase.from('lojas').select('*').eq('conta_id',authUser.id).maybeSingle().then(({data,error}:any)=>{
+      if(!active) return;
+      if(error){ alert('Erro ao carregar a loja associada à conta Supabase: '+error.message); return; }
+      if(!data){ setLojaLogada(null); return; }
+      setLojaLogada(data);
+      setPerfilEdit({nomeLoja:data.nome_loja||'', nuit:data.nuit||'', endereco:data.endereco||'', provincia:data.provincia||'', distrito:data.cidade||'', ramo:data.ramo||'', tel:profile?.telefone||'', password:'', novaPassword:'', logoData:data.logoData||'', funcionarios:data.funcionarios||[]});
+      carregarTudo(authUser.id);
     });
-    return ()=>{ try{ listenerAuth.subscription.unsubscribe(); }catch(e){} };
-  },[]);
+    return ()=>{active=false;};
+  },[authUser?.id]);
+  useEffect(()=>{
+    if(!authUser?.id) { setHistoricoPrecos([]); return; }
+    try{ setHistoricoPrecos(JSON.parse(localStorage.getItem(`precos_historico_${authUser.id}`)||'[]')); }
+    catch(error:any){ alert('Erro ao ler o histórico local de preços: '+String(error?.message||error)); setHistoricoPrecos([]); }
+  },[authUser?.id]);
   useEffect(()=>{ if(lojaLogada?.conta_id){ try{ const v=JSON.parse(localStorage.getItem(`loja_fornecedores_${lojaLogada.conta_id}`)||'[]'); setFornecedores(v); }catch(e){ setFornecedores([]); } try{ const f=JSON.parse(localStorage.getItem(`loja_fechos_${lojaLogada.conta_id}`)||'[]'); setFechos(f); }catch(e){ setFechos([]); } } },[lojaLogada?.conta_id]);
 
   const carregarTudo = async (conta_id:string) => {
@@ -850,12 +807,31 @@ const hojeISO = new Date().toISOString().slice(0,10);
 
   const salvarPerfilLoja = async () => {
     const update:any = { nome_loja: perfilEdit.nomeLoja, nuit: perfilEdit.nuit, provincia: perfilEdit.provincia, cidade: perfilEdit.distrito }; // V30 - dados gravam sempre; logo vai separado abaixo para nao travar se a coluna ainda nao existir
-    if(perfilEdit.novaPassword) update.password = perfilEdit.novaPassword;
+    if(perfilEdit.novaPassword){
+      if(perfilEdit.novaPassword.length<6){ alert('A nova palavra-passe deve ter pelo menos 6 caracteres.'); return; }
+      if(!profile?.email || !perfilEdit.password){ alert('Escreve a palavra-passe atual da conta Supabase.'); return; }
+      const {error:verifyError}=await supabase.auth.signInWithPassword({email:profile.email,password:perfilEdit.password});
+      if(verifyError){ alert('Palavra-passe atual inválida: '+verifyError.message); return; }
+      const {error:passwordError}=await supabase.auth.updateUser({password:perfilEdit.novaPassword});
+      if(passwordError){ alert('Não foi possível atualizar a palavra-passe do Supabase: '+passwordError.message); return; }
+    }
     const { error } = await supabase.from('lojas').update(update).eq('conta_id', lojaLogada.conta_id);
     // V30 - tenta gravar o logo no Supabase; se a coluna 'logoData' ainda nao existir, ignora sem erro (o logo fica guardado na sessao e sai na fatura na mesma)
     try{ const r:any = await supabase.from('lojas').update({ logoData: perfilEdit.logoData }).eq('conta_id', lojaLogada.conta_id); if(r?.error) console.log('logoData ainda sem coluna no Supabase - corre o SQL do V30'); }catch(e){}
-    if(error) alert(error.message); else { const novaSessao = {...lojaLogada, ...update, logoData: perfilEdit.logoData, funcionarios: perfilEdit.funcionarios}; setLojaLogada(novaSessao); localStorage.setItem('loja_sessao', JSON.stringify(novaSessao)); alert('Perfil atualizado'); }
+    if(error) alert(error.message); else { const novaSessao = {...lojaLogada, ...update, logoData: perfilEdit.logoData, funcionarios: perfilEdit.funcionarios}; setLojaLogada(novaSessao); setPerfilEdit(p=>({...p,password:'',novaPassword:''})); alert('Perfil atualizado'); }
   };
+
+  if(!authUser){
+    return (
+      <div className="min-h-[55vh] bg-[#1e2f4a] flex items-center justify-center p-4">
+        <div className="w-full max-w-[520px] rounded-2xl border-2 border-[#2a3f5f] bg-[#1e2f4a] p-6 text-center shadow-2xl">
+          <h2 className="text-white font-black text-xl">VENDER</h2>
+          <p className="mt-2 text-sm text-white/80">Podes continuar a navegar nos módulos públicos. Para criar ou gerir uma loja, entra na tua conta Supabase.</p>
+          <button onClick={()=>requireAuth?.()} className="mt-5 w-full rounded-full bg-[#facc15] py-3 font-black text-gray-900">ENTRAR / REGISTAR-SE PARA CRIAR LOJA</button>
+        </div>
+      </div>
+    );
+  }
 
 
   if(!lojaLogada){
@@ -866,7 +842,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
             <div onClick={tocarLogoDono} title="" className="w-12 h-12 bg-[#8b5cf6] rounded-[12px] flex items-center justify-center mx-auto text-white font-black text-[18px] cursor-pointer select-none">N</div>
             <h1 className="mt-3 text-white font-black text-[18px]">Minha Loja - Porta de Entrada Negocio</h1>
             <p className="text-[8px] text-[#94a3b8] mt-1">Cadastre sua loja em 10 segundos - Depois preencha mais dados da sua loja e incorpore logotipo que vai aparecer em facturas e tudo que fizer na sua loja</p>
-            <div className="mt-4 flex justify-center gap-2">
+            <div className="hidden">
               <button onClick={()=>setMostrarLogin('cadastro')} className={mostrarLogin==='cadastro' ? 'px-5 py-1.5 rounded-full bg-[#facc15] text-black font-black text-[10px]' : 'px-5 py-1.5 rounded-full bg-white/10 text-white text-[10px]'}>CADASTRO SIMPLES</button>
               <button onClick={()=>setMostrarLogin('login')} className={mostrarLogin==='login' ? 'px-5 py-1.5 rounded-full bg-[#facc15] text-black font-black text-[10px]' : 'px-5 py-1.5 rounded-full bg-white/10 text-white text-[10px]'}>LOGIN</button>
             </div>
@@ -884,9 +860,8 @@ const hojeISO = new Date().toISOString().slice(0,10);
           ) : mostrarLogin==='cadastro' ? (
             <div className="mt-4 space-y-2">
               <div><label className="block text-[10px] font-bold text-white">NOME DA LOJA / EMPRESA *</label><input value={formLojaLogin.nomeLoja} onChange={e=>setFormLojaLogin({...formLojaLogin, nomeLoja:e.target.value})} placeholder="Ex: Ferragem Central Matola" className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
-              <div><label className="block text-[10px] font-bold text-white">TELEFONE / WHATSAPP *</label><input value={formLojaLogin.tel} onChange={e=>setFormLojaLogin({...formLojaLogin, tel:e.target.value})} placeholder="+258 ..." className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
-              <div><label className="block text-[10px] font-bold text-white">EMAIL - Para receber o LINK de activação</label><input value={formLojaLogin.email} onChange={e=>setFormLojaLogin({...formLojaLogin, email:e.target.value})} placeholder="exemplo@gmail.com" className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
-              <div><label className="block text-[10px] font-bold text-white">PASSWORD *</label><input type="password" value={formLojaLogin.password} onChange={e=>setFormLojaLogin({...formLojaLogin, password:e.target.value})} placeholder="****" className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
+              <div><label className="block text-[10px] font-bold text-white">TELEFONE / WHATSAPP</label><input value={profile?.telefone||''} readOnly className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-gray-100" /></div>
+              <div><label className="block text-[10px] font-bold text-white">EMAIL</label><input value={profile?.email||''} readOnly className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-gray-100" /></div>
               <div><label className="block text-[10px] font-bold text-white">NUIT</label><input value={formLojaLogin.nuit} onChange={e=>setFormLojaLogin({...formLojaLogin, nuit:e.target.value})} placeholder="NUIT da loja" className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
               <div><label className="block text-[10px] font-bold text-white">ENDERECO COMPLETO</label><input value={formLojaLogin.endereco} onChange={e=>setFormLojaLogin({...formLojaLogin, endereco:e.target.value})} placeholder="Av. Guerra Popular, Matola" className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
               <div className="grid grid-cols-2 gap-2">
@@ -928,7 +903,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
       <div className="max-w-[1600px] mx-auto">
         <div className="bg-white rounded-[10px] border p-3 mb-3 flex items-center justify-between">
           <div className="flex items-center gap-3"><div className="w-8 h-8 bg-black rounded flex items-center justify-center text-white font-black text-[11px]">M1</div><div><div className="font-black text-[11px]">CONTA INTERNA - {lojaLogada.provincia} - {lojaLogada.nome_loja}</div><div className="text-[7px] text-gray-500">{lojaLogada.nome_loja} - NUIT {lojaLogada.nuit} - Cidade: {lojaLogada.cidade} - {lojaLogada.ramo} - Stock: {stockProdutos.length} produtos - IVA {ivaTipo}% funcional</div></div></div>
-          <div className="flex items-center gap-2"><button onClick={()=>{ localStorage.removeItem('loja_sessao'); setLojaLogada(null); setMostrarLogin('login'); }} className="bg-red-500 text-white px-3 py-1 rounded-full text-[8px] font-bold">{isMobile?'Sair':'Sair da Conta'}</button><div className="text-[7px] border px-2 py-1 rounded-full">{dataStockDiario} - {filtrados.length} itens</div></div>
+          <div className="flex items-center gap-2">{onSignOut && <button onClick={onSignOut} className="bg-red-500 text-white px-3 py-1 rounded-full text-[8px] font-bold">{isMobile?'Sair':'Sair da Conta'}</button>}<div className="text-[7px] border px-2 py-1 rounded-full">{dataStockDiario} - {filtrados.length} itens</div></div>
         </div>
 
         <div className="bg-white rounded-[10px] border p-2 mb-3 flex gap-1 flex-wrap">

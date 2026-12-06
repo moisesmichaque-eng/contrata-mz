@@ -9,11 +9,7 @@
 // 6) SEGURANCA - sem login lista = [] (nao mostra contratos dos outros)
 // 7) EDITAR / APAGAR / PESQUISAR
 import React, { useState, useEffect, useRef } from 'react';
-import { createClient } from '@supabase/supabase-js';
-
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://bkwkulxuprpboozaehfh.supabase.co';
-const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.[STRIPPED 127 bytes].XXXX';
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON);
+import { supabase, type UserProfile } from './supabase';
 
 const normTel = (t:any) => String(t||'').replace(/\D/g,'').replace(/^258/,'');
 const isTelMZ = (t:any) => { const n=normTel(t); return n.length===9 && /^8[2-9]/.test(n); };
@@ -285,8 +281,8 @@ function AssinaturaPad({ label, nome, onChange }: any){
   );
 }
 
-export default function ContratosReal({ onOpenAccount }: { onOpenAccount?: () => void } = {}){
-  const [contaId,setContaId] = useState<any>(null);
+export default function ContratosReal({ authUser, profile, requireAuth, onOpenAccount }: { authUser?: any; profile?: UserProfile | null; requireAuth?: () => boolean; onOpenAccount?: () => void } = {}){
+  const contaId=authUser?.id||null;
   const [lista, setLista] = useState<any[]>([]);
   const [clausulaAtiva, setClausulaAtiva] = useState(2);
   const editorRef = useRef<HTMLDivElement|null>(null);
@@ -343,10 +339,7 @@ export default function ContratosReal({ onOpenAccount }: { onOpenAccount?: () =>
   const textoComEdicoes = (c:any) => textoClausulas(c).map((txt:string,i:number)=> textoEdit[i]!==undefined ? textoEdit[i] : txt);
   const carregarReais = async () => {
     setCarregando(true);
-    let cid=null;
-    const sessao=localStorage.getItem('loja_sessao');
-    if(sessao){ try{ cid=JSON.parse(sessao)?.conta_id||null; }catch(error){ alert('Erro ao ler a sessão da conta: '+String((error as any)?.message||error)); } }
-    setContaId(cid);
+    const cid=authUser?.id||null;
     if(!cid){ setLista([]); setCarregando(false); return; }
     const {data,error} = await supabase.from('contratos_contratos').select('*').eq('dados->>conta_id',cid).order('created_at',{ascending:false});
     if(error){ alert('Erro a carregar contratos: '+error.message); setLista([]); setCarregando(false); return; }
@@ -370,7 +363,26 @@ export default function ContratosReal({ onOpenAccount }: { onOpenAccount?: () =>
     }catch(e:any){ alert('Erro ao carregar contrato para assinatura: '+String(e?.message||e)); }
     const profSel = localStorage.getItem('prof_selecionado_contrato');
     if(profSel){ try{ const p=JSON.parse(profSel); const profissao=p.profissao||'Pedreiro'; setForm(f=>({...f, trabNome:p.nome, trabTel:p.telefone||p.whatsapp, trabProf:profissao, tarefas: MODELO_TAREFAS[profissao]||MODELO_TAREFAS["Outros/Particular"]})); setClausulaAtiva(profissao==='Arrendamento de Imoveis'?1:2); }catch(e){} }
-  },[]);
+  },[authUser?.id]);
+
+  useEffect(()=>{
+    if(!profile) return;
+    setForm(current=>({
+      ...current,
+      nomeContratante:current.nomeContratante||profile.nome,
+      telefone:current.telefone||profile.telefone,
+      email:current.email||profile.email,
+      nomeEmpresa:current.nomeEmpresa||profile.nome,
+      telefoneEmpresa:current.telefoneEmpresa||profile.telefone,
+      enderecoEletronico:current.enderecoEletronico||profile.email,
+      empNome:current.empNome||profile.nome,
+      empTel:current.empTel||profile.telefone
+    }));
+    setArrendamento(current=>({
+      ...current,
+      locadorNome:current.locadorNome||profile.nome
+    }));
+  },[profile?.id]);
 
   const limparDadosContratante = (tipoContratante:string) => {
     setForm(f=>({
@@ -797,6 +809,8 @@ export default function ContratosReal({ onOpenAccount }: { onOpenAccount?: () =>
   const toggleTarefa = (task:string) => { setTarefasSel(prev => prev.includes(task) ? prev.filter(x=>x!==task) : [...prev, task]); };
   const tarefasFinais = [...tarefasSel, ...(campoExtra.trim()? [`EXTRA: ${campoExtra.trim()}`]:[])];
   const handleCriarContrato = async () => {
+    if(!authUser){ requireAuth?.(); return; }
+    if(!contaId){ alert('Não foi possível identificar a conta Supabase. Volta a entrar e tenta novamente.'); return; }
     if(isArrendamento){
       if(!arrendamento.locadorNome.trim() || !arrendamento.locatarioNome.trim()) { alert('Preenche o nome do Locador e do Locatário.'); return; }
       if(!arrendamento.imovelDescricao.trim()) { alert('Preenche a descrição do imóvel.'); return; }

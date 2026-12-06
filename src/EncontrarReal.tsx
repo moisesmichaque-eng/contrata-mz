@@ -1,10 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { createClient } from '@supabase/supabase-js';
-
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://bkwkulxuprpboozaehfh.supabase.co';
-const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJrd2t1bHh1cHJwYm9vemFlamZoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTk1Mjk2MzIsImV4cCI6MjA3NTEwNTYzMn0.XXXX';
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON);
+import { supabase, type UserProfile } from './supabase';
 
 // Schema REAL que você mostrou no print
 type TecnicoRealDB = {
@@ -31,7 +27,7 @@ type TecnicoRealDB = {
   tipo: string | null; // PROFISSIONAL ou EMPRESA
 };
 
-export default function EncontrarReal() {
+export default function EncontrarReal({ authUser, profile, requireAuth }: { authUser?: any; profile?: UserProfile | null; requireAuth?: () => boolean } = {}) {
   const [lista, setLista] = useState<TecnicoRealDB[]>([]);
   const [busca, setBusca] = useState('');
   const [filtroTipo, setFiltroTipo] = useState<'TODOS'|'PROFISSIONAL'|'EMPRESA'>('TODOS');
@@ -46,9 +42,6 @@ export default function EncontrarReal() {
   const [form, setForm] = useState({
     nome: '',
     email: '',
-    username: '',
-    password: '',
-    confirmar: '',
     telefone: '',
     whatsapp: '',
     pais: 'Moçambique',
@@ -61,6 +54,17 @@ export default function EncontrarReal() {
     nuit: '',
   });
   const [anexos, setAnexos] = useState<File[]>([]);
+
+  useEffect(()=>{
+    if(!profile) return;
+    setForm(current=>({
+      ...current,
+      nome:profile.nome,
+      email:profile.email,
+      telefone:profile.telefone,
+      whatsapp:current.whatsapp || profile.telefone
+    }));
+  },[profile?.id]);
 
   const carregarReais = async () => {
     setCarregando(true);
@@ -92,12 +96,16 @@ export default function EncontrarReal() {
   useEffect(() => { carregarReais(); }, []);
 
   const handleCadastro = async () => {
-    if (!form.nome || !form.username || !form.password) {
-      alert('Preencha nome, username e password. Email é opcional!');
+    if(!authUser){
+      requireAuth?.();
       return;
     }
-    if (form.password !== form.confirmar) {
-      alert('Password não coincide com confirmar!');
+    if(!profile){
+      alert('O perfil Supabase ainda não está disponível. Fecha e volta a entrar antes de criar o perfil profissional.');
+      return;
+    }
+    if (!form.nome || !form.telefone || !form.email) {
+      alert('Nome, Email e Telefone são obrigatórios no perfil Supabase.');
       return;
     }
 
@@ -109,8 +117,8 @@ export default function EncontrarReal() {
       const novo: any = {
         nome: form.nome,
         email: form.email,
-        username: form.username,
-        password: form.password,
+        username: authUser.id,
+        password: null,
         telefone: form.telefone,
         whatsapp: form.whatsapp || form.telefone,
         pais: form.pais,
@@ -122,7 +130,7 @@ export default function EncontrarReal() {
         descricao: form.descricao,
         nuit: form.nuit || null,
         tipo: tipoForm, // PROFISSIONAL ou EMPRESA - tua coluna
-        conta_id: `conta_${Date.now()}`,
+        conta_id: authUser.id,
         avaliacao: 5,
         trabalhos: 0,
         arquivos: nomesAnexos, // tua coluna arquivos
@@ -135,7 +143,7 @@ export default function EncontrarReal() {
       } else {
         alert('✅ PERFIL REAL CRIADO! Agora aparece na lista.');
         setMostrarForm(false);
-        setForm({ nome: '', email: '', username: '', password: '', confirmar: '', telefone: '', whatsapp: '', pais: 'Moçambique', provincia: 'Maputo Cidade', distrito: '', zona: '', profissao: '', empresa: '', descricao: '', nuit: '' });
+        setForm({ nome: profile.nome, email: profile.email, telefone: profile.telefone, whatsapp: profile.telefone, pais: 'Moçambique', provincia: 'Maputo Cidade', distrito: '', zona: '', profissao: '', empresa: '', descricao: '', nuit: '' });
         setAnexos([]);
         carregarReais();
       }
@@ -165,8 +173,8 @@ export default function EncontrarReal() {
         <div className="bg-white rounded-xl shadow-sm border p-3 sm:p-6 mb-4 sm:mb-6 w-full min-w-0">
           {/* CAIXA AZUL REMOVIDA - era a circulada na foto */}
           <div className="flex gap-2 sm:gap-3 mt-4 flex-wrap flex-col sm:flex-row">
-            <button onClick={() => { setTipoForm('PROFISSIONAL'); setMostrarForm(true); }} className="bg-[#0a66c2] text-white px-4 sm:px-5 py-2.5 rounded-full text-[12px] sm:text-[13px] font-bold w-full sm:w-auto text-center">REGISTAR-ME - PROFISSIONAL</button>
-            <button onClick={() => { setTipoForm('EMPRESA'); setMostrarForm(true); }} className="bg-white text-[#0a66c2] border-2 border-[#0a66c2] px-4 sm:px-5 py-2.5 rounded-full text-[12px] sm:text-[13px] font-bold w-full sm:w-auto text-center">CADASTRAR-ME - EMPRESA</button>
+            <button onClick={() => { setTipoForm('PROFISSIONAL'); setMostrarForm(true); if(!authUser) requireAuth?.(); }} className="bg-[#0a66c2] text-white px-4 sm:px-5 py-2.5 rounded-full text-[12px] sm:text-[13px] font-bold w-full sm:w-auto text-center">REGISTAR-ME - PROFISSIONAL</button>
+            <button onClick={() => { setTipoForm('EMPRESA'); setMostrarForm(true); if(!authUser) requireAuth?.(); }} className="bg-white text-[#0a66c2] border-2 border-[#0a66c2] px-4 sm:px-5 py-2.5 rounded-full text-[12px] sm:text-[13px] font-bold w-full sm:w-auto text-center">CADASTRAR-ME - EMPRESA</button>
             <button onClick={carregarReais} className="bg-gray-100 px-4 py-2.5 rounded-full text-[12px] w-full sm:w-auto sm:ml-auto text-center">🔄 Atualizar</button>
           </div>
 
@@ -277,12 +285,9 @@ export default function EncontrarReal() {
                   <span style={{fontSize:11, color:'#666', marginLeft:8}}>Escolheste fora, já ficou travado aqui!</span>
                 </div>
 
-                <div><label className="text-[11px] font-bold">Nome *</label><input value={form.nome} onChange={e=>setForm({...form, nome:e.target.value})} className="w-full border rounded-lg px-3 py-2.5 text-[13px] mt-1" placeholder="Michaque Mungoi" /></div>
-                <div><label className="text-[11px] font-bold">Email (opcional - se não tens, deixa vazio)</label><input value={form.email} onChange={e=>setForm({...form, email:e.target.value})} className="w-full border rounded-lg px-3 py-2.5 text-[13px] mt-1" type="email" placeholder="Ex: nome@gmail.com (opcional)" /></div>
-                <div><label className="text-[11px] font-bold">Username *</label><input value={form.username} onChange={e=>setForm({...form, username:e.target.value})} className="w-full border rounded-lg px-3 py-2.5 text-[13px] mt-1" placeholder="maderitomoises" /></div>
-                <div><label className="text-[11px] font-bold">Telefone *</label><input value={form.telefone} onChange={e=>setForm({...form, telefone:e.target.value})} className="w-full border rounded-lg px-3 py-2.5 text-[13px] mt-1" placeholder="840532899" /></div>
-                <div><label className="text-[11px] font-bold">Password *</label><input value={form.password} onChange={e=>setForm({...form, password:e.target.value})} type="password" className="w-full border rounded-lg px-3 py-2.5 text-[13px] mt-1" /></div>
-                <div><label className="text-[11px] font-bold">Confirmar Password *</label><input value={form.confirmar} onChange={e=>setForm({...form, confirmar:e.target.value})} type="password" className="w-full border rounded-lg px-3 py-2.5 text-[13px] mt-1" /></div>
+                <div><label className="text-[11px] font-bold">Nome *</label><input value={form.nome} readOnly className="w-full border rounded-lg px-3 py-2.5 text-[13px] mt-1 bg-gray-100" /></div>
+                <div><label className="text-[11px] font-bold">Email *</label><input value={form.email} readOnly type="email" className="w-full border rounded-lg px-3 py-2.5 text-[13px] mt-1 bg-gray-100" /></div>
+                <div><label className="text-[11px] font-bold">Telefone *</label><input value={form.telefone} readOnly className="w-full border rounded-lg px-3 py-2.5 text-[13px] mt-1 bg-gray-100" /></div>
                 <div><label className="text-[11px] font-bold">País</label><input value={form.pais} onChange={e=>setForm({...form, pais:e.target.value})} className="w-full border rounded-lg px-3 py-2.5 text-[13px] mt-1" /></div>
                 <div><label className="text-[11px] font-bold">Província</label><input value={form.provincia} onChange={e=>setForm({...form, provincia:e.target.value})} className="w-full border rounded-lg px-3 py-2.5 text-[13px] mt-1" placeholder="Gaza - Xai-Xai" /></div>
                 <div><label className="text-[11px] font-bold">Distrito</label><input value={form.distrito} onChange={e=>setForm({...form, distrito:e.target.value})} className="w-full border rounded-lg px-3 py-2.5 text-[13px] mt-1" placeholder="KaMpfumo" /></div>
@@ -307,7 +312,7 @@ export default function EncontrarReal() {
             <div className="bg-white rounded-2xl w-full max-w-lg max-h-[80vh] overflow-auto">
               <div className="p-6 border-b flex justify-between"><h3 className="font-bold">{perfilAberto.nome} - {perfilAberto.tipo}</h3><button onClick={()=>setPerfilAberto(null)} className="text-2xl">×</button></div>
               <div className="p-6 text-[13px] space-y-2">
-                <p>{perfilAberto.email ? `Email: ${perfilAberto.email} ` : ''}{perfilAberto.username ? `@${perfilAberto.username}` : '(sem username - antigo)'}</p>
+                <p>{perfilAberto.email ? `Email: ${perfilAberto.email}` : ''}</p>
                 <p><b>Telefone:</b> {perfilAberto.telefone} - WhatsApp: {perfilAberto.whatsapp}</p>
                 <p><b>Zona:</b> {perfilAberto.zona}, {perfilAberto.distrito}, {perfilAberto.provincia}</p>
                 <p><b>Profissão:</b> {perfilAberto.profissao}</p>

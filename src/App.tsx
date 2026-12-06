@@ -15,27 +15,15 @@
 // App.tsx - FASE 10 - 3 CLIQUES NO LOGO WEZHA = PAINEL DONO - TUDO DAS 4 PARTES, BEM DETALHADO!
 // Como funciona: WEZHA WEZHA (em menos de 1.5s) -> Abre Login Dono -> Painel Dono com TUDO!
 import React, { useState, useEffect } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { normalizarTelefoneAuth, supabase as supabaseClient, type UserProfile } from './supabase';
 import EncontrarReal from './EncontrarReal';
 import ViajarReal from './ViajarReal';
 import VenderReal from './VenderReal';
 import ContratosReal from './ContratosReal';
-// Supabase - se existir no teu projeto, usa. Se nao, o painel usa localStorage + contagem real!
-let supabase: any = null;
-// Supabase SO para colaboradores: usa o MESMO cliente do Vender (passo 1: export { supabase }; no VenderReal.tsx).
-// Se o Vender ainda nao tiver essa linha, tenta as variaveis de ambiente do projeto.
-let supabaseColab: any = null;
-const getSupabaseColab = async () => {
-  if(supabaseColab) return supabaseColab;
-  try{ const mod:any = await import('./VenderReal'); if(mod && mod.supabase) supabaseColab = mod.supabase; }catch(e){}
-  if(!supabaseColab){
-    const env:any = (import.meta as any).env || {};
-    if(env.VITE_SUPABASE_ANON_KEY){ supabaseColab = createClient(env.VITE_SUPABASE_URL || 'https://bkwkulxuprpboozaehfh.supabase.co', env.VITE_SUPABASE_ANON_KEY); }
-  }
-  return supabaseColab;
-}; // FASE 11 CORRIGIDO: Sem require! Vite nao aceita require! Supabase ligado via login VENDER / localStorage!
-// PAINEL DONO - usa a MESMA ligacao do Vender (sem chave duplicada, sem chave cortada)
-const getSupabasePainel = async () => { if(supabase) return supabase; const sb = await getSupabaseColab(); if(sb) supabase = sb; return supabase; };
+let supabase: any = supabaseClient;
+let supabaseColab: any = supabaseClient;
+const getSupabaseColab = async () => supabaseColab;
+const getSupabasePainel = async () => supabase;
 
 export function LogoWezha({ size=36 }: any){
   const [tentativa, setTentativa] = React.useState(0);
@@ -70,6 +58,14 @@ const FRASES: any = {
 
 export default function App(){
   const [mostrarSplash, setMostrarSplash] = useState(true);
+  const [authUser, setAuthUser] = useState<any>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login'|'signup'>('login');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [authMessage, setAuthMessage] = useState('');
+  const [authForm, setAuthForm] = useState({ nome:'', email:'', telefone:'', identificador:'', password:'' });
   const [tab, setTab] = useState<'encontrar'|'viajar'|'vender'|'contratos'>('encontrar');
   const [cliquesLogo, setCliquesLogo] = useState(0);
   const [mostrarLoginDono, setMostrarLoginDono] = useState(false);
@@ -122,6 +118,121 @@ export default function App(){
   const docDe = (tipos:string[])=> docsDono.find((d:any)=> tipos.includes(String(d.tipo||'')));
   const [filtroAprovacao, setFiltroAprovacao] = useState<'todos'|'pendente'|'aprovada'|'rejeitada'>('pendente');
 
+  useEffect(()=>{
+    let active = true;
+    const { data: { subscription } } = supabaseClient.auth.onAuthStateChange((_event:any, session:any)=>{
+      if(active) setAuthUser(session?.user || null);
+    });
+    supabaseClient.auth.getSession().then(({data,error}:any)=>{
+      if(!active) return;
+      if(error) setAuthError('Não foi possível restaurar a sessão: '+error.message);
+      setAuthUser(data.session?.user || null);
+    });
+    return ()=>{ active=false; subscription.unsubscribe(); };
+  },[]);
+  useEffect(()=>{
+    let active = true;
+    if(!authUser){
+      setProfile(null);
+      return ()=>{ active=false; };
+    }
+    setProfile(null);
+    supabaseClient.from('perfis').select('id,nome,email,telefone').eq('id',authUser.id).maybeSingle()
+      .then(({data,error}:any)=>{
+        if(!active) return;
+        if(error || !data){
+          const detalhe=error?.message || 'Perfil não encontrado.';
+          setAuthError('A sessão existe, mas não foi possível carregar o perfil Supabase: '+detalhe);
+          setAuthModalOpen(true);
+          return;
+        }
+        setProfile(data as UserProfile);
+        setAuthError('');
+      });
+    return ()=>{ active=false; };
+  },[authUser?.id]);
+
+  const abrirAutenticacao = (mode:'login'|'signup'='login')=>{
+    setAuthError('');
+    setAuthMessage('');
+    setAuthMode(mode);
+    setAuthModalOpen(true);
+  };
+  const requireAuth = ()=>{
+    if(authUser) return true;
+    abrirAutenticacao('login');
+    return false;
+  };
+  const submeterAutenticacao = async (event:any)=>{
+    event.preventDefault();
+    setAuthError('');
+    setAuthMessage('');
+    setAuthLoading(true);
+    try{
+      if(authMode==='signup'){
+        const nome=authForm.nome.trim();
+        const email=authForm.email.trim().toLowerCase();
+        const telefone=normalizarTelefoneAuth(authForm.telefone);
+        if(!nome || !email || !authForm.telefone.trim() || !authForm.password){
+          setAuthError('Preenche Nome, Email, Telefone e Palavra-passe.');
+          return;
+        }
+        const {data,error}=await supabaseClient.auth.signUp({
+          email,
+          password:authForm.password,
+          options:{
+            data:{nome,telefone},
+            emailRedirectTo:window.location.href
+          }
+        });
+        if(error) throw error;
+        if(data.session){
+          setAuthModalOpen(false);
+          setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+        }else{
+          setAuthMode('login');
+          setAuthForm(f=>({...f,identificador:email,password:''}));
+          setAuthMessage('Conta criada. Confirma o email enviado pelo Supabase e depois entra com Email ou Telefone e Palavra-passe.');
+        }
+        return;
+      }
+
+      const identificador=authForm.identificador.trim();
+      if(!identificador || !authForm.password){
+        setAuthError('Escreve o Email ou Telefone e a Palavra-passe.');
+        return;
+      }
+      if(identificador.includes('@')){
+        const {error}=await supabaseClient.auth.signInWithPassword({email:identificador.toLowerCase(),password:authForm.password});
+        if(error) throw error;
+      }else{
+        const {data,error}=await supabaseClient.functions.invoke('login-with-phone',{
+          body:{telefone:normalizarTelefoneAuth(identificador),password:authForm.password}
+        });
+        if(error) throw new Error('Login por telefone indisponível. Confirma que a Edge Function login-with-phone está publicada.');
+        if(!data?.access_token || !data?.refresh_token) throw new Error(data?.error || 'Não foi possível iniciar sessão com este telefone.');
+        const {error:setSessionError}=await supabaseClient.auth.setSession({
+          access_token:data.access_token,
+          refresh_token:data.refresh_token
+        });
+        if(setSessionError) throw setSessionError;
+      }
+      setAuthModalOpen(false);
+      setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+    }catch(error:any){
+      setAuthError(error?.message || 'Não foi possível autenticar a conta.');
+    }finally{
+      setAuthLoading(false);
+    }
+  };
+  const sairDaConta = async ()=>{
+    setAuthError('');
+    const {error}=await supabaseClient.auth.signOut();
+    if(error){ setAuthError('Não foi possível terminar a sessão: '+error.message); setAuthModalOpen(true); return; }
+    setProfile(null);
+    setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+  };
+
   useEffect(()=>{ const t=setTimeout(()=> setMostrarSplash(false), 2500); return ()=> clearTimeout(t); },[]);
   // 3 CLIQUES NO LOGO - reseta apos 3s (cliques lentos tambem contam)
   useEffect(()=>{ if(cliquesLogo===0) return; const t=setTimeout(()=> setCliquesLogo(0), 3000); return ()=> clearTimeout(t); },[cliquesLogo]);
@@ -145,7 +256,7 @@ export default function App(){
     }catch(e){}
     // Fallback real local - o que esta guardado no telefone
     try{
-      const keys = ['contratos','viagens_reservas','viagens_transportadores','loja_sessao'];
+      const keys = ['contratos','viagens_reservas','viagens_transportadores'];
       for(const k of keys){ const v = localStorage.getItem(k); if(v){ try{ const arr=JSON.parse(v); if(Array.isArray(arr) && d[k].length===0) d[k]=arr; }catch(e){} } }
     }catch(e){}
     d.transportadores = (d.transportadores||[]).filter((x:any)=> String(x.matricula||'').trim());
@@ -216,10 +327,7 @@ export default function App(){
         setDonoLogado(true); setMostrarLoginDono(false); await carregarDadosDono(); return;
       }catch(e){ alert('Sem ligação ao Supabase! Verifica a net!'); return; }
     }
-    // Sem Supabase neste ficheiro - usa sessao ja guardada no VENDER (loja_sessao) como prova de Dono
-    const sess = localStorage.getItem('loja_sessao');
-    if(sess){ setDonoLogado(true); setMostrarLoginDono(false); await carregarDadosDono(); return; }
-    alert('Sem Supabase ligado! Faz login primeiro no VENDER como Dono, depois clica  no logo!');
+    alert('Sem ligação ao Supabase. Não foi possível autenticar o acesso reservado.');
   };
 
   const f = FRASES[tab];
@@ -361,7 +469,17 @@ export default function App(){
             <div><div style={{fontWeight:900, fontSize:16, color:'#0B3D91', lineHeight:1}}>WEZHA <span style={{fontSize:9, color:'#F5B81D', background:'#0B3D91', padding:'1px 5px', borderRadius:999}}>TOTSHE</span></div><div style={{fontSize:9, color:'#666'}}>Contrata-MZ • Contratos • Viagens • Vendas</div></div>
           </div>
           <div style={{display:'flex', gap:6, flexWrap:'wrap'}}>{tabs.map((t:any)=> <button key={t.id} onClick={()=>setTab(t.id)} className={`btn-tab ${tab===t.id?'ativo':''}`} style={{padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background: tab===t.id ? t.cor : 'white', color: tab===t.id ? 'white' : '#0B3D91'}}>{t.label}</button>)}</div>
-          <div style={{marginLeft:'auto', color:'white', fontSize:11, fontWeight:700}}>🇲🇿 Moçambique • Maputo • Matola • Xai-Xai</div>
+          <div style={{marginLeft:'auto', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', justifyContent:'flex-end'}}>
+            <div style={{color:'white', fontSize:11, fontWeight:700}}>🇲🇿 Moçambique • Maputo • Matola • Xai-Xai</div>
+            {authUser ? (
+              <>
+                <span style={{color:'white', fontSize:11, fontWeight:800}}>Olá, {profile?.nome||authUser.user_metadata?.nome||authUser.email}</span>
+                <button onClick={sairDaConta} style={{background:'#F5B81D', color:'#0B3D91', border:'none', borderRadius:999, padding:'7px 12px', fontSize:10, fontWeight:900, cursor:'pointer'}}>SAIR</button>
+              </>
+            ) : (
+              <button onClick={()=>abrirAutenticacao('login')} style={{background:'#F5B81D', color:'#0B3D91', border:'none', borderRadius:999, padding:'8px 13px', fontSize:10, fontWeight:900, cursor:'pointer'}}>ENTRAR / REGISTAR-SE</button>
+            )}
+          </div>
         </div>
       </div>
       <div style={{maxWidth:'100%', margin:'16px auto', padding:'0 8px'}}>
@@ -372,9 +490,49 @@ export default function App(){
         </div>
       </div>
       <div style={{maxWidth:'100%', margin:'0 auto', padding:'0 8px 30px'}}>
-        {tab==='encontrar' && <EncontrarReal />}{tab==='viajar' && <ViajarReal />}{tab==='vender' && <VenderReal />}{tab==='contratos' && <ContratosReal />}
+        {tab==='encontrar' && <EncontrarReal authUser={authUser} profile={profile} requireAuth={requireAuth} />}{tab==='viajar' && <ViajarReal authUser={authUser} profile={profile} requireAuth={requireAuth} />}{tab==='vender' && <VenderReal authUser={authUser} profile={profile} requireAuth={requireAuth} onSignOut={sairDaConta} />}{tab==='contratos' && <ContratosReal authUser={authUser} profile={profile} requireAuth={requireAuth} onOpenAccount={()=>abrirAutenticacao('login')} />}
       </div>
       <div style={{textAlign:'center', padding:'16px', color:'#0B3D91', fontSize:11}}><div onClick={clicarLogo} style={{display:'flex', justifyContent:'center', alignItems:'center', gap:8, cursor:'pointer'}} title="Clica 3x para entrar como Dono"><LogoWezha size={24} /><b>WEZHA - TOTSHE</b> • Contrata-MZ • Feito em Moçambique 🇲🇿</div><p>Protege o teu trabalho! Sem contrato, sem prova! Com contrato, estás protegido!</p></div>
+
+      {authModalOpen && (
+        <div onClick={()=>{ if(!authLoading) setAuthModalOpen(false); }} style={{position:'fixed', inset:0, background:'rgba(0,0,0,.62)', zIndex:150, display:'flex', alignItems:'center', justifyContent:'center', padding:16}}>
+          <form onSubmit={submeterAutenticacao} onClick={e=>e.stopPropagation()} style={{background:'white', borderRadius:20, padding:22, width:'100%', maxWidth:420, maxHeight:'90vh', overflowY:'auto', boxShadow:'0 20px 60px rgba(0,0,0,.3)'}}>
+            <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', gap:12}}>
+              <div><LogoWezha size={42} /></div>
+              <button type="button" onClick={()=>setAuthModalOpen(false)} style={{border:0, background:'#f3f4f6', borderRadius:999, padding:'8px 12px', fontWeight:800, cursor:'pointer'}}>FECHAR</button>
+            </div>
+            <h2 style={{color:'#0B3D91', margin:'14px 0 4px', fontSize:20, fontWeight:900}}>{authMode==='signup'?'Criar conta':'Entrar'}</h2>
+            <p style={{fontSize:12, color:'#64748b', margin:'0 0 14px'}}>Uma conta para Vender, Viajar, Encontrar e Contratos.</p>
+            <div style={{display:'flex', gap:8, marginBottom:14}}>
+              <button type="button" onClick={()=>{setAuthMode('login');setAuthError('');setAuthMessage('');}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='login'?'#0B3D91':'#eef2f7', color:authMode==='login'?'white':'#0B3D91', fontWeight:800}}>ENTRAR</button>
+              <button type="button" onClick={()=>{setAuthMode('signup');setAuthError('');setAuthMessage('');}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='signup'?'#0B3D91':'#eef2f7', color:authMode==='signup'?'white':'#0B3D91', fontWeight:800}}>REGISTAR-SE</button>
+            </div>
+            {authMode==='signup' && (
+              <>
+                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Nome</label>
+                <input required autoComplete="name" value={authForm.nome} onChange={e=>setAuthForm({...authForm,nome:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Email</label>
+                <input required type="email" autoComplete="email" value={authForm.email} onChange={e=>setAuthForm({...authForm,email:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Telefone</label>
+                <input required type="tel" autoComplete="tel" value={authForm.telefone} onChange={e=>setAuthForm({...authForm,telefone:e.target.value})} placeholder="84 123 4567" style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+              </>
+            )}
+            {authMode==='login' && (
+              <>
+                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Email ou Telefone</label>
+                <input required autoComplete="username" value={authForm.identificador} onChange={e=>setAuthForm({...authForm,identificador:e.target.value})} placeholder="email@exemplo.com ou 84 123 4567" style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+              </>
+            )}
+            <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Palavra-passe</label>
+            <input required type="password" autoComplete={authMode==='signup'?'new-password':'current-password'} value={authForm.password} onChange={e=>setAuthForm({...authForm,password:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+            {authError && <p role="alert" style={{background:'#fef2f2', color:'#b91c1c', borderRadius:8, padding:10, fontSize:11, marginTop:12}}>{authError}</p>}
+            {authMessage && <p role="status" style={{background:'#ecfdf5', color:'#047857', borderRadius:8, padding:10, fontSize:11, marginTop:12}}>{authMessage}</p>}
+            <button type="submit" disabled={authLoading} style={{width:'100%', marginTop:14, padding:13, border:0, borderRadius:999, background:authLoading?'#94a3b8':'#16a34a', color:'white', fontWeight:900, cursor:authLoading?'wait':'pointer'}}>
+              {authLoading?'A processar...':authMode==='signup'?'CRIAR CONTA':'ENTRAR'}
+            </button>
+          </form>
+        </div>
+      )}
 
       {mostrarLoginDono && (
         <div style={{position:'fixed', inset:0, background:'rgba(0,0,0,.6)', zIndex:100, display:'flex', alignItems:'center', justifyContent:'center', padding:16}}>
