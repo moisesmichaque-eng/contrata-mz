@@ -298,6 +298,8 @@ export default function ContratosReal(){
   const [assinaturaDistancia, setAssinaturaDistancia] = useState<any>(null); // Contrato a assinar via link ?assinar=ID // Página livre: sem lista Meus Contratos.
   const [editId, setEditId] = useState<any>(null);
   const [contratoSalvo, setContratoSalvo] = useState<any>(null);
+  const [contratoWhatsAppArrendamento, setContratoWhatsAppArrendamento] = useState<any>(null);
+  const [telefoneWhatsAppArrendamento, setTelefoneWhatsAppArrendamento] = useState('');
   const [sigEmp, setSigEmp] = useState('');
   const [sigTrab, setSigTrab] = useState('');
   const [anexos, setAnexos] = useState<any>({});
@@ -311,7 +313,7 @@ export default function ContratosReal(){
     locadorNome:'', locadorEnderecoBairro:'', locadorCidade:'', locadorNaturalDe:'', locadorBiNumero:'',
     locadorBiEmissaoData:'', locadorBiEmissaoLocal:'', locadorLogotipo:null, locadorBiFrente:null, locadorBiVerso:null, locadorDocumento:null, locadorCasaNumero:'',
     locadorLocalizadaBairro:'', locadorQuarteirao:'',
-    locatarioNome:'', locatarioResidenteBairro:'', locatarioResidenteQuarteirao:'', locatarioResidenteCasaNumero:'',
+    locatarioNome:'', locatarioTelefone:'', locatarioResidenteBairro:'', locatarioResidenteQuarteirao:'', locatarioResidenteCasaNumero:'',
     locatarioProvincia:'', locatarioPai:'', locatarioMae:'', locatarioNaturalDe:'', locatarioBiNumero:'',
     locatarioBiEmissaoData:'', locatarioBiEmissaoLocal:'', locatarioBiFrente:null, locatarioBiVerso:null, locatarioDocumento:null, locatarioValidade:'',
     imovelDescricao:'', imovelCasaNumero:'', imovelBairro:'', imovelQuarteirao:'', imovelCidade:'', imovelFinalidade:'Moradia / Residência',
@@ -457,7 +459,7 @@ export default function ContratosReal(){
         label:`Foto do Imóvel ${index+1}`,
         ficheiro:Array.isArray(dadosArrendamento.fotosImovel)?dadosArrendamento.fotosImovel[index]:null
       }))
-    ] : [];
+    ].filter((anexo:any)=>String(anexo.ficheiro?.data||'').startsWith('data:image')) : [];
     const prepararImagem = (src:string, maxWidth:number, maxHeight:number) => new Promise<any>((resolve,reject)=>{
       const image = new Image();
       image.onload = () => {
@@ -488,8 +490,7 @@ export default function ContratosReal(){
     }
     if(isArrendamentoContrato){
       anexosArrendamento.forEach((anexo:any)=>{
-        const src=anexo.ficheiro?.data||'';
-        if(String(src).startsWith('data:image')) imagensPdf.push({key:anexo.key,src,maxWidth:230,maxHeight:90});
+        imagensPdf.push({key:anexo.key,src:anexo.ficheiro.data,maxWidth:230,maxHeight:90});
       });
     }else{
       anexosBaixo.forEach((anexo:any,index:number)=>{ if(String(anexo.data||'').startsWith('data:image')) imagensPdf.push({key:`anexo${index}`,src:anexo.data,maxWidth:300,maxHeight:180}); });
@@ -605,27 +606,26 @@ export default function ContratosReal(){
         });
         y-=10;
       });
-      escreverParagrafo('ARTIGO 8 - ANEXOS / FOTOS DO IMÓVEL',true,11);
-      y-=10;
-      const larguraCelula=247;
-      for(let indice=0;indice<anexosArrendamento.length;indice+=2){
-        if(y<170) novaPagina();
-        const topoLinha=y;
-        anexosArrendamento.slice(indice,indice+2).forEach((anexo:any,coluna:number)=>{
-          const x=coluna===0?40:308;
-          const imagem=imagens.get(anexo.key);
-          if(imagem){
-            desenharImagem(anexo.key,x+(larguraCelula-imagem.width)/2,topoLinha-96);
-            y=topoLinha-109;
+      if(anexosArrendamento.length){
+        if(y<200) novaPagina();
+        escreverParagrafo('ARTIGO 8 - ANEXOS / FOTOS DO IMÓVEL',true,11);
+        y-=8;
+        const larguraCelula=247;
+        for(let indice=0;indice<anexosArrendamento.length;indice+=2){
+          if(y<170) novaPagina();
+          const topoLinha=y;
+          anexosArrendamento.slice(indice,indice+2).forEach((anexo:any,coluna:number)=>{
+            const x=coluna===0?40:308;
+            const imagem=imagens.get(anexo.key);
+            if(!imagem) return;
+            desenharImagem(anexo.key,x+(larguraCelula-imagem.width)/2,topoLinha-94);
+            y=topoLinha-101;
             escreverParagrafo(anexo.label,false,8,x,larguraCelula);
-          }else{
-            y=topoLinha-14;
-            escreverParagrafo('Não anexado',false,8,x,larguraCelula);
-          }
-        });
-        y=topoLinha-125;
+          });
+          y=topoLinha-112;
+        }
+        y-=8;
       }
-      y-=12;
       if(y<130) novaPagina();
       escreverParagrafo('ASSINATURAS',true,11);
       const topoAssinaturas=y-4;
@@ -889,11 +889,67 @@ export default function ContratosReal(){
     setCarregando(false);
   };
 
+  const mensagemWhatsAppArrendamento=(contrato:any)=>{
+    const a=contrato.arrendamento||{};
+    const nome=String(a.locatarioNome||contrato.trab_nome||'').trim();
+    const imovel=[a.imovelDescricao,a.imovelBairro,a.imovelCidade].map((valor:any)=>String(valor||'').trim()).filter(Boolean).join(', ');
+    const renda=String(a.rendaMensal||contrato.valor||'').trim();
+    return `Olá, segue o Contrato de Arrendamento de Imóvel para ${nome}. Imóvel: ${imovel}. Renda: ${renda} MT por mês.`;
+  };
+  const abrirWhatsAppArrendamento=(contrato:any)=>{
+    const telefone=String(contrato.arrendamento?.locatarioTelefone||'').trim();
+    if(!validarTelefonePais(telefone,'MZ')){
+      setTelefoneWhatsAppArrendamento(telefone);
+      setContratoWhatsAppArrendamento(contrato);
+      return;
+    }
+    const url=`https://wa.me/${telefoneWhatsApp(telefone,'MZ')}?text=${encodeURIComponent(mensagemWhatsAppArrendamento(contrato))}`;
+    setTimeout(()=>{
+      if(!window.open(url,'_blank')) alert('O navegador bloqueou a abertura automática do WhatsApp. Permite pop-ups e tenta novamente.');
+    },700);
+  };
+  const enviarWhatsAppArrendamento=async()=>{
+    const contrato=contratoWhatsAppArrendamento;
+    if(!contrato) return;
+    const telefone=telefoneWhatsAppArrendamento.trim();
+    if(!validarTelefonePais(telefone,'MZ')) { alert('Preenche um número de WhatsApp válido de Moçambique.'); return; }
+    const id=contrato.id||contratoSalvo?.id;
+    if(!id) { alert('Não foi possível identificar o Arrendamento para guardar o telefone.'); return; }
+    const atualizado={...contrato,arrendamento:{...(contrato.arrendamento||{}),locatarioTelefone:telefone}};
+    const url=`https://wa.me/${telefoneWhatsApp(telefone,'MZ')}?text=${encodeURIComponent(mensagemWhatsAppArrendamento(atualizado))}`;
+    const janela=window.open(url,'_blank');
+    if(!janela) { alert('O navegador bloqueou a abertura do WhatsApp. Permite pop-ups e tenta novamente.'); return; }
+    setContratoWhatsAppArrendamento(null);
+    setTelefoneWhatsAppArrendamento('');
+    setLista(prev=>prev.map(item=>String(item.id)===String(id)?atualizado:item));
+    if(String(contratoSalvo?.id)===String(id)){
+      setContratoSalvo({id,contrato:atualizado});
+      setArrendamento((anterior:any)=>({...anterior,locatarioTelefone:telefone}));
+    }
+    try{
+      const dadosAtualizados={...atualizado};
+      delete dadosAtualizados.id;
+      const {data,error}=await supabase.from('contratos_contratos')
+        .update({dados:empacotarContrato(dadosAtualizados).dados})
+        .eq('id',id)
+        .eq('dados->>conta_id',contaId)
+        .select('id')
+        .single();
+      if(error) throw error;
+      if(!data?.id) throw new Error('O Supabase não confirmou a atualização do telefone.');
+    }catch(error:any){
+      alert('O WhatsApp foi aberto, mas não foi possível guardar o telefone do Locatário: '+String(error?.message||error));
+    }
+  };
+
   const gerarPdfContratoSalvo = async () => {
     if(!contratoSalvo?.id){ alert('Guarda o contrato no Supabase antes de gerar o PDF FINAL.'); return; }
     const pdfGerado=await baixarContratoFaturar({...contratoSalvo.contrato,id:contratoSalvo.id},false);
     if(!pdfGerado) return;
-    if(contratoSalvo.contrato.tipo_contrato!=='ARRENDAMENTO'){
+    if(contratoSalvo.contrato.tipo_contrato==='ARRENDAMENTO'){
+      abrirWhatsAppArrendamento({...contratoSalvo.contrato,id:contratoSalvo.id});
+      return;
+    }else{
       const msgTrab='Olá, segue o contrato em PDF. Podes confirmar, por favor?';
       window.open(`https://wa.me/${telefoneWhatsApp(contratoSalvo.contrato.trab_tel,contratoSalvo.contrato.pais_codigo)}?text=${encodeURIComponent(msgTrab)}`,'_blank');
     }
@@ -923,12 +979,31 @@ export default function ContratosReal(){
       tarefas: c.tarefas||[], horarioInicio:c.horario_inicio||'06:00', horarioFim:c.horario_fim||'17:00', dias:c.dias||'', dataInicio:c.data_inicio||'', localTrab:c.local_trab||'',
       valor:c.valor||'', diaPag:c.dia_pag||'05', formaPag:c.forma_pag||'M-Pesa', prazo:c.prazo||'', alimentacao:c.alimentacao||'', alojTransp:c.aloj_transp||c.alojTransp||'',
     });
-    setArrendamento({...arrendamento,...(c.arrendamento||{})});
+    const dadosArrendamento=c.arrendamento||{};
+    setArrendamento({
+      ...arrendamento,
+      ...dadosArrendamento,
+      locatarioTelefone:dadosArrendamento.locatarioTelefone||'',
+      locadorLogotipo:dadosArrendamento.locadorLogotipo||null,
+      locadorBiFrente:dadosArrendamento.locadorBiFrente||null,
+      locadorBiVerso:dadosArrendamento.locadorBiVerso||null,
+      locadorDocumento:dadosArrendamento.locadorDocumento||null,
+      locatarioBiFrente:dadosArrendamento.locatarioBiFrente||null,
+      locatarioBiVerso:dadosArrendamento.locatarioBiVerso||null,
+      locatarioDocumento:dadosArrendamento.locatarioDocumento||null,
+      fotosImovel:Array.isArray(dadosArrendamento.fotosImovel)?dadosArrendamento.fotosImovel.slice(0,6):[]
+    });
     setSigEmp(c.assinatura_locador?.assinatura||c.assinatura_contratante?.assinatura||''); setSigTrab(c.assinatura_locatario?.assinatura||c.assinatura_contratado?.assinatura||''); setAnexos(c.anexos||{}); setLogoTipo(c.logotipo||''); setTarefasSel(Array.isArray(c.tarefas)? c.tarefas : []); setCampoExtra('');
     setMostrarForm(true);
   };
 
-  const gerarPDF = (c:any) => { void baixarContratoFaturar(c); };
+  const gerarPDF = (c:any) => {
+    void (async()=>{
+      const isArrendamentoContrato=c.tipo_contrato==='ARRENDAMENTO';
+      const pdfGerado=await baixarContratoFaturar(c,!isArrendamentoContrato);
+      if(pdfGerado && isArrendamentoContrato) abrirWhatsAppArrendamento(c);
+    })();
+  };
 
   const filtrados = lista.filter(c => !pesquisa || (c.trab_nome||'').toLowerCase().includes(pesquisa.toLowerCase()) || (c.emp_nome||'').toLowerCase().includes(pesquisa.toLowerCase()) || (c.trab_prof||'').toLowerCase().includes(pesquisa.toLowerCase()));
   const textosPreview=previewTexto();
@@ -938,7 +1013,7 @@ export default function ContratosReal(){
   const campoArrendamento=(label:string,campo:string,type='text')=>(
     <div key={campo}>
       <label className="text-[11px] font-bold">{label}</label>
-      <input type={type} value={arrendamento[campo]||''} onChange={e=>atualizarArrendamento(campo,e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" />
+      <input type={type} value={arrendamento[campo]||''} onChange={e=>atualizarArrendamento(campo,e.target.value)} placeholder={campo==='locatarioTelefone'?'84xxxxxxx ou +258 84xxxxxxx':undefined} className="w-full border rounded px-3 py-2 text-[12px]" />
     </div>
   );
   const ficheiroArrendamento=(label:string,campo:string)=>(
@@ -1016,6 +1091,7 @@ export default function ContratosReal(){
                           <h5 className="font-bold text-[12px] mb-2">LOCATÁRIO</h5>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {campoArrendamento('Nome','locatarioNome')}
+                            {campoArrendamento('Telefone / WhatsApp do Locatário','locatarioTelefone','tel')}
                             {campoArrendamento('Residente em Bairro','locatarioResidenteBairro')}
                             {campoArrendamento('Quarteirão','locatarioResidenteQuarteirao')}
                             {campoArrendamento('Casa nº','locatarioResidenteCasaNumero')}
@@ -1261,7 +1337,21 @@ export default function ContratosReal(){
                   </>
                 )}
               </div>
-              <div className="flex gap-2 mt-4"><button onClick={()=>baixarContratoFaturar(contratoVer)} className="flex-1 bg-[#1e2f4a] text-white py-2 rounded-full text-[12px] font-bold">{contratoVer.tipo_contrato==='ARRENDAMENTO'?'GERAR PDF DO ARRENDAMENTO':'GERAR PDF 11 CLÁUSULAS + WHATSAPP'}</button><button onClick={()=>setContratoVer(null)} className="flex-1 border py-2 rounded-full text-[12px]">Fechar</button></div>
+              <div className="flex gap-2 mt-4"><button onClick={()=>gerarPDF(contratoVer)} className="flex-1 bg-[#1e2f4a] text-white py-2 rounded-full text-[12px] font-bold">{contratoVer.tipo_contrato==='ARRENDAMENTO'?'GERAR PDF DO ARRENDAMENTO':'GERAR PDF 11 CLÁUSULAS + WHATSAPP'}</button><button onClick={()=>setContratoVer(null)} className="flex-1 border py-2 rounded-full text-[12px]">Fechar</button></div>
+            </div>
+          </div>
+        )}
+        {contratoWhatsAppArrendamento && (
+          <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl w-full max-w-md p-5">
+              <h3 className="font-bold text-[15px]">WhatsApp do Locatário</h3>
+              <p className="text-[12px] text-gray-600 mt-2">O PDF foi descarregado. Escreve o número do Locatário para abrir o WhatsApp.</p>
+              <label className="block text-[11px] font-bold mt-4">Telefone / WhatsApp do Locatário</label>
+              <input type="tel" value={telefoneWhatsAppArrendamento} onChange={e=>setTelefoneWhatsAppArrendamento(e.target.value)} placeholder="84xxxxxxx ou +258 84xxxxxxx" className="w-full border rounded px-3 py-2 text-[12px] mt-1" />
+              <div className="flex gap-2 mt-4">
+                <button type="button" onClick={()=>{setContratoWhatsAppArrendamento(null);setTelefoneWhatsAppArrendamento('');}} className="flex-1 border py-2 rounded-full text-[12px]">Cancelar</button>
+                <button type="button" onClick={enviarWhatsAppArrendamento} className="flex-1 bg-[#1e2f4a] text-white py-2 rounded-full text-[12px] font-bold">Abrir WhatsApp</button>
+              </div>
             </div>
           </div>
         )}
