@@ -164,7 +164,7 @@ function textoArrendamento(c:any){
   const a=c.arrendamento||{};
   const valor=(value:any)=>String(value??'').trim()||'—';
   return [
-    `ARTIGO 1 - OBJECTO: O Locador ${valor(a.locadorNome)}, com endereço físico no Bairro ${valor(a.locadorEnderecoBairro)}, Cidade ${valor(a.locadorCidade)}, natural de ${valor(a.locadorNaturalDe)}, titular do BI n.º ${valor(a.locadorBiNumero)}, emitido em ${valor(a.locadorBiEmissaoData)} em ${valor(a.locadorBiEmissaoLocal)}, conforme Arquivo de Identificação Civil de ${valor(a.locadorDocumento?.nome)}, casa n.º ${valor(a.locadorCasaNumero)}, localizada no Bairro ${valor(a.locadorLocalizadaBairro)}, Quarteirão ${valor(a.locadorQuarteirao)}; e o Locatário ${valor(a.locatarioNome)}, residente no Bairro ${valor(a.locatarioResidenteBairro)}, Quarteirão ${valor(a.locatarioResidenteQuarteirao)}, Casa n.º ${valor(a.locatarioResidenteCasaNumero)}, Província ${valor(a.locatarioProvincia)}, filho de ${valor(a.locatarioPai)} e de ${valor(a.locatarioMae)}, natural de ${valor(a.locatarioNaturalDe)}, titular do BI n.º ${valor(a.locatarioBiNumero)}, emitido em ${valor(a.locatarioBiEmissaoData)} em ${valor(a.locatarioBiEmissaoLocal)}, válido até ${valor(a.locatarioValidade)}, conforme Arquivo de Identificação Civil de ${valor(a.locatarioDocumento?.nome)}, acordam o arrendamento do imóvel: ${valor(a.imovelDescricao)}, situado na Casa n.º ${valor(a.imovelCasaNumero)}, Bairro ${valor(a.imovelBairro)}, Quarteirão ${valor(a.imovelQuarteirao)}, Cidade ${valor(a.imovelCidade)}, para ${valor(a.imovelFinalidade)}.`,
+    `ARTIGO 1 - OBJECTO: O Locador ${valor(a.locadorNome)}, com endereço físico no Bairro ${valor(a.locadorEnderecoBairro)}, Cidade ${valor(a.locadorCidade)}, natural de ${valor(a.locadorNaturalDe)}, titular do BI n.º ${valor(a.locadorBiNumero)}, emitido em ${valor(a.locadorBiEmissaoData)} no local ${valor(a.locadorBiEmissaoLocal)}, casa n.º ${valor(a.locadorCasaNumero)}, localizada no Bairro ${valor(a.locadorLocalizadaBairro)}, Quarteirão ${valor(a.locadorQuarteirao)}; e o Locatário ${valor(a.locatarioNome)}, residente no Bairro ${valor(a.locatarioResidenteBairro)}, Quarteirão ${valor(a.locatarioResidenteQuarteirao)}, Casa n.º ${valor(a.locatarioResidenteCasaNumero)}, Província ${valor(a.locatarioProvincia)}, filho de ${valor(a.locatarioPai)} e de ${valor(a.locatarioMae)}, natural de ${valor(a.locatarioNaturalDe)}, titular do BI n.º ${valor(a.locatarioBiNumero)}, emitido em ${valor(a.locatarioBiEmissaoData)} no local ${valor(a.locatarioBiEmissaoLocal)}, válido até ${valor(a.locatarioValidade)}, acordam o arrendamento do imóvel: ${valor(a.imovelDescricao)}, situado na Casa n.º ${valor(a.imovelCasaNumero)}, Bairro ${valor(a.imovelBairro)}, Quarteirão ${valor(a.imovelQuarteirao)}, Cidade ${valor(a.imovelCidade)}, para ${valor(a.imovelFinalidade)}.`,
     `ARTIGO 2 - OBRIGAÇÕES DO LOCADOR: O Locador obriga-se a entregar o imóvel em condições de servir à finalidade acordada, garantir o uso pacífico durante o prazo, informar o Locatário de limitações relevantes e realizar as reparações que legalmente lhe competirem.`,
     `ARTIGO 3 - OBRIGAÇÕES DO LOCATÁRIO: O Locatário obriga-se a usar o imóvel exclusivamente para ${valor(a.imovelFinalidade)}, pagar pontualmente a renda, conservar o imóvel, comunicar danos que exijam reparação e não ceder ou alterar o uso do imóvel sem autorização do Locador.`,
     `ARTIGO 4 - PRAZO E FORMAS DE PAGAMENTO: O arrendamento tem o prazo de ${valor(a.prazoMeses)} meses, com início em ${valor(a.dataInicio)}. A renda mensal é de ${valor(a.rendaMensal)} MT, pagável no dia ${valor(a.diaPagamento)} de cada mês, por meio de ${valor(a.banco)}, conta bancária ${valor(a.contaBancaria)}, NIB ${valor(a.nib)}.`,
@@ -172,6 +172,16 @@ function textoArrendamento(c:any){
     `ARTIGO 6 - RESCISÃO: ${a.artigo6Texto??'O contrato pode cessar por acordo escrito das partes, pelo fim do prazo ou nos demais casos previstos na lei. A parte que pretenda rescindir deve comunicar a outra por escrito, respeitando os prazos legais e as obrigações vencidas.'}`,
     `ARTIGO 7 - LITÍGIOS: ${a.artigo7Texto??'As partes procurarão resolver amigavelmente qualquer divergência. Não sendo possível, será competente a entidade ou tribunal legalmente competente na República de Moçambique.'}`
   ];
+}
+
+function separarPontosArrendamento(texto:any):string[]{
+  const conteudo=String(texto??'').trim();
+  if(!conteudo) return ['—'];
+  return conteudo
+    .replace(/([.!?])\s+/g,'$1\n')
+    .split(/\r?\n/)
+    .map((ponto:string)=>ponto.trim())
+    .filter(Boolean);
 }
 
 function dadosContratante(c:any){
@@ -485,70 +495,148 @@ export default function ContratosReal(){
       paginas[paginaAtual].images[name]=key;
       paginas[paginaAtual].content += `q ${image.width} 0 0 ${image.height} ${x} ${yBase} cm /${name} Do Q\n`;
     };
-    if(imagens.has('logo')) desenharImagem('logo',40,755);
-    const preenchido=(value:any) => {
-      const text=String(value??'').trim();
-      return text && text!=='-' ? text : '';
-    };
-    const contratanteEmpresa=c.tipo_contratante==='empresa'||(!c.tipo_contratante&&c.nome_empresa);
-    const camposCabecalhoContratante=isArrendamentoContrato ? [] : [
-      `Nome: ${preenchido(c.nome_empresa||c.nome_contratante||c.emp_nome)}`,
-      `Telefone: ${preenchido(c.telefone_empresa||c.telefone||c.emp_tel)}`,
-      `Email: ${preenchido(c.endereco_eletronico||c.email||c.emp_email)}`,
-      `Endereço: ${preenchido(c.endereco_fisico||c.endereco||c.emp_end)}`,
-      contratanteEmpresa
-        ? `NUEL: ${preenchido(c.nuel)}`
-        : `BI: ${preenchido(c.bi||c.emp_bi)}`
-    ].filter((campo:string)=>campo.split(': ')[1]);
-    camposCabecalhoContratante.forEach((texto:string,index:number)=>{
-      paginas[paginaAtual].content+=`0 0 0 rg BT /F1 7 Tf 1 0 0 1 225 ${810-index*12} Tm (${escapePdf(texto)}) Tj ET\n`;
-    });
-    const yInicioCabecalho=812;
-    y=yInicioCabecalho;
-    y=imagens.has('logo')?738:yInicioCabecalho;
-    escreverParagrafo(isArrendamentoContrato?'CONTRATO DE ARRENDAMENTO DE IMÓVEL':`CONTRATO DE PRESTAÇÃO DE SERVIÇOS - ${c.trab_prof}`,true,10,40,515);
-    escreverParagrafo(`Gerado em ${new Date().toLocaleString('pt-MZ')} - Wezha-Totshe - ID ${id}`,false,7,40,515);
-    y-=14;
-    paginas[paginaAtual].content += `0.5 0.5 0.5 RG 40 ${y} m 555 ${y} l S\n`; y-=14;
-    const textosPdf=isArrendamentoContrato?textoArrendamento(c):textoComEdicoes(c);
-    escreverParagrafo(textosPdf[0],false,10);
-    y-=14;
-    textosPdf.slice(1).forEach((texto:string)=>{
-      const separador=texto.indexOf(':');
-      if(separador<0){ escreverParagrafo(texto,true,10); }
-      else { escreverParagrafo(texto.slice(0,separador+1),true,10); escreverParagrafo(texto.slice(separador+1),false,10); }
-      y-=7;
-    });
-    if(y<190) novaPagina();
-    escreverParagrafo('ASSINATURAS',true,11);
-    const topoAssinaturas=y+3;
-    const imagemAssinaturaLocador=isArrendamentoContrato?'assinaturaLocador':'assinaturaEmp';
-    const imagemAssinaturaLocatario=isArrendamentoContrato?'assinaturaLocatario':'assinaturaTrab';
-    if(imagens.has(imagemAssinaturaLocador)) desenharImagem(imagemAssinaturaLocador,55,topoAssinaturas-62);
-    if(imagens.has(imagemAssinaturaLocatario)) desenharImagem(imagemAssinaturaLocatario,325,topoAssinaturas-62);
-    paginas[paginaAtual].content += `0.3 0.3 0.3 RG 40 ${topoAssinaturas-68} m 275 ${topoAssinaturas-68} l S 310 ${topoAssinaturas-68} m 555 ${topoAssinaturas-68} l S\n`;
-    y=topoAssinaturas-82;
     if(isArrendamentoContrato){
-      escreverParagrafo(`O Locador: ${c.arrendamento?.locadorNome||''} - ${c.assinatura_locador?.data||''}`,false,8);
-      escreverParagrafo(`O Locatário: ${c.arrendamento?.locatarioNome||''} - ${c.assinatura_locatario?.data||''}`,false,8);
+      const a=c.arrendamento||{};
+      const valorPdf=(value:any)=>String(value??'').trim()||'—';
+      const artigos=[
+        {titulo:'ARTIGO 1 - OBJECTO',pontos:[
+          `O imóvel é composto por ${valorPdf(a.imovelDescricao)}.`,
+          `Está situado na Casa n.º ${valorPdf(a.imovelCasaNumero)}, Bairro ${valorPdf(a.imovelBairro)}, Quarteirão ${valorPdf(a.imovelQuarteirao)}, Cidade ${valorPdf(a.imovelCidade)}.`,
+          `A finalidade do imóvel é ${valorPdf(a.imovelFinalidade)}.`
+        ]},
+        {titulo:'ARTIGO 2 - OBRIGAÇÕES DO LOCADOR',pontos:[
+          'O Locador obriga-se a entregar o imóvel em condições de servir à finalidade acordada.',
+          'O Locador deve garantir ao Locatário o uso pacífico do imóvel durante o prazo do contrato.',
+          'O Locador deve informar limitações relevantes e realizar as reparações que legalmente lhe competirem.'
+        ]},
+        {titulo:'ARTIGO 3 - OBRIGAÇÕES DO LOCATÁRIO',pontos:[
+          `O Locatário obriga-se a usar o imóvel exclusivamente para ${valorPdf(a.imovelFinalidade)}.`,
+          'O Locatário deve pagar pontualmente a renda e conservar o imóvel.',
+          'O Locatário deve comunicar danos e não ceder nem alterar o uso do imóvel sem autorização do Locador.'
+        ]},
+        {titulo:'ARTIGO 4 - PRAZO E FORMAS DE PAGAMENTO',pontos:[
+          `O prazo do arrendamento é de ${valorPdf(a.prazoMeses)} meses, com início em ${valorPdf(a.dataInicio)}.`,
+          `A renda mensal é de ${valorPdf(a.rendaMensal)} MT e deve ser paga no dia ${valorPdf(a.diaPagamento)} de cada mês.`,
+          `O pagamento será feito por ${valorPdf(a.banco)}, Conta Bancária ${valorPdf(a.contaBancaria)}, NIB ${valorPdf(a.nib)}.`
+        ]},
+        {titulo:'ARTIGO 5 - CAUSA DE INCUMPRIMENTO',pontos:separarPontosArrendamento(a.artigo5Texto)},
+        {titulo:'ARTIGO 6 - RESCISÃO',pontos:separarPontosArrendamento(a.artigo6Texto)},
+        {titulo:'ARTIGO 7 - LITÍGIOS',pontos:separarPontosArrendamento(a.artigo7Texto)}
+      ];
+      const locador=`Entre: O Locador ${valorPdf(a.locadorNome)}, com endereço físico no Bairro ${valorPdf(a.locadorEnderecoBairro)}, Cidade ${valorPdf(a.locadorCidade)}, natural de ${valorPdf(a.locadorNaturalDe)}, titular do BI número ${valorPdf(a.locadorBiNumero)}, emitido em ${valorPdf(a.locadorBiEmissaoData)}, com local de emissão ${valorPdf(a.locadorBiEmissaoLocal)}, residente na Casa n.º ${valorPdf(a.locadorCasaNumero)}, Bairro ${valorPdf(a.locadorLocalizadaBairro)}, Quarteirão ${valorPdf(a.locadorQuarteirao)}.`;
+      const locatario=`E: O Locatário ${valorPdf(a.locatarioNome)}, residente no Bairro ${valorPdf(a.locatarioResidenteBairro)}, Quarteirão ${valorPdf(a.locatarioResidenteQuarteirao)}, Casa n.º ${valorPdf(a.locatarioResidenteCasaNumero)}, Província ${valorPdf(a.locatarioProvincia)}, filho de ${valorPdf(a.locatarioPai)} e de ${valorPdf(a.locatarioMae)}, natural de ${valorPdf(a.locatarioNaturalDe)}, titular do BI número ${valorPdf(a.locatarioBiNumero)}, emitido em ${valorPdf(a.locatarioBiEmissaoData)}, com local de emissão ${valorPdf(a.locatarioBiEmissaoLocal)}, válido até ${valorPdf(a.locatarioValidade)}.`;
+
+      y=822;
+      escreverParagrafo('CONTRATO DE ARRENDAMENTO DE IMÓVEL',true,14,40,515);
+      if(imagens.has('logo')) desenharImagem('logo',40,720);
+      const cabecalhoLocador=[
+        `Locador: ${valorPdf(a.locadorNome)}`,
+        `Endereço físico: Bairro ${valorPdf(a.locadorEnderecoBairro)}, Cidade ${valorPdf(a.locadorCidade)}`,
+        `Natural de: ${valorPdf(a.locadorNaturalDe)}`,
+        `BI número: ${valorPdf(a.locadorBiNumero)}`,
+        `Data de Emissão: ${valorPdf(a.locadorBiEmissaoData)}`,
+        `Local de Emissão (Arquivo de Identificação Civil de): ${valorPdf(a.locadorBiEmissaoLocal)}`
+      ];
+      y=790;
+      cabecalhoLocador.forEach((linha:string)=>{
+        escreverParagrafo(linha,false,8,225,330);
+        y-=2;
+      });
+      y-=12;
+      paginas[paginaAtual].content+=`0.5 0.5 0.5 RG 40 ${y} m 555 ${y} l S\n`;
+      y-=18;
+      escreverParagrafo(locador,false,10);
+      y-=12;
+      escreverParagrafo(locatario,false,10);
+      y-=12;
+      escreverParagrafo('É celebrado o presente contrato de arrendamento, que será regido pelas cláusulas seguintes.',false,10);
+      y-=18;
+      artigos.forEach((artigo:any)=>{
+        escreverParagrafo(artigo.titulo,true,11);
+        y-=5;
+        artigo.pontos.forEach((ponto:string,index:number)=>{
+          escreverParagrafo(`${index+1}. ${ponto}`,false,10);
+          y-=4;
+        });
+        y-=10;
+      });
+      escreverParagrafo('ANEXOS',true,11);
+      y-=5;
+      escreverParagrafo(`BI do Locador: ${a.locadorDocumento?.nome||'Sem ficheiro anexado'}`,false,10);
+      y-=4;
+      escreverParagrafo(`BI do Locatário: ${a.locatarioDocumento?.nome||'Sem ficheiro anexado'}`,false,10);
+      y-=18;
+      if(y<130) novaPagina();
+      escreverParagrafo('ASSINATURAS',true,11);
+      const topoAssinaturas=y-4;
+      if(imagens.has('assinaturaLocador')) desenharImagem('assinaturaLocador',55,topoAssinaturas-58);
+      if(imagens.has('assinaturaLocatario')) desenharImagem('assinaturaLocatario',325,topoAssinaturas-58);
+      paginas[paginaAtual].content+=`0.3 0.3 0.3 RG 40 ${topoAssinaturas-60} m 275 ${topoAssinaturas-60} l S 310 ${topoAssinaturas-60} m 555 ${topoAssinaturas-60} l S\n`;
+      const yAssinatura=topoAssinaturas-75;
+      y=yAssinatura;
+      escreverParagrafo('O Locador ___________',false,10,50,230);
+      y=yAssinatura;
+      escreverParagrafo('O Locatário ___________',false,10,315,230);
+      y=yAssinatura-18;
     }else{
+      if(imagens.has('logo')) desenharImagem('logo',40,755);
+      const preenchido=(value:any) => {
+        const text=String(value??'').trim();
+        return text && text!=='-' ? text : '';
+      };
+      const contratanteEmpresa=c.tipo_contratante==='empresa'||(!c.tipo_contratante&&c.nome_empresa);
+      const camposCabecalhoContratante=[
+        `Nome: ${preenchido(c.nome_empresa||c.nome_contratante||c.emp_nome)}`,
+        `Telefone: ${preenchido(c.telefone_empresa||c.telefone||c.emp_tel)}`,
+        `Email: ${preenchido(c.endereco_eletronico||c.email||c.emp_email)}`,
+        `Endereço: ${preenchido(c.endereco_fisico||c.endereco||c.emp_end)}`,
+        contratanteEmpresa
+          ? `NUEL: ${preenchido(c.nuel)}`
+          : `BI: ${preenchido(c.bi||c.emp_bi)}`
+      ].filter((campo:string)=>campo.split(': ')[1]);
+      camposCabecalhoContratante.forEach((texto:string,index:number)=>{
+        paginas[paginaAtual].content+=`0 0 0 rg BT /F1 7 Tf 1 0 0 1 225 ${810-index*12} Tm (${escapePdf(texto)}) Tj ET\n`;
+      });
+      const yInicioCabecalho=812;
+      y=yInicioCabecalho;
+      y=imagens.has('logo')?738:yInicioCabecalho;
+      escreverParagrafo(`CONTRATO DE PRESTAÇÃO DE SERVIÇOS - ${c.trab_prof}`,true,10,40,515);
+      escreverParagrafo(`Gerado em ${new Date().toLocaleString('pt-MZ')} - Wezha-Totshe - ID ${id}`,false,7,40,515);
+      y-=14;
+      paginas[paginaAtual].content += `0.5 0.5 0.5 RG 40 ${y} m 555 ${y} l S\n`; y-=14;
+      const textosPdf=textoComEdicoes(c);
+      escreverParagrafo(textosPdf[0],false,10);
+      y-=14;
+      textosPdf.slice(1).forEach((texto:string)=>{
+        const separador=texto.indexOf(':');
+        if(separador<0){ escreverParagrafo(texto,true,10); }
+        else { escreverParagrafo(texto.slice(0,separador+1),true,10); escreverParagrafo(texto.slice(separador+1),false,10); }
+        y-=7;
+      });
+      if(y<190) novaPagina();
+      escreverParagrafo('ASSINATURAS',true,11);
+      const topoAssinaturas=y+3;
+      if(imagens.has('assinaturaEmp')) desenharImagem('assinaturaEmp',55,topoAssinaturas-62);
+      if(imagens.has('assinaturaTrab')) desenharImagem('assinaturaTrab',325,topoAssinaturas-62);
+      paginas[paginaAtual].content += `0.3 0.3 0.3 RG 40 ${topoAssinaturas-68} m 275 ${topoAssinaturas-68} l S 310 ${topoAssinaturas-68} m 555 ${topoAssinaturas-68} l S\n`;
       const camposPais=obterCamposPais(codigoPaisContrato(c));
       const identificacaoContratante=c.tipo_contratante==='empresa' ? `${camposPais.registo} ${c.nuel||c.nuit||'-'}` : `${camposPais.documento} ${c.bi||c.emp_bi||'-'}`;
+      y=topoAssinaturas-82;
       escreverParagrafo(`CONTRATANTE: ${c.emp_nome||''} - ${identificacaoContratante} - ${c.assinatura_contratante?.data||''}`,false,8);
       escreverParagrafo(`CONTRATADO: ${c.trab_nome||''} - ${camposPais.documento} ${c.trab_bi||'-'} - ${c.assinatura_contratado?.data||''}`,false,8);
+      y-=10;
+      escreverParagrafo('ANEXOS - EM BAIXO',true,11);
+      if(!anexosBaixo.length) escreverParagrafo('Sem anexos',false,10);
+      anexosBaixo.forEach((anexo:any,index:number)=>{
+        escreverParagrafo(`ANEXO ${anexo.tipo}: ${anexo.nome}`,false,10);
+        const imageKey=`anexo${index}`; const image=imagens.get(imageKey);
+        if(image){
+          if(y-image.height<42) novaPagina();
+          desenharImagem(imageKey,40,y-image.height);
+          y-=image.height+10;
+        }else y-=5;
+      });
     }
-    y-=10;
-    escreverParagrafo('ANEXOS - EM BAIXO',true,11);
-    if(!anexosBaixo.length) escreverParagrafo('Sem anexos',false,10);
-    anexosBaixo.forEach((anexo:any,index:number)=>{
-      escreverParagrafo(`ANEXO ${anexo.tipo}: ${anexo.nome}`,false,10);
-      const imageKey=`anexo${index}`; const image=imagens.get(imageKey);
-      if(image){
-        if(y-image.height<42) novaPagina();
-        desenharImagem(imageKey,40,y-image.height);
-        y-=image.height+10;
-      }else y-=5;
-    });
     const rodape=`Elaborado pela Wezha-Totshe. Conforme a lei de ${pais}.`;
     const xRodape=(595-(rodape.length*8*0.52))/2;
     paginas.forEach((pagina:any)=>{
