@@ -309,13 +309,14 @@ export default function ContratosReal(){
   const [paisSelecionado, setPaisSelecionado] = useState(PAISES[0]);
   const [arrendamento, setArrendamento] = useState<any>({
     locadorNome:'', locadorEnderecoBairro:'', locadorCidade:'', locadorNaturalDe:'', locadorBiNumero:'',
-    locadorBiEmissaoData:'', locadorBiEmissaoLocal:'', locadorDocumento:null, locadorCasaNumero:'',
+    locadorBiEmissaoData:'', locadorBiEmissaoLocal:'', locadorLogotipo:null, locadorBiFrente:null, locadorBiVerso:null, locadorDocumento:null, locadorCasaNumero:'',
     locadorLocalizadaBairro:'', locadorQuarteirao:'',
     locatarioNome:'', locatarioResidenteBairro:'', locatarioResidenteQuarteirao:'', locatarioResidenteCasaNumero:'',
     locatarioProvincia:'', locatarioPai:'', locatarioMae:'', locatarioNaturalDe:'', locatarioBiNumero:'',
-    locatarioBiEmissaoData:'', locatarioBiEmissaoLocal:'', locatarioDocumento:null, locatarioValidade:'',
+    locatarioBiEmissaoData:'', locatarioBiEmissaoLocal:'', locatarioBiFrente:null, locatarioBiVerso:null, locatarioDocumento:null, locatarioValidade:'',
     imovelDescricao:'', imovelCasaNumero:'', imovelBairro:'', imovelQuarteirao:'', imovelCidade:'', imovelFinalidade:'Moradia / Residência',
     prazoMeses:'', dataInicio:'', rendaMensal:'', diaPagamento:'', banco:'', contaBancaria:'', nib:'',
+    fotosImovel:[],
     artigo5Texto:'Constitui incumprimento a falta de pagamento da renda no prazo acordado, o uso do imóvel para finalidade diferente da acordada, a cedência não autorizada, ou a violação das obrigações assumidas neste contrato. A parte em falta deve ser notificada para corrigir o incumprimento nos termos aplicáveis.',
     artigo6Texto:'O contrato pode cessar por acordo escrito das partes, pelo fim do prazo ou nos demais casos previstos na lei. A parte que pretenda rescindir deve comunicar a outra por escrito, respeitando os prazos legais e as obrigações vencidas.',
     artigo7Texto:'As partes procurarão resolver amigavelmente qualquer divergência. Não sendo possível, será competente a entidade ou tribunal legalmente competente na República de Moçambique.'
@@ -391,9 +392,34 @@ export default function ContratosReal(){
 
   const lerFicheiro = (file:any, cb:any) => { const r=new FileReader(); r.onload=()=>cb(String(r.result)); r.readAsDataURL(file); };
   const atualizarArrendamento = (campo:string, valor:any) => setArrendamento((anterior:any)=>({...anterior,[campo]:valor}));
+  const lerImagemArrendamento = (ficheiro:File) => new Promise<string>((resolve,reject)=>{
+    const leitor=new FileReader();
+    leitor.onload=()=>resolve(String(leitor.result||''));
+    leitor.onerror=()=>reject(leitor.error||new Error('Não foi possível ler a imagem selecionada.'));
+    leitor.readAsDataURL(ficheiro);
+  });
   const carregarDocumentoArrendamento = (campo:string, ficheiro:any) => {
     if(!ficheiro) return;
-    lerFicheiro(ficheiro,(data:string)=>atualizarArrendamento(campo,{nome:ficheiro.name,data}));
+    if(!String(ficheiro.type||'').startsWith('image/')) { alert('Seleciona um ficheiro de imagem.'); return; }
+    void lerImagemArrendamento(ficheiro)
+      .then(data=>atualizarArrendamento(campo,{nome:ficheiro.name,data}))
+      .catch(error=>alert('Não foi possível carregar a imagem: '+String(error?.message||error)));
+  };
+  const carregarFotosImovel = (ficheiros:FileList|null) => {
+    if(!ficheiros?.length) return;
+    const ficheirosImagem=Array.from(ficheiros).filter(ficheiro=>ficheiro.type.startsWith('image/'));
+    if(ficheirosImagem.length!==ficheiros.length) alert('Só são permitidas imagens nas fotos do imóvel.');
+    const atuais=Array.isArray(arrendamento.fotosImovel)?arrendamento.fotosImovel.length:0;
+    const disponiveis=Math.max(0,6-atuais);
+    if(ficheirosImagem.length>disponiveis) alert('Podes anexar no máximo 6 fotos do imóvel.');
+    const selecionados=ficheirosImagem.slice(0,disponiveis);
+    if(!selecionados.length) return;
+    void Promise.all(selecionados.map(async ficheiro=>({nome:ficheiro.name,data:await lerImagemArrendamento(ficheiro)})))
+      .then(fotos=>setArrendamento((anterior:any)=>{
+        const existentes=Array.isArray(anterior.fotosImovel)?anterior.fotosImovel:[];
+        return {...anterior,fotosImovel:[...existentes,...fotos].slice(0,6)};
+      }))
+      .catch(error=>alert('Não foi possível carregar as fotos do imóvel: '+String(error?.message||error)));
   };
   const previewTexto = () => {
     const nuitContratado=nuitContratadoPais(paisSelecionado.codigo,form.trabNUIT);
@@ -418,8 +444,20 @@ export default function ContratosReal(){
     const isArrendamentoContrato=c.tipo_contrato==='ARRENDAMENTO';
     const id = String(c.id).substring(0,8);
     const pais = obterPaisSelecionado(codigoPaisContrato(c)).nome;
-    const logo = getLogo(c);
+    const dadosArrendamento=c.arrendamento||{};
+    const logo = isArrendamentoContrato ? dadosArrendamento.locadorLogotipo?.data||'' : getLogo(c);
     const anexosBaixo = getAnexosBaixo(c);
+    const anexosArrendamento=isArrendamentoContrato ? [
+      {key:'arrBiLocadorFrente',label:'BI do Locador Frente',ficheiro:dadosArrendamento.locadorBiFrente||dadosArrendamento.locadorDocumento},
+      {key:'arrBiLocadorVerso',label:'BI do Locador Verso',ficheiro:dadosArrendamento.locadorBiVerso},
+      {key:'arrBiLocatarioFrente',label:'BI do Locatário Frente',ficheiro:dadosArrendamento.locatarioBiFrente||dadosArrendamento.locatarioDocumento},
+      {key:'arrBiLocatarioVerso',label:'BI do Locatário Verso',ficheiro:dadosArrendamento.locatarioBiVerso},
+      ...Array.from({length:6},(_,index)=>({
+        key:`arrFotoImovel${index+1}`,
+        label:`Foto do Imóvel ${index+1}`,
+        ficheiro:Array.isArray(dadosArrendamento.fotosImovel)?dadosArrendamento.fotosImovel[index]:null
+      }))
+    ] : [];
     const prepararImagem = (src:string, maxWidth:number, maxHeight:number) => new Promise<any>((resolve,reject)=>{
       const image = new Image();
       image.onload = () => {
@@ -438,7 +476,7 @@ export default function ContratosReal(){
       image.src = src;
     });
     const imagensPdf:any[] = [];
-    if(String(logo||'').startsWith('data:image')) imagensPdf.push({key:'logo',src:logo,maxWidth:180,maxHeight:70});
+    if(String(logo||'').startsWith('data:image')) imagensPdf.push({key:'logo',src:logo,maxWidth:isArrendamentoContrato?120:180,maxHeight:isArrendamentoContrato?80:70});
     const assinaturaLocador=c.assinatura_locador?.assinatura;
     const assinaturaLocatario=c.assinatura_locatario?.assinatura;
     if(isArrendamentoContrato){
@@ -448,7 +486,14 @@ export default function ContratosReal(){
       if(String(c.assinatura_contratante?.assinatura||'').startsWith('data:image')) imagensPdf.push({key:'assinaturaEmp',src:c.assinatura_contratante.assinatura,maxWidth:210,maxHeight:55});
       if(String(c.assinatura_contratado?.assinatura||'').startsWith('data:image')) imagensPdf.push({key:'assinaturaTrab',src:c.assinatura_contratado.assinatura,maxWidth:210,maxHeight:55});
     }
-    anexosBaixo.forEach((anexo:any,index:number)=>{ if(String(anexo.data||'').startsWith('data:image')) imagensPdf.push({key:`anexo${index}`,src:anexo.data,maxWidth:300,maxHeight:180}); });
+    if(isArrendamentoContrato){
+      anexosArrendamento.forEach((anexo:any)=>{
+        const src=anexo.ficheiro?.data||'';
+        if(String(src).startsWith('data:image')) imagensPdf.push({key:anexo.key,src,maxWidth:230,maxHeight:90});
+      });
+    }else{
+      anexosBaixo.forEach((anexo:any,index:number)=>{ if(String(anexo.data||'').startsWith('data:image')) imagensPdf.push({key:`anexo${index}`,src:anexo.data,maxWidth:300,maxHeight:180}); });
+    }
     const imagens = new Map<string,any>();
     try{ for(const imagem of imagensPdf) imagens.set(imagem.key,await prepararImagem(imagem.src,imagem.maxWidth,imagem.maxHeight)); }
     catch(error:any){ alert('Nao foi possivel gerar o PDF: '+String(error?.message||error)); return false; }
@@ -560,12 +605,27 @@ export default function ContratosReal(){
         });
         y-=10;
       });
-      escreverParagrafo('ANEXOS',true,11);
-      y-=5;
-      escreverParagrafo(`BI do Locador: ${a.locadorDocumento?.nome||'Sem ficheiro anexado'}`,false,10);
-      y-=4;
-      escreverParagrafo(`BI do Locatário: ${a.locatarioDocumento?.nome||'Sem ficheiro anexado'}`,false,10);
-      y-=18;
+      escreverParagrafo('ARTIGO 8 - ANEXOS / FOTOS DO IMÓVEL',true,11);
+      y-=10;
+      const larguraCelula=247;
+      for(let indice=0;indice<anexosArrendamento.length;indice+=2){
+        if(y<170) novaPagina();
+        const topoLinha=y;
+        anexosArrendamento.slice(indice,indice+2).forEach((anexo:any,coluna:number)=>{
+          const x=coluna===0?40:308;
+          const imagem=imagens.get(anexo.key);
+          if(imagem){
+            desenharImagem(anexo.key,x+(larguraCelula-imagem.width)/2,topoLinha-96);
+            y=topoLinha-109;
+            escreverParagrafo(anexo.label,false,8,x,larguraCelula);
+          }else{
+            y=topoLinha-14;
+            escreverParagrafo('Não anexado',false,8,x,larguraCelula);
+          }
+        });
+        y=topoLinha-125;
+      }
+      y-=12;
       if(y<130) novaPagina();
       escreverParagrafo('ASSINATURAS',true,11);
       const topoAssinaturas=y-4;
@@ -884,8 +944,10 @@ export default function ContratosReal(){
   const ficheiroArrendamento=(label:string,campo:string)=>(
     <div key={campo}>
       <label className="text-[11px] font-bold">{label}</label>
-      <input type="file" onChange={e=>carregarDocumentoArrendamento(campo,e.target.files?.[0])} className="w-full text-[11px] mt-1" />
-      <p className="text-[10px] text-gray-500 mt-1">{arrendamento[campo]?.nome||'Nenhum ficheiro selecionado'}</p>
+      <input type="file" accept="image/*" onChange={e=>carregarDocumentoArrendamento(campo,e.target.files?.[0])} className="w-full text-[11px] mt-1" />
+      {arrendamento[campo]?.data?.startsWith('data:image')
+        ? <img src={arrendamento[campo].data} alt={label} className="mt-2 max-h-24 max-w-full object-contain border rounded p-1" />
+        : <p className="text-[10px] text-gray-500 mt-1">Nenhuma imagem selecionada</p>}
     </div>
   );
   const selecionarProfissao=(profissao:string)=>{
@@ -922,7 +984,7 @@ export default function ContratosReal(){
                   <p className="text-[10px] text-gray-500">{isArrendamento?'Artigos do contrato de arrendamento':'Seleciona a cláusula para editar - 10 tarefas de '+form.trabProf}</p>
                   <div className="mt-2 space-y-1">
                     {isArrendamento
-                      ? ['ARTIGO 1 - OBJECTO','ARTIGO 2 - OBRIGAÇÕES DO LOCADOR','ARTIGO 3 - OBRIGAÇÕES DO LOCATÁRIO','ARTIGO 4 - PRAZO E FORMAS DE PAGAMENTO','ARTIGO 5 - CAUSA DE INCUMPRIMENTO','ARTIGO 6 - RESCISÃO','ARTIGO 7 - LITÍGIOS'].map((artigo,index)=><button type="button" key={artigo} onClick={()=>setClausulaAtiva(index+1)} className={`w-full text-left px-3 py-2 rounded-lg text-[11px] ${clausulaAtiva===index+1?'bg-[#1e2f4a] text-white':'bg-white border'}`}><b>{artigo}</b><br/><span className="text-[10px] opacity-70">Artigo {index+1}</span></button>)
+                      ? ['ARTIGO 1 - OBJECTO','ARTIGO 2 - OBRIGAÇÕES DO LOCADOR','ARTIGO 3 - OBRIGAÇÕES DO LOCATÁRIO','ARTIGO 4 - PRAZO E FORMAS DE PAGAMENTO','ARTIGO 5 - CAUSA DE INCUMPRIMENTO','ARTIGO 6 - RESCISÃO','ARTIGO 7 - LITÍGIOS','ARTIGO 8 - ANEXOS / FOTOS DO IMÓVEL'].map((artigo,index)=><button type="button" key={artigo} onClick={()=>setClausulaAtiva(index+1)} className={`w-full text-left px-3 py-2 rounded-lg text-[11px] ${clausulaAtiva===index+1?'bg-[#1e2f4a] text-white':'bg-white border'}`}><b>{artigo}</b><br/><span className="text-[10px] opacity-70">Artigo {index+1}</span></button>)
                       : CLAUSULAS.map(cl=> <button key={cl.id} onClick={()=>setClausulaAtiva(cl.id)} className={`w-full text-left px-3 py-2 rounded-lg text-[11px] ${clausulaAtiva===cl.id?'bg-[#1e2f4a] text-white':'bg-white border'}`}><b>{cl.id===1?'PAÍS E PARTES':`CLAUSULA ${cl.id-1}. ${cl.titulo}`}</b><br/><span className="text-[10px] opacity-70">{cl.short}</span></button>)}
                   </div>
                 </div>
@@ -942,7 +1004,9 @@ export default function ContratosReal(){
                             {campoArrendamento('BI número','locadorBiNumero')}
                             {campoArrendamento('Data de Emissão do BI','locadorBiEmissaoData','date')}
                             {campoArrendamento('Local de Emissão','locadorBiEmissaoLocal')}
-                            {ficheiroArrendamento('Arquivo de Identificação Civil do Locador','locadorDocumento')}
+                            {ficheiroArrendamento('Logotipo do Locador - 1 ficheiro','locadorLogotipo')}
+                            {ficheiroArrendamento('BI Frente - 1 ficheiro','locadorBiFrente')}
+                            {ficheiroArrendamento('BI Verso - 1 ficheiro','locadorBiVerso')}
                             {campoArrendamento('Casa nº','locadorCasaNumero')}
                             {campoArrendamento('Localizada em Bairro','locadorLocalizadaBairro')}
                             {campoArrendamento('Quarteirão','locadorQuarteirao')}
@@ -962,7 +1026,8 @@ export default function ContratosReal(){
                             {campoArrendamento('BI número','locatarioBiNumero')}
                             {campoArrendamento('Data de Emissão','locatarioBiEmissaoData','date')}
                             {campoArrendamento('Local de Emissão','locatarioBiEmissaoLocal')}
-                            {ficheiroArrendamento('Arquivo de Identificação Civil do Locatário','locatarioDocumento')}
+                            {ficheiroArrendamento('BI Frente - 1 ficheiro','locatarioBiFrente')}
+                            {ficheiroArrendamento('BI Verso - 1 ficheiro','locatarioBiVerso')}
                             {campoArrendamento('Validade','locatarioValidade','date')}
                           </div>
                         </section>)}
@@ -1013,6 +1078,19 @@ export default function ContratosReal(){
                             <AssinaturaPad label="O LOCADOR" nome={arrendamento.locadorNome} onChange={setSigEmp} />
                             <AssinaturaPad label="O LOCATÁRIO" nome={arrendamento.locatarioNome} onChange={setSigTrab} />
                           </div>
+                        </section>)}
+                        {clausulaAtiva===8 && (<section className="rounded-xl border p-3">
+                          <h5 className="font-bold text-[12px] mb-2">ARTIGO 8 - ANEXOS / FOTOS DO IMÓVEL</h5>
+                          <label className="text-[11px] font-bold">Fotos do imóvel - até 6 ficheiros</label>
+                          <input type="file" accept="image/*" multiple onChange={e=>{carregarFotosImovel(e.currentTarget.files);e.currentTarget.value='';}} className="w-full text-[11px] mt-1" />
+                          <p className="text-[10px] text-gray-500 mt-1">{(arrendamento.fotosImovel||[]).length} de 6 fotos anexadas</p>
+                          {!!arrendamento.fotosImovel?.length && <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+                            {arrendamento.fotosImovel.map((foto:any,index:number)=><div key={`${foto.nome||'foto'}-${index}`} className="border rounded-lg p-2 min-w-0">
+                              <img src={foto.data} alt={`Foto do Imóvel ${index+1}`} className="w-full h-20 object-contain" />
+                              <p className="text-[10px] mt-1">Foto do Imóvel {index+1}</p>
+                              <button type="button" onClick={()=>setArrendamento((anterior:any)=>({...anterior,fotosImovel:anterior.fotosImovel.filter((_:any,i:number)=>i!==index)}))} className="text-[10px] text-red-600 mt-1">Remover</button>
+                            </div>)}
+                          </div>}
                         </section>)}
                       </div>
                     ) : (
