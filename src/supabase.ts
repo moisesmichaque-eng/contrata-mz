@@ -29,8 +29,6 @@ export type UserProfile = {
 
 export function normalizarTelefoneAuth(value: string) {
   let digits = String(value || '').replace(/\D/g, '');
-  if (digits.startsWith('00')) digits = digits.slice(2);
-  if (digits.startsWith('258')) return `+${digits}`;
-  if (digits.length === 9) return `+258${digits}`;
-  return `+${digits}`;
+  if (digits.startsWith('258')) digits = digits.slice(3);
+  return digits;
 }

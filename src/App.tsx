@@ -181,12 +181,18 @@ export default function App(){
         if(error) throw error;
         let perfil=data;
         if(!perfil){
-          const nome=authUser.user_metadata?.nome||authUser.email?.split('@')[0]||authUser.phone||'Utilizador';
+          const emailAuth=authUser.email||'';
+          const emailInterno=emailAuth.endsWith('@wezha-totshe.com');
+          const telefoneAuth=authUser.user_metadata?.telefone
+            || (emailInterno?emailAuth.slice(0,emailAuth.indexOf('@')):authUser.phone)
+            || '';
+          const telefone=telefoneAuth?normalizarTelefoneAuth(telefoneAuth):null;
+          const nome=authUser.user_metadata?.nome||(!emailInterno?emailAuth.split('@')[0]:'')||telefone||'Utilizador';
           const novoPerfil={
             id:authUser.id,
             nome,
-            email:authUser.email||null,
-            telefone:authUser.user_metadata?.telefone||authUser.phone||null
+            email:emailAuth&&!emailInterno?emailAuth:null,
+            telefone
           };
           const {data:criado,error:erroCriacao}=await supabaseClient.from('perfis')
             .upsert(novoPerfil,{onConflict:'id'})
@@ -257,26 +263,28 @@ export default function App(){
           setAuthError('Preenche pelo menos Email ou Telefone.');
           return;
         }
-        const digitosTelefone=telefoneDigitado.replace(/\D/g,'');
-        if(telefone&&(digitosTelefone.length<8||digitosTelefone.length>15)){
-          setAuthError('Escreve um número de telefone válido.');
+        if(telefone&&telefone.length!==9){
+          setAuthError('O telefone deve ter 9 dígitos.');
           return;
         }
-        const credenciais=email
-          ? await supabaseClient.auth.signUp({
-              email,
-              password:authForm.password,
-              options:{data:{nome,email,telefone},emailRedirectTo:window.location.href}
-            })
-          : await supabaseClient.auth.signUp({
-              phone:telefone!,
-              password:authForm.password,
-              options:{data:{nome,email:null,telefone}}
-            });
+        const emailAuth=email||`${telefone}@wezha-totshe.com`;
+        const credenciais=await supabaseClient.auth.signUp({
+          email:emailAuth,
+          password:authForm.password,
+          options:{
+            data:{nome,email:email||null,telefone},
+            ...(email?{emailRedirectTo:window.location.href}:{})
+          }
+        });
         const {data,error}=credenciais;
         if(error) throw error;
+        if(!data.user) throw new Error('Não foi possível criar a conta no Supabase.');
+        if(data.user?.identities?.length===0){
+          setAuthError('Conta já existe, faz Entrar com a palavra-passe antiga.');
+          return;
+        }
+        const nomeConta=data.user?.user_metadata?.nome||nome;
         if(data.session){
-          const nomeConta=data.user?.user_metadata?.nome||nome;
           setAuthModalOpen(false);
           setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
           setAuthNotice(`Conta criada com sucesso · Bem-vindo, ${nomeConta}`);
@@ -284,9 +292,7 @@ export default function App(){
         }else{
           setAuthModalOpen(false);
           setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
-          setAuthNotice(email
-            ? 'Conta criada com sucesso. Confirma o email enviado pelo Supabase para entrar.'
-            : 'Conta criada com sucesso. Confirma o telefone solicitado pelo Supabase para entrar.');
+          setAuthNotice(`Conta criada com sucesso · Bem-vindo, ${nomeConta}${email?'. Confirma o email enviado pelo Supabase para entrar.':''}`);
         }
         return;
       }
@@ -303,25 +309,25 @@ export default function App(){
         utilizadorAutenticado=data.user;
       }else{
         const telefone=normalizarTelefoneAuth(identificador);
-        const {data:resultado,error:erroPesquisa}=await supabaseClient.rpc('lookup_profile_email_by_phone',{p_telefone:telefone});
-        if(erroPesquisa) throw new Error('Não foi possível procurar o telefone no Supabase: '+erroPesquisa.message);
-        const perfilTelefone=Array.isArray(resultado)?resultado[0]:null;
-        if(!perfilTelefone?.found){
-          setAuthError('Email ou telefone não encontrado.');
+        if(telefone.length!==9){
+          setAuthError('Escreve um telefone válido com 9 dígitos.');
           return;
         }
-        const credenciaisTelefone=perfilTelefone.email
-          ? await supabaseClient.auth.signInWithPassword({email:perfilTelefone.email,password:authForm.password})
-          : await supabaseClient.auth.signInWithPassword({phone:telefone,password:authForm.password});
+        const emailInterno=`${telefone}@wezha-totshe.com`;
+        const credenciaisTelefone=await supabaseClient.auth.signInWithPassword({email:emailInterno,password:authForm.password});
         if(credenciaisTelefone.error) throw credenciaisTelefone.error;
         utilizadorAutenticado=credenciaisTelefone.data.user;
       }
       setAuthModalOpen(false);
       setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
-      setAuthNotice(`Bem-vindo, ${profile?.nome||utilizadorAutenticado?.user_metadata?.nome||utilizadorAutenticado?.email||utilizadorAutenticado?.phone||''}`.trim());
+      setAuthNotice(`Bem-vindo, ${utilizadorAutenticado?.user_metadata?.nome||profile?.nome||utilizadorAutenticado?.email||utilizadorAutenticado?.phone||''}`.trim());
       if(tabPendente){setTab(tabPendente);setTabPendente(null);}
     }catch(error:any){
-      setAuthError(error?.message || 'Não foi possível autenticar a conta.');
+      const detalhe=String(error?.message||'');
+      const duplicada=error?.code==='23505'||/already registered|already exists|duplicate key|unique constraint/i.test(detalhe);
+      setAuthError(authMode==='signup'&&duplicada
+        ? 'Conta já existe, faz Entrar com a palavra-passe antiga.'
+        : detalhe||'Não foi possível autenticar a conta.');
     }finally{
       setAuthLoading(false);
     }
