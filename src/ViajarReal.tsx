@@ -34,8 +34,8 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
   // V8 CORRETO - 2 ECRAS a partir do V15 (nao do FIX-BUILD antigo)
   const [isTelefone, setIsTelefone] = useState(false);
   useEffect(()=>{ const upd=()=>{ try{ setIsTelefone(window.innerWidth<768); }catch(e){} }; upd(); window.addEventListener('resize', upd); return ()=>window.removeEventListener('resize', upd); },[]);
-  const passLogado=useMemo(()=>authUser&&profile?{nome:profile.nome,tel:profile.telefone,conta_id:authUser.id}:null,[authUser?.id,profile?.id]);
-  const transLogado=useMemo(()=>authUser&&profile?{nome:profile.nome,tel:profile.telefone,email:profile.email,conta_id:authUser.id}:null,[authUser?.id,profile?.id]);
+  const passLogado=useMemo(()=>authUser&&profile?{nome:profile.nome,tel:profile.telefone||'',conta_id:authUser.id}:null,[authUser?.id,profile?.id]);
+  const transLogado=useMemo(()=>authUser&&profile?{nome:profile.nome,tel:profile.telefone||'',email:profile.email||'',conta_id:authUser.id}:null,[authUser?.id,profile?.id]);
   const [passageiroPos, setViajantePos] = useState<{lat:number,lng:number}|null>(null);
   const [passageiroPrecisao, setViajantePrecisao] = useState<number|null>(null);
   const viajanteWatchIdRef = useRef<number|null>(null);
@@ -135,13 +135,13 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
   useEffect(()=>{
     if(!profile) return;
     setNomePass(profile.nome);
-    setTelPass(profile.telefone);
+    setTelPass(profile.telefone||'');
     setFormViat(current=>({
       ...current,
       nomeDono:profile.nome,
-      telDono:profile.telefone,
+      telDono:profile.telefone||'',
       nomeMotorista:current.nomeMotorista||profile.nome,
-      telMotorista:current.telMotorista||profile.telefone
+      telMotorista:current.telMotorista||profile.telefone||''
     }));
   },[profile?.id]);
   const [telFamiliar, setTelFamiliar] = useState(''); const [nomeFamiliar, setNomeFamiliar] = useState(''); const [biPass, setBiPass] = useState(''); const [idadeTipo, setIdadeTipo] = useState('Adulto'); const [localEmbarque, setLocalEmbarque] = useState(''); const [destinoCustom, setDestinoCustom] = useState(''); const [assentoSel, setAssentoSel] = useState<number|null>(null); const [assentosSel, setAssentosSel] = useState<number[]>([]); const [paginaReserva, setPaginaReserva] = useState(1); const [bilheteGerado, setBilheteGerado] = useState<any>(null); const [modoPag, setModoPag] = useState('M-Pesa'); const [acompanhantes, setAcompanhantes] = useState<any[]>([{nome:'', tel:'', tipo:'Adulto'}]);

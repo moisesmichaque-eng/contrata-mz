@@ -99,8 +99,10 @@ export default function App(){
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authMessage, setAuthMessage] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [authForm, setAuthForm] = useState({ nome:'', email:'', telefone:'', identificador:'', password:'' });
   const [tab, setTab] = useState<'home'|'encontrar'|'viajar'|'vender'|'contratos'|'contratos-form'>('home');
+  const [tabPendente, setTabPendente] = useState<'encontrar'|'viajar'|'vender'|'contratos'|null>(null);
   const [profissaoContrato, setProfissaoContrato] = useState('Seguranca');
   const [cliquesLogo, setCliquesLogo] = useState(0);
   const [mostrarLoginDono, setMostrarLoginDono] = useState(false);
@@ -172,31 +174,69 @@ export default function App(){
       return ()=>{ active=false; };
     }
     setProfile(null);
-    supabaseClient.from('perfis').select('id,nome,email,telefone').eq('id',authUser.id).maybeSingle()
-      .then(({data,error}:any)=>{
+    void (async()=>{
+      try{
+        const {data,error}=await supabaseClient.from('perfis').select('id,nome,email,telefone').eq('id',authUser.id).maybeSingle();
         if(!active) return;
-        if(error || !data){
-          const detalhe=error?.message || 'Perfil não encontrado.';
-          setAuthError('A sessão existe, mas não foi possível carregar o perfil Supabase: '+detalhe);
-          setAuthModalOpen(true);
-          return;
+        if(error) throw error;
+        let perfil=data;
+        if(!perfil){
+          const nome=authUser.user_metadata?.nome||authUser.email?.split('@')[0]||authUser.phone||'Utilizador';
+          const novoPerfil={
+            id:authUser.id,
+            nome,
+            email:authUser.email||null,
+            telefone:authUser.user_metadata?.telefone||authUser.phone||null
+          };
+          const {data:criado,error:erroCriacao}=await supabaseClient.from('perfis')
+            .upsert(novoPerfil,{onConflict:'id'})
+            .select('id,nome,email,telefone')
+            .single();
+          if(!active) return;
+          if(erroCriacao) throw erroCriacao;
+          perfil=criado;
         }
-        setProfile(data as UserProfile);
+        setProfile(perfil as UserProfile);
         setAuthError('');
-      });
+      }catch(error:any){
+        if(!active) return;
+        setAuthError('A sessão existe, mas não foi possível carregar ou criar o perfil Supabase: '+(error?.message||String(error)));
+        setAuthModalOpen(true);
+      }
+    })();
     return ()=>{ active=false; };
   },[authUser?.id]);
+  useEffect(()=>{
+    if(!authUser||!tabPendente) return;
+    setTab(tabPendente);
+    setTabPendente(null);
+    setAuthModalOpen(false);
+  },[authUser?.id,tabPendente]);
 
   const abrirAutenticacao = (mode:'login'|'signup'='login')=>{
     setAuthError('');
     setAuthMessage('');
+    setAuthNotice('');
     setAuthMode(mode);
     setAuthModalOpen(true);
+  };
+  const fecharAutenticacao = ()=>{
+    if(authLoading) return;
+    setAuthModalOpen(false);
+    setTabPendente(null);
   };
   const requireAuth = ()=>{
     if(authUser) return true;
     abrirAutenticacao('login');
     return false;
+  };
+  const abrirModulo=(destino:'encontrar'|'viajar'|'vender'|'contratos')=>{
+    if(!authUser){
+      setTabPendente(destino);
+      abrirAutenticacao('login');
+      return;
+    }
+    setTab(destino);
   };
   const submeterAutenticacao = async (event:any)=>{
     event.preventDefault();
@@ -207,27 +247,46 @@ export default function App(){
       if(authMode==='signup'){
         const nome=authForm.nome.trim();
         const email=authForm.email.trim().toLowerCase();
-        const telefone=normalizarTelefoneAuth(authForm.telefone);
-        if(!nome || !email || !authForm.telefone.trim() || !authForm.password){
-          setAuthError('Preenche Nome, Email, Telefone e Palavra-passe.');
+        const telefoneDigitado=authForm.telefone.trim();
+        const telefone=telefoneDigitado?normalizarTelefoneAuth(telefoneDigitado):null;
+        if(!nome || !authForm.password){
+          setAuthError('Nome e Palavra-passe são obrigatórios.');
           return;
         }
-        const {data,error}=await supabaseClient.auth.signUp({
-          email,
-          password:authForm.password,
-          options:{
-            data:{nome,telefone},
-            emailRedirectTo:window.location.href
-          }
-        });
+        if(!email&&!telefone){
+          setAuthError('Preenche pelo menos Email ou Telefone.');
+          return;
+        }
+        const digitosTelefone=telefoneDigitado.replace(/\D/g,'');
+        if(telefone&&(digitosTelefone.length<8||digitosTelefone.length>15)){
+          setAuthError('Escreve um número de telefone válido.');
+          return;
+        }
+        const credenciais=email
+          ? await supabaseClient.auth.signUp({
+              email,
+              password:authForm.password,
+              options:{data:{nome,email,telefone},emailRedirectTo:window.location.href}
+            })
+          : await supabaseClient.auth.signUp({
+              phone:telefone!,
+              password:authForm.password,
+              options:{data:{nome,email:null,telefone}}
+            });
+        const {data,error}=credenciais;
         if(error) throw error;
         if(data.session){
+          const nomeConta=data.user?.user_metadata?.nome||nome;
           setAuthModalOpen(false);
           setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+          setAuthNotice(`Conta criada com sucesso · Bem-vindo, ${nomeConta}`);
+          if(tabPendente){setTab(tabPendente);setTabPendente(null);}
         }else{
-          setAuthMode('login');
-          setAuthForm(f=>({...f,identificador:email,password:''}));
-          setAuthMessage('Conta criada. Confirma o email enviado pelo Supabase e depois entra com Email ou Telefone e Palavra-passe.');
+          setAuthModalOpen(false);
+          setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+          setAuthNotice(email
+            ? 'Conta criada com sucesso. Confirma o email enviado pelo Supabase para entrar.'
+            : 'Conta criada com sucesso. Confirma o telefone solicitado pelo Supabase para entrar.');
         }
         return;
       }
@@ -237,23 +296,30 @@ export default function App(){
         setAuthError('Escreve o Email ou Telefone e a Palavra-passe.');
         return;
       }
+      let utilizadorAutenticado:any=null;
       if(identificador.includes('@')){
-        const {error}=await supabaseClient.auth.signInWithPassword({email:identificador.toLowerCase(),password:authForm.password});
+        const {data,error}=await supabaseClient.auth.signInWithPassword({email:identificador.toLowerCase(),password:authForm.password});
         if(error) throw error;
+        utilizadorAutenticado=data.user;
       }else{
-        const {data,error}=await supabaseClient.functions.invoke('login-with-phone',{
-          body:{telefone:normalizarTelefoneAuth(identificador),password:authForm.password}
-        });
-        if(error) throw new Error('Login por telefone indisponível. Confirma que a Edge Function login-with-phone está publicada.');
-        if(!data?.access_token || !data?.refresh_token) throw new Error(data?.error || 'Não foi possível iniciar sessão com este telefone.');
-        const {error:setSessionError}=await supabaseClient.auth.setSession({
-          access_token:data.access_token,
-          refresh_token:data.refresh_token
-        });
-        if(setSessionError) throw setSessionError;
+        const telefone=normalizarTelefoneAuth(identificador);
+        const {data:resultado,error:erroPesquisa}=await supabaseClient.rpc('lookup_profile_email_by_phone',{p_telefone:telefone});
+        if(erroPesquisa) throw new Error('Não foi possível procurar o telefone no Supabase: '+erroPesquisa.message);
+        const perfilTelefone=Array.isArray(resultado)?resultado[0]:null;
+        if(!perfilTelefone?.found){
+          setAuthError('Email ou telefone não encontrado.');
+          return;
+        }
+        const credenciaisTelefone=perfilTelefone.email
+          ? await supabaseClient.auth.signInWithPassword({email:perfilTelefone.email,password:authForm.password})
+          : await supabaseClient.auth.signInWithPassword({phone:telefone,password:authForm.password});
+        if(credenciaisTelefone.error) throw credenciaisTelefone.error;
+        utilizadorAutenticado=credenciaisTelefone.data.user;
       }
       setAuthModalOpen(false);
       setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+      setAuthNotice(`Bem-vindo, ${profile?.nome||utilizadorAutenticado?.user_metadata?.nome||utilizadorAutenticado?.email||utilizadorAutenticado?.phone||''}`.trim());
+      if(tabPendente){setTab(tabPendente);setTabPendente(null);}
     }catch(error:any){
       setAuthError(error?.message || 'Não foi possível autenticar a conta.');
     }finally{
@@ -266,6 +332,8 @@ export default function App(){
     if(error){ setAuthError('Não foi possível terminar a sessão: '+error.message); setAuthModalOpen(true); return; }
     setProfile(null);
     setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+    setTabPendente(null);
+    setTab('home');
   };
 
   useEffect(()=>{ const t=setTimeout(()=> setMostrarSplash(false), 2500); return ()=> clearTimeout(t); },[]);
@@ -507,7 +575,7 @@ export default function App(){
             <div className="ml-auto flex items-center gap-2">
               {authUser ? (
                 <>
-                  <span className="max-w-24 truncate text-[10px] font-bold text-[#0B3D91] sm:max-w-none sm:text-[12px]">Olá, {profile?.nome||authUser.user_metadata?.nome||authUser.email}</span>
+                  <span className="max-w-24 truncate text-[10px] font-bold text-[#0B3D91] sm:max-w-none sm:text-[12px]">Olá, {profile?.nome||authUser.user_metadata?.nome||authUser.email||authUser.phone}</span>
                   <button onClick={sairDaConta} className="min-h-11 rounded-xl bg-[#facc15] px-4 py-2 text-[11px] font-black text-[#0B3D91]">SAIR</button>
                 </>
               ) : (
@@ -521,16 +589,16 @@ export default function App(){
           </section>
           <section className="mt-6 rounded-2xl bg-[#0B3D91] p-4 shadow-xl sm:mt-8 sm:p-7">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
-              <button onClick={()=>setTab('vender')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#F5B81D] px-3 py-5 text-[#102b55] shadow-md transition hover:-translate-y-1 sm:min-h-40">
+              <button onClick={()=>abrirModulo('vender')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#F5B81D] px-3 py-5 text-[#102b55] shadow-md transition hover:-translate-y-1 sm:min-h-40">
                 <span className="text-4xl" aria-hidden="true">🛒</span><span className="text-base font-black sm:text-xl">VENDER</span>
               </button>
-              <button onClick={()=>setTab('viajar')} className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-2xl bg-green-600 px-3 py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
+              <button onClick={()=>abrirModulo('viajar')} className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-2xl bg-green-600 px-3 py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
                 <span className="flex h-14 w-20 items-center justify-center rounded-full bg-white/15"><CoasterIcon size={64} /></span><span className="text-base font-black sm:text-xl">VIAJAR</span>
               </button>
-              <button onClick={()=>setTab('encontrar')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-white px-3 py-5 text-[#0B3D91] shadow-md transition hover:-translate-y-1 sm:min-h-40">
+              <button onClick={()=>abrirModulo('encontrar')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-white px-3 py-5 text-[#0B3D91] shadow-md transition hover:-translate-y-1 sm:min-h-40">
                 <span className="text-4xl" aria-hidden="true">🔍</span><span className="text-base font-black sm:text-xl">ENCONTRAR</span>
               </button>
-              <button onClick={()=>setTab('contratos')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#7C3AED] px-3 py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
+              <button onClick={()=>abrirModulo('contratos')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#7C3AED] px-3 py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
                 <span className="text-4xl" aria-hidden="true">📄</span><span className="text-base font-black sm:text-xl">CONTRATOS</span>
               </button>
             </div>
@@ -572,12 +640,12 @@ export default function App(){
             <div className="logo-flutuar"><LogoWezha size={32} /></div>
             <div><div style={{fontWeight:900, fontSize:16, color:'#0B3D91', lineHeight:1}}>WEZHA <span style={{fontSize:9, color:'#F5B81D', background:'#0B3D91', padding:'1px 5px', borderRadius:999}}>TOTSHE</span></div><div style={{fontSize:9, color:'#666'}}>Contrata-MZ • Contratos • Viagens • Vendas</div></div>
           </div>
-          <div style={{display:'flex', gap:6, flexWrap:'wrap'}}><button onClick={()=>setTab('home')} className="btn-tab" style={{padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background:'white', color:'#0B3D91'}}>INÍCIO</button>{tabs.map((t:any)=> <button key={t.id} onClick={()=>setTab(t.id)} className={`btn-tab ${tab===t.id?'ativo':''}`} style={{display:'flex',alignItems:'center',gap:6,padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background: tab===t.id ? t.cor : 'white', color: tab===t.id ? 'white' : '#0B3D91'}}>{t.id==='viajar'?<CoasterIcon size={36}/>:<span aria-hidden="true">{t.icon}</span>}{t.label}</button>)}</div>
+          <div style={{display:'flex', gap:6, flexWrap:'wrap'}}><button onClick={()=>setTab('home')} className="btn-tab" style={{padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background:'white', color:'#0B3D91'}}>INÍCIO</button>{tabs.map((t:any)=> <button key={t.id} onClick={()=>abrirModulo(t.id)} className={`btn-tab ${tab===t.id?'ativo':''}`} style={{display:'flex',alignItems:'center',gap:6,padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background: tab===t.id ? t.cor : 'white', color: tab===t.id ? 'white' : '#0B3D91'}}>{t.id==='viajar'?<CoasterIcon size={36}/>:<span aria-hidden="true">{t.icon}</span>}{t.label}</button>)}</div>
           <div style={{marginLeft:'auto', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', justifyContent:'flex-end'}}>
             <div style={{color:'white', fontSize:11, fontWeight:700}}>🇲🇿 Moçambique • Maputo • Matola • Xai-Xai</div>
             {authUser ? (
               <>
-                <span style={{color:'white', fontSize:11, fontWeight:800}}>Olá, {profile?.nome||authUser.user_metadata?.nome||authUser.email}</span>
+                <span style={{color:'white', fontSize:11, fontWeight:800}}>Olá, {profile?.nome||authUser.user_metadata?.nome||authUser.email||authUser.phone}</span>
                 <button onClick={sairDaConta} style={{background:'#F5B81D', color:'#0B3D91', border:'none', borderRadius:999, padding:'7px 12px', fontSize:10, fontWeight:900, cursor:'pointer'}}>SAIR</button>
               </>
             ) : (
@@ -600,12 +668,18 @@ export default function App(){
         </>
       )}
 
+      {authNotice && (
+        <div role="status" style={{position:'fixed',top:12,left:'50%',transform:'translateX(-50%)',zIndex:200,width:'min(92vw,520px)',display:'flex',alignItems:'center',gap:12,background:'#dcfce7',border:'1px solid #86efac',color:'#166534',padding:'12px 14px',borderRadius:12,boxShadow:'0 8px 24px rgba(0,0,0,.18)',fontSize:12,fontWeight:800}}>
+          <span style={{flex:1}}>{authNotice}</span>
+          <button type="button" onClick={()=>setAuthNotice('')} aria-label="Fechar aviso" style={{border:0,background:'transparent',color:'#166534',fontWeight:900,fontSize:18,cursor:'pointer'}}>×</button>
+        </div>
+      )}
       {authModalOpen && (
-        <div onClick={()=>{ if(!authLoading) setAuthModalOpen(false); }} style={{position:'fixed', inset:0, background:'rgba(0,0,0,.62)', zIndex:150, display:'flex', alignItems:'center', justifyContent:'center', padding:16}}>
+        <div onClick={fecharAutenticacao} style={{position:'fixed', inset:0, background:'rgba(0,0,0,.62)', zIndex:150, display:'flex', alignItems:'center', justifyContent:'center', padding:16}}>
           <form onSubmit={submeterAutenticacao} onClick={e=>e.stopPropagation()} style={{background:'white', borderRadius:20, padding:22, width:'100%', maxWidth:420, maxHeight:'90vh', overflowY:'auto', boxShadow:'0 20px 60px rgba(0,0,0,.3)'}}>
             <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', gap:12}}>
               <div><LogoWezha size={42} /></div>
-              <button type="button" onClick={()=>setAuthModalOpen(false)} style={{border:0, background:'#f3f4f6', borderRadius:999, padding:'8px 12px', fontWeight:800, cursor:'pointer'}}>FECHAR</button>
+              <button type="button" onClick={fecharAutenticacao} style={{border:0, background:'#f3f4f6', borderRadius:999, padding:'8px 12px', fontWeight:800, cursor:'pointer'}}>FECHAR</button>
             </div>
             <h2 style={{color:'#0B3D91', margin:'14px 0 4px', fontSize:20, fontWeight:900}}>{authMode==='signup'?'Criar conta':'Entrar'}</h2>
             <p style={{fontSize:12, color:'#64748b', margin:'0 0 14px'}}>Uma conta para Vender, Viajar, Encontrar e Contratos.</p>
@@ -617,10 +691,11 @@ export default function App(){
               <>
                 <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Nome</label>
                 <input required autoComplete="name" value={authForm.nome} onChange={e=>setAuthForm({...authForm,nome:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
-                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Email</label>
-                <input required type="email" autoComplete="email" value={authForm.email} onChange={e=>setAuthForm({...authForm,email:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
-                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Telefone</label>
-                <input required type="tel" autoComplete="tel" value={authForm.telefone} onChange={e=>setAuthForm({...authForm,telefone:e.target.value})} placeholder="84 123 4567" style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+                <p style={{fontSize:11,color:'#64748b',margin:'10px 0 0'}}>Preenche pelo menos Email ou Telefone.</p>
+                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Email (opcional)</label>
+                <input type="email" autoComplete="email" value={authForm.email} onChange={e=>setAuthForm({...authForm,email:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Telefone (opcional)</label>
+                <input type="tel" autoComplete="tel" value={authForm.telefone} onChange={e=>setAuthForm({...authForm,telefone:e.target.value})} placeholder="84 123 4567" style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
               </>
             )}
             {authMode==='login' && (

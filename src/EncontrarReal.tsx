@@ -60,9 +60,9 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
     setForm(current=>({
       ...current,
       nome:profile.nome,
-      email:profile.email,
-      telefone:profile.telefone,
-      whatsapp:current.whatsapp || profile.telefone
+      email:profile.email||'',
+      telefone:profile.telefone||'',
+      whatsapp:current.whatsapp || profile.telefone||''
     }));
   },[profile?.id]);
 
@@ -143,7 +143,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
       } else {
         alert('✅ PERFIL REAL CRIADO! Agora aparece na lista.');
         setMostrarForm(false);
-        setForm({ nome: profile.nome, email: profile.email, telefone: profile.telefone, whatsapp: profile.telefone, pais: 'Moçambique', provincia: 'Maputo Cidade', distrito: '', zona: '', profissao: '', empresa: '', descricao: '', nuit: '' });
+        setForm({ nome: profile.nome, email: profile.email||'', telefone: profile.telefone||'', whatsapp: profile.telefone||'', pais: 'Moçambique', provincia: 'Maputo Cidade', distrito: '', zona: '', profissao: '', empresa: '', descricao: '', nuit: '' });
         setAnexos([]);
         carregarReais();
       }

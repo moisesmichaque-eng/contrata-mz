@@ -23,8 +23,8 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 export type UserProfile = {
   id: string;
   nome: string;
-  email: string;
-  telefone: string;
+  email: string | null;
+  telefone: string | null;
 };
 
 export function normalizarTelefoneAuth(value: string) {

@@ -73,9 +73,9 @@ const hojeISO = new Date().toISOString().slice(0,10);
     const novaLoja:any = {
       conta_id:authUser.id,
       nome_loja:formLojaLogin.nomeLoja.trim(),
-      username:profile.telefone,
-      email:profile.email,
-      telefone:profile.telefone,
+      username:profile.telefone||profile.email||'',
+      email:profile.email||'',
+      telefone:profile.telefone||'',
       nuit:formLojaLogin.nuit,
       endereco:formLojaLogin.endereco,
       provincia:formLojaLogin.provincia,
@@ -88,7 +88,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
     if(error){ alert('Não foi possível guardar a loja no Supabase: '+error.message); return; }
     const loja=data||novaLoja;
     setLojaLogada(loja);
-    setPerfilEdit({nomeLoja:loja.nome_loja||'', nuit:loja.nuit||'', endereco:loja.endereco||'', provincia:loja.provincia||'', distrito:loja.cidade||'', ramo:loja.ramo||'', tel:profile.telefone, password:'', novaPassword:'', logoData:loja.logoData||'', funcionarios: []});
+    setPerfilEdit({nomeLoja:loja.nome_loja||'', nuit:loja.nuit||'', endereco:loja.endereco||'', provincia:loja.provincia||'', distrito:loja.cidade||'', ramo:loja.ramo||'', tel:profile.telefone||'', password:'', novaPassword:'', logoData:loja.logoData||'', funcionarios: []});
     carregarTudo(authUser.id);
   };
   const fazerLoginLoja = () => { requireAuth?.(); };

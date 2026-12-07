@@ -391,13 +391,13 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
     setForm(current=>({
       ...current,
       nomeContratante:current.nomeContratante||profile.nome,
-      telefone:current.telefone||profile.telefone,
-      email:current.email||profile.email,
+      telefone:current.telefone||profile.telefone||'',
+      email:current.email||profile.email||'',
       nomeEmpresa:current.nomeEmpresa||profile.nome,
-      telefoneEmpresa:current.telefoneEmpresa||profile.telefone,
-      enderecoEletronico:current.enderecoEletronico||profile.email,
+      telefoneEmpresa:current.telefoneEmpresa||profile.telefone||'',
+      enderecoEletronico:current.enderecoEletronico||profile.email||'',
       empNome:current.empNome||profile.nome,
-      empTel:current.empTel||profile.telefone
+      empTel:current.empTel||profile.telefone||''
     }));
     setArrendamento(current=>({
       ...current,
