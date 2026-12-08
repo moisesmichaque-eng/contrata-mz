@@ -358,32 +358,44 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
 
   const [textoEdit, setTextoEdit] = useState<any>({});
   const textoComEdicoes = (c:any) => textoClausulas(c).map((txt:string,i:number)=> textoEdit[i]!==undefined ? textoEdit[i] : txt);
-  const carregarReais = async () => {
+  const carregarReais = async (isCurrent:()=>boolean=()=>true) => {
     setCarregando(true);
     const cid=authUser?.id||null;
     if(!cid){ setLista([]); setCarregando(false); return; }
-    const {data,error} = await supabase.from('contratos_contratos').select('*').eq('dados->>conta_id',cid).order('created_at',{ascending:false});
+    const {data,error} = await supabase.rpc('meus_contratos');
+    if(!isCurrent()) return;
     if(error){ alert('Erro a carregar contratos: '+error.message); setLista([]); setCarregando(false); return; }
-    try{ setLista((data||[]).map((registro:any)=>lerDadosContrato(registro))); }
+    try{ setLista((Array.isArray(data)?data:[]).map((registro:any)=>lerDadosContrato(registro))); }
     catch(e:any){ alert('Erro a ler os dados dos contratos: '+String(e?.message||e)); setLista([]); }
     setCarregando(false);
   };
 
-  useEffect(()=>{ carregarReais();
+  useEffect(()=>{
+    let active=true;
+    setLista([]);
+    void carregarReais(()=>active);
     // FASE 6: Se abriu via link ?assinar=ID, carrega esse contrato para assinar à distância!
     try{
       const params = new URLSearchParams(window.location.search);
       const idAssinar = params.get('assinar') || params.get('contrato');
       if(idAssinar){
         (async()=>{
-          const { data, error } = await supabase.from('contratos_contratos').select('*').eq('id', idAssinar).single();
-          if(error) throw error;
-          if(data){ setAssinaturaDistancia(lerDadosContrato(data)); setModoAssinatura('distancia'); setMostrarForm(true); setClausulaAtiva(11); }
+          try{
+            const { data, error } = await supabase.rpc('meus_contratos');
+            if(error) throw error;
+            if(!active) return;
+            const contrato=(Array.isArray(data)?data:[]).find((item:any)=>String(item.id)===String(idAssinar));
+            if(!contrato) throw new Error('Este contrato não pertence à conta autenticada.');
+            setAssinaturaDistancia(lerDadosContrato(contrato)); setModoAssinatura('distancia'); setMostrarForm(true); setClausulaAtiva(11);
+          }catch(error:any){
+            if(active) alert('Erro ao carregar contrato para assinatura: '+String(error?.message||error));
+          }
         })();
       }
     }catch(e:any){ alert('Erro ao carregar contrato para assinatura: '+String(e?.message||e)); }
     const profSel = localStorage.getItem('prof_selecionado_contrato');
     if(profSel){ try{ const p=JSON.parse(profSel); const profissao=p.profissao||'Pedreiro'; setForm(f=>({...f, trabNome:p.nome, trabTel:p.telefone||p.whatsapp, trabProf:profissao, tarefas: MODELO_TAREFAS[profissao]||MODELO_TAREFAS["Outros/Particular"]})); setClausulaAtiva(profissao==='Arrendamento de Imoveis'?1:2); }catch(e){} }
+    return ()=>{active=false;};
   },[authUser?.id]);
 
   useEffect(()=>{

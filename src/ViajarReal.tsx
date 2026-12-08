@@ -87,7 +87,46 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
   const comprimirImagem = (file:any)=> new Promise<string>((resolve)=>{ if(!file){ resolve(''); return; } if(!String(file.type||'').startsWith('image/')){ const r=new FileReader(); r.onload=()=>resolve(String(r.result)); r.readAsDataURL(file); return; } const img=new Image(); const url=URL.createObjectURL(file); img.onload=()=>{ try{ const max=1000; let w=img.width, h=img.height; const sc=Math.min(1, max/Math.max(w,h)); w=Math.round(w*sc); h=Math.round(h*sc); const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const cx=cv.getContext('2d'); if(!cx) throw new Error('Nao foi possivel criar o contexto da imagem'); cx.drawImage(img,0,0,w,h); URL.revokeObjectURL(url); resolve(cv.toDataURL('image/jpeg',0.72)); }catch(e){ URL.revokeObjectURL(url); resolve(''); } }; img.onerror=()=>{ URL.revokeObjectURL(url); resolve(''); }; img.src=url; });
   const lerDoc = async (k:string, file:any)=>{ if(!file) return; const conteudo=await comprimirImagem(file); setDocsConteudo((p:any)=>({...p,[k]:String(conteudo)})); setDocsFiles((prev:any)=>({...prev,[k]:file.name})); };
   const [docsNums, setDocsNums] = useState<any>({bi:'', carta:'', livrete:'', seguro:'', licenca:'', fotoViatura:''});
-  const [viaturasTrans, setViaturasTrans] = useState<any[]>(()=>{ try{ return JSON.parse(localStorage.getItem('viajar_viaturas_trans')||'[]'); }catch(e){ return []; } });
+  const [viaturasTrans, setViaturasTrans] = useState<any[]>([]);
+  const carregarMinhasViaturas = async (isCurrent:()=>boolean=()=>true)=>{
+    if(!authUser?.id){ setMinhasViaturas([]); setViaturasTrans([]); return; }
+    const {data,error}=await supabase.rpc('minhas_viaturas');
+    if(!isCurrent()) return;
+    if(error){
+      console.error('Falha ao carregar as viaturas da conta:',error);
+      setMinhasViaturas([]);
+      setViaturasTrans([]);
+      return;
+    }
+    const viaturas=Array.isArray(data)?data:[];
+    const merged:any[]=[];
+    viaturas.forEach((viatura:any)=>{
+      const matricula=String(viatura.matricula||'').toUpperCase();
+      const indice=matricula?merged.findIndex((item:any)=>String(item.matricula||'').toUpperCase()===matricula):-1;
+      if(indice===-1){
+        merged.push(viatura);
+        return;
+      }
+      const status=String(viatura.status||viatura.estado||'').toUpperCase();
+      const statusActual=String(merged[indice].status||merged[indice].estado||'').toUpperCase();
+      if(status.includes('REMOCAO')||status.includes('REMOV')){
+        merged[indice]={...merged[indice],...viatura,status:'SUBMETIDA_A_REMOCAO'};
+      }else if(status.includes('PENDENTE')||status.includes('ESPERA')||status.includes('AGUARD')){
+        merged[indice]={...merged[indice],...viatura,status:'PENDENTE'};
+      }else if(status.includes('APROV')&&!statusActual.includes('APROV')){
+        merged[indice]={...merged[indice],...viatura,status:'APROVADA'};
+      }
+    });
+    setMinhasViaturas(merged);
+    setViaturasTrans(merged);
+  };
+  useEffect(()=>{
+    let active=true;
+    setMinhasViaturas([]);
+    setViaturasTrans([]);
+    void carregarMinhasViaturas(()=>active);
+    return ()=>{active=false;};
+  },[authUser?.id,profile?.telefone]);
   const [formViat, setFormViat] = useState({matricula:'', marca:'', modelo:'', cor:'Branco', lugares:'15', provincia:'', cidade:'', destino:'Xai-Xai -> Maputo', preco:'', foto:'', provOrig:'Gaza', distOrig:'Xai-Xai', provDest:'Maputo Cidade', distDest:'Maputo', nomeMotorista:'', telMotorista:'', nomeDono:'', telDono:''});
   const [editandoMat, setEditandoMat] = useState('');
   // V3 - Distritos REAIS por provincia. Se o distrito nao estiver na lista, escolhe 'Outro (escrever)' e escreve.
@@ -153,8 +192,14 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
   const formatarDataSaida = (d:any)=>{ if(!d) return ''; try{ const dt=new Date(d+'T00:00:00'); return dt.toLocaleDateString('pt-MZ',{day:'2-digit',month:'short',year:'numeric'}); }catch(e){ return d; } };
   // VENDA DE BILHETES ON/OFF - 1 botao so, por viatura. Default ON. Guarda no servidor (se a coluna existir) + neste telefone.
   const vendaOn = (v:any)=>{ try{ const m=JSON.parse(localStorage.getItem('viajar_venda_bilhetes')||'{}'); const k=String(v.matricula||'').toUpperCase(); if(k in m) return !!m[k]; }catch(e){} return v.venda_bilhetes!==false; };
-  const alternarVendaBilhetes = async (v:any)=>{ const k=String(v.matricula||'').toUpperCase(); const proximo=!vendaOn(v); try{ for(const tab of ['viagens_viaturas','viagens_motoristas','viajar_viaturas']){ try{ await supabase.from(tab).update({venda_bilhetes:proximo}).eq('matricula', k); }catch(e){} } }catch(e){} try{ const m=JSON.parse(localStorage.getItem('viajar_venda_bilhetes')||'{}'); m[k]=proximo; localStorage.setItem('viajar_venda_bilhetes', JSON.stringify(m)); }catch(e){} setMinhasViaturas((prev:any)=>prev.map((x:any)=>String(x.matricula||'').toUpperCase()===k?{...x, venda_bilhetes:proximo}:x)); try{ setViaturasTrans((prev:any)=>prev.map((x:any)=>String(x.matricula||'').toUpperCase()===k?{...x, venda_bilhetes:proximo}:x)); }catch(e){} alert(proximo?'✅ Venda de Bilhetes: ON - '+k+' - viajantes já podem comprar.':'⛔ Venda de Bilhetes: OFF - '+k+' - viajantes não conseguem comprar.'); };
-  const guardarSaida = async (v:any)=>{ const f=saidaForm[String(v.matricula||'').toUpperCase()]||{}; const data_saida=f.data||v.data_saida||''; const hora_saida=f.hora||v.hora_saida||''; const dias_antecedencia=parseInt(f.dias||v.dias_antecedencia||3); if(!data_saida || !hora_saida){ alert('Escolhe Data e Hora de saida'); return; } const payload:any={data_saida, hora_saida, dias_antecedencia}; let ok=false; for(const tab of ['viagens_viaturas','viagens_motoristas','viajar_viaturas']){ try{ const r:any=await supabase.from(tab).update(payload).eq('matricula', String(v.matricula||'').toUpperCase()); if(!r.error) ok=true; }catch(e){} } if(!ok){ alert('Nao consegui guardar a saida. Verifica a net.'); return; } setMinhasViaturas((prev:any)=>prev.map((x:any)=>String(x.matricula||'').toUpperCase()===String(v.matricula||'').toUpperCase()?{...x,...payload}:x)); alert('✅ Saida guardada: '+formatarDataSaida(data_saida)+' as '+hora_saida+' - '+ (v.origem||'') + ' -> ' + (v.destino||'') + '.'); };
+  const atualizarMinhaViatura = async (v:any,payload:any)=>{
+    const viaturaPropria=minhasViaturas.find((item:any)=>String(item.id)===String(v.id));
+    if(!viaturaPropria?.id) throw new Error('A viatura não pertence à conta autenticada.');
+    const {error}=await supabase.from('viagens_viaturas').update(payload).eq('id',viaturaPropria.id);
+    if(error) throw error;
+  };
+  const alternarVendaBilhetes = async (v:any)=>{ const k=String(v.matricula||'').toUpperCase(); const proximo=!vendaOn(v); try{ await atualizarMinhaViatura(v,{venda_bilhetes:proximo}); }catch(error:any){ alert('Nao consegui actualizar a venda de bilhetes: '+String(error?.message||error)); return; } try{ const m=JSON.parse(localStorage.getItem('viajar_venda_bilhetes')||'{}'); m[k]=proximo; localStorage.setItem('viajar_venda_bilhetes', JSON.stringify(m)); }catch(e){} setMinhasViaturas((prev:any)=>prev.map((x:any)=>String(x.matricula||'').toUpperCase()===k?{...x, venda_bilhetes:proximo}:x)); setViaturasTrans((prev:any)=>prev.map((x:any)=>String(x.matricula||'').toUpperCase()===k?{...x, venda_bilhetes:proximo}:x)); alert(proximo?'✅ Venda de Bilhetes: ON - '+k+' - viajantes já podem comprar.':'⛔ Venda de Bilhetes: OFF - '+k+' - viajantes não conseguem comprar.'); };
+  const guardarSaida = async (v:any)=>{ const f=saidaForm[String(v.matricula||'').toUpperCase()]||{}; const data_saida=f.data||v.data_saida||''; const hora_saida=f.hora||v.hora_saida||''; const dias_antecedencia=parseInt(f.dias||v.dias_antecedencia||3); if(!data_saida || !hora_saida){ alert('Escolhe Data e Hora de saida'); return; } const payload:any={data_saida, hora_saida, dias_antecedencia}; try{ await atualizarMinhaViatura(v,payload); }catch(error:any){ alert('Nao consegui guardar a saida: '+String(error?.message||error)); return; } setMinhasViaturas((prev:any)=>prev.map((x:any)=>String(x.matricula||'').toUpperCase()===String(v.matricula||'').toUpperCase()?{...x,...payload}:x)); alert('✅ Saida guardada: '+formatarDataSaida(data_saida)+' as '+hora_saida+' - '+ (v.origem||'') + ' -> ' + (v.destino||'') + '.'); };
   const [reservaViatura, setReservaViatura] = useState<any>(null);
   const [notificacoes, setNotificacoes] = useState<any[]>(()=>{ try{ return JSON.parse(localStorage.getItem('viajar_notificacoes')||'[]'); }catch(e){ return []; } });
   const carregarReais = async () => {
@@ -292,13 +337,10 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
       return;
     }
     // So agora, com tudo confirmado no servidor, guarda copia local + mostra sucesso + WhatsApp ao dono
-    const nova:any = {...formViat, matricula:mat, destino:rotaDef, fotos:{...fotosViatura}, fotoFrente:fotosViatura.frente, foto:fotosViatura.frente, paragens:paragens.filter((p:any)=>p.nome.trim()), rota:rotaDef, provOrig:formViat.provOrig, distOrig:formViat.distOrig, provDest:formViat.provDest, distDest:formViat.distDest, id:Date.now(), nome:formViat.nomeMotorista, nomeMotorista:formViat.nomeMotorista, telMotorista:formViat.telMotorista, telefone:formViat.telMotorista, nomeDono:formViat.nomeDono||transLogado.nome, telDono:formViat.telDono||transLogado.tel, transportador:formViat.nomeDono||transLogado.nome, tel:formViat.telDono||transLogado.tel, docs:{...docsNums, files:{...docsFiles}}, docsFiles:{...docsFiles}, docsNums:{...docsNums}, status:'PENDENTE', dataSubmissao:new Date().toLocaleString('pt-MZ')};
-    
-    const listaN=[nova, ...viaturasTrans]; setViaturasTrans(listaN); localStorage.setItem('viajar_viaturas_trans', JSON.stringify(listaN));
     setDocsConteudo({});
     setFormViat({matricula:'', marca:'', modelo:'', cor:'Branco', lugares:'15', provincia:'', cidade:'', destino:'Xai-Xai -> Maputo', preco:'', foto:'', provOrig:'Gaza', distOrig:'Xai-Xai', provDest:'Maputo Cidade', distDest:'Maputo', nomeMotorista:profile?.nome||'', telMotorista:profile?.telefone||'', nomeDono:profile?.nome||'', telDono:profile?.telefone||''}); setFotosViatura({frente:'', ladoEsq:'', ladoDir:'', tras:'', dentro:''}); setParagens([{nome:'', valor:''}]); setMostrarMaisCarros(true);
     setAbaTrans('minhas');
-    try{ const {data} = await supabase.from('viagens_viaturas').select('*').order('created_at',{ascending:false}).limit(200); const tel = String(transLogado.tel||'').replace(/[^0-9]/g,''); setMinhasViaturas((data||[]).filter((v:any)=>{ const a=String(v.tel||v.telefone||v.tel_motorista||'').replace(/[^0-9]/g,''); const b=String(v.tel_dono||v.telDono||'').replace(/[^0-9]/g,''); const fim=tel.slice(-9); return a.endsWith(fim) || b.endsWith(fim) || String(v.conta_id||'')===String(transLogado.conta_id||''); })); }catch(e){}
+    await carregarMinhasViaturas();
     setASubmeter(false);
     alert('✅ Viatura SUBMETIDA! Foi para 2. Minhas Viaturas como ⏳ PENDENTE. O dono vai analisar os documentos.');
     try{ const msg = `NOVA VIATURA PARA APROVAR - WEZHA\nMatricula: ${mat}\nCarro: ${formViat.marca} ${formViat.modelo} - Cor: ${formViat.cor}\nMotorista: ${formViat.nomeMotorista} - ${formViat.telMotorista}\nRota: ${rotaDef}\nLugares: ${formViat.lugares}\nDocumentos: Carta + Livrete + Seguro enviados. Vê no Painel do Dono.`; window.open('https://wa.me/258823832513?text=' + encodeURIComponent(msg), '_blank'); }catch(e){}
@@ -451,7 +493,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
                 {/* 5 BOTÕES TRANSPORTADOR - tudo real no Supabase */}
                 <div className="flex gap-2 mt-4 flex-wrap">
                   <button onClick={()=>setAbaTrans('registar')} className={`px-4 py-2 rounded-full text-[12px] font-bold ${abaTrans==='registar'?'bg-[#0a66c2] text-white':'bg-blue-100 text-blue-800'}`}>🚌 1. Registar Viatura</button>
-                  <button onClick={async()=>{ setAbaTrans('minhas'); try{ const [a,b,c] = await Promise.all([supabase.from('viagens_viaturas').select('*').order('created_at',{ascending:false}).limit(200), supabase.from('viagens_motoristas').select('*').order('ultima_atualizacao',{ascending:false}).limit(200), supabase.from('viajar_viaturas').select('*').order('created_at',{ascending:false}).limit(200)]); const tel = String(transLogado.tel||'').replace(/[^0-9]/g,''); const cid = String(transLogado.conta_id||''); const ok = (v:any)=>{ const vt=String(v.tel||v.telefone||v.telMotorista||'').replace(/[^0-9]/g,''); const vd=String(v.tel_dono||v.telDono||v.telefone_dono||'').replace(/[^0-9]/g,''); const vc=String(v.conta_id||''); const bateTel=(x:string)=> tel && x && (x===tel || x.endsWith(tel.slice(-9)) || tel.endsWith(x.slice(-9))); return (cid && vc===cid) || bateTel(vt) || bateTel(vd); }; const merged:any[]=[]; const seen=new Set(); [...(a.data||[]), ...(b.data||[]), ...(c.data||[])].filter(ok).forEach((v:any)=>{ const k=String(v.matricula||'').toUpperCase(); if(!k){ merged.push(v); return; } const idx = merged.findIndex((x:any)=>String(x.matricula||'').toUpperCase()===k); const st=String(v.status||v.estado||'').toUpperCase(); if(idx===-1){ merged.push(v); } else if(st.includes('REMOCAO')||st.includes('REMOV')){ merged[idx]={...merged[idx], ...v, status:'SUBMETIDA_A_REMOCAO'}; } else if(st.includes('PENDENTE')||st.includes('ESPERA')||st.includes('AGUARD')){ merged[idx]={...merged[idx], ...v, status:'PENDENTE'}; } else if(st.includes('APROV') && !String(merged[idx].status||merged[idx].estado||'').toUpperCase().includes('APROV')){ merged[idx]=v; } }); setMinhasViaturas(merged); }catch(e){ setMinhasViaturas([]); } }} className={`px-4 py-2 rounded-full text-[12px] font-bold ${abaTrans==='minhas'?'bg-green-600 text-white':'bg-green-100 text-green-800'}`}>🚐 2. Minhas Viaturas</button>
+                  <button onClick={()=>{ setAbaTrans('minhas'); void carregarMinhasViaturas(); }} className={`px-4 py-2 rounded-full text-[12px] font-bold ${abaTrans==='minhas'?'bg-green-600 text-white':'bg-green-100 text-green-800'}`}>🚐 2. Minhas Viaturas</button>
                   <button onClick={async()=>{ setAbaTrans('reservas'); try{ const {data} = await supabase.from('viagens_reservas').select('*').order('created_at',{ascending:false}).limit(100); setReservasTrans((data||[]).filter((r:any)=> r.transportador_tel===transLogado.tel || r.matricula)); }catch(e){ setReservasTrans(reservas.filter((r:any)=> r.transportador_tel===transLogado.tel)); } }} className={`px-4 py-2 rounded-full text-[12px] font-bold ${abaTrans==='reservas'?'bg-[#F5B81D] text-black':'bg-yellow-100 text-yellow-800'}`}>🎫 3. Reservas por Viatura</button>
                   <button onClick={async()=>{ setAbaTrans('historico'); try{ const {data} = await supabase.from('viagens_reservas').select('*').order('created_at',{ascending:false}).limit(200); setReservasTrans(data||[]); }catch(e){} }} className={`px-4 py-2 rounded-full text-[12px] font-bold ${abaTrans==='historico'?'bg-black text-white':'bg-gray-100'}`}>📊 4. Histórico Bilhetes / Valores</button>
                   <button onClick={async()=>{ setAbaTrans('pedidos'); await carregarPedidosEspeciais(); }} className={`px-4 py-2 rounded-full text-[12px] font-bold ${abaTrans==='pedidos'?'bg-purple-600 text-white':'bg-purple-100 text-purple-800'}`}>🚗 5. Pedidos Privada / Camião</button>

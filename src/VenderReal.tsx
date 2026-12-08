@@ -382,22 +382,27 @@ const hojeISO = new Date().toISOString().slice(0,10);
 
   useEffect(()=>{
     let active=true;
+    setCarregando(false);
     if(!authUser){
       setLojaLogada(null);
       setStockProdutos([]);
       setFaturas([]);
       return ()=>{active=false;};
     }
-    supabase.from('lojas').select('*').eq('conta_id',authUser.id).maybeSingle().then(({data,error}:any)=>{
+    setLojaLogada(null);
+    setStockProdutos([]);
+    setFaturas([]);
+    supabase.rpc('minha_loja').then(({data,error}:any)=>{
       if(!active) return;
       if(error){ alert('Erro ao carregar a loja associada à conta Supabase: '+error.message); return; }
-      if(!data){ setLojaLogada(null); return; }
-      setLojaLogada(data);
-      setPerfilEdit({nomeLoja:data.nome_loja||'', nuit:data.nuit||'', endereco:data.endereco||'', provincia:data.provincia||'', distrito:data.cidade||'', ramo:data.ramo||'', tel:profile?.telefone||'', password:'', novaPassword:'', logoData:data.logoData||'', funcionarios:data.funcionarios||[]});
-      carregarTudo(authUser.id);
+      const loja=Array.isArray(data)?data[0]:data;
+      if(!loja){ setLojaLogada(null); setStockProdutos([]); setFaturas([]); return; }
+      setLojaLogada(loja);
+      setPerfilEdit({nomeLoja:loja.nome_loja||'', nuit:loja.nuit||'', endereco:loja.endereco||'', provincia:loja.provincia||'', distrito:loja.cidade||'', ramo:loja.ramo||'', tel:profile?.telefone||'', password:'', novaPassword:'', logoData:loja.logoData||'', funcionarios:loja.funcionarios||[]});
+      void carregarTudo(loja.conta_id||authUser.id,()=>active);
     });
     return ()=>{active=false;};
-  },[authUser?.id]);
+  },[authUser?.id,profile?.telefone]);
   useEffect(()=>{
     if(!authUser?.id) { setHistoricoPrecos([]); return; }
     try{ setHistoricoPrecos(JSON.parse(localStorage.getItem(`precos_historico_${authUser.id}`)||'[]')); }
@@ -405,11 +410,11 @@ const hojeISO = new Date().toISOString().slice(0,10);
   },[authUser?.id]);
   useEffect(()=>{ if(lojaLogada?.conta_id){ try{ const v=JSON.parse(localStorage.getItem(`loja_fornecedores_${lojaLogada.conta_id}`)||'[]'); setFornecedores(v); }catch(e){ setFornecedores([]); } try{ const f=JSON.parse(localStorage.getItem(`loja_fechos_${lojaLogada.conta_id}`)||'[]'); setFechos(f); }catch(e){ setFechos([]); } } },[lojaLogada?.conta_id]);
 
-  const carregarTudo = async (conta_id:string) => {
+  const carregarTudo = async (conta_id:string,isCurrent:()=>boolean=()=>true) => {
     setCarregando(true);
     const { data: prods, error: errP } = await supabase.from('produtos_loja').select('*').eq('conta_id', conta_id).order('created_at',{ascending:true});
+    if(!isCurrent()) return;
     if(errP) console.error(errP);
-    const { data: fats } = await supabase.from('faturas_loja').select('*').eq('conta_id', conta_id).order('created_at',{ascending:false});
     const lista = (prods||[]).map((p:any)=>{
       const stockInicialArm = p.stock_inicial_armazem ?? p.stock_armazem ?? 0;
       const entrada = p.entrada ?? 0;
@@ -422,7 +427,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
       return {...p, codigo:p.codigo||`COD-${Math.floor(Math.random()*90000)+10000}`, dataEntrada:p.created_at?new Date(p.created_at).toISOString().slice(0,10):dataStockDiario, stockInicialArmazem:stockInicialArm, entrada, saida, stockFinalArmazem:stockFinalArm, stockInicialLoja, recepcao, vendaHoje, stockFinalLoja, stockTotal:stockFinalArm+stockFinalLoja, precoUnit:p.preco||0, armazem:p.armazem||'Matola - Principal'};
     });
     lista.forEach((p:any)=>{ if(fotosV35[p.id]) p.imagem = fotosV35[p.id]; }); setStockProdutos(lista);
-    setFaturas((fats as any)||[]);
+    setFaturas([]);
     setCarregando(false);
   };
 

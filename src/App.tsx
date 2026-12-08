@@ -100,6 +100,11 @@ export default function App(){
   const [authError, setAuthError] = useState('');
   const [authMessage, setAuthMessage] = useState('');
   const [authNotice, setAuthNotice] = useState('');
+  const [emailConfirmacao, setEmailConfirmacao] = useState('');
+  const [confirmacaoEmailPendente, setConfirmacaoEmailPendente] = useState(false);
+  const [mostrarTelaVerificarEmail, setMostrarTelaVerificarEmail] = useState(false);
+  const [reenvioEmailLoading, setReenvioEmailLoading] = useState(false);
+  const [reenvioEmailSegundos, setReenvioEmailSegundos] = useState(0);
   const [authForm, setAuthForm] = useState({ nome:'', email:'', telefone:'', identificador:'', password:'' });
   const [tab, setTab] = useState<'home'|'encontrar'|'viajar'|'vender'|'contratos'|'contratos-form'>('home');
   const [tabPendente, setTabPendente] = useState<'encontrar'|'viajar'|'vender'|'contratos'|null>(null);
@@ -218,6 +223,11 @@ export default function App(){
     setTabPendente(null);
     setAuthModalOpen(false);
   },[authUser?.id,tabPendente]);
+  useEffect(()=>{
+    if(reenvioEmailSegundos<=0) return;
+    const timer=window.setTimeout(()=>setReenvioEmailSegundos(segundos=>Math.max(0,segundos-1)),1000);
+    return ()=>window.clearTimeout(timer);
+  },[reenvioEmailSegundos]);
 
   const abrirAutenticacao = (mode:'login'|'signup'='login')=>{
     setAuthError('');
@@ -243,6 +253,22 @@ export default function App(){
       return;
     }
     setTab(destino);
+  };
+  const reenviarEmailConfirmacao = async ()=>{
+    if(!emailConfirmacao||reenvioEmailLoading||reenvioEmailSegundos>0) return;
+    setReenvioEmailLoading(true);
+    setAuthError('');
+    setAuthMessage('');
+    try{
+      const {error}=await supabaseClient.auth.resend({type:'signup',email:emailConfirmacao});
+      if(error) throw error;
+      setAuthMessage('Email reenviado. Verifica a tua caixa de entrada e o spam.');
+      setReenvioEmailSegundos(60);
+    }catch(error:any){
+      setAuthError('Não foi possível reenviar o email: '+String(error?.message||error));
+    }finally{
+      setReenvioEmailLoading(false);
+    }
   };
   const submeterAutenticacao = async (event:any)=>{
     event.preventDefault();
@@ -287,8 +313,17 @@ export default function App(){
         if(data.session){
           setAuthModalOpen(false);
           setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+          setConfirmacaoEmailPendente(false);
+          setMostrarTelaVerificarEmail(false);
           setAuthNotice(`Conta criada com sucesso · Bem-vindo, ${nomeConta}`);
           if(tabPendente){setTab(tabPendente);setTabPendente(null);}
+        }else if(email){
+          setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+          setEmailConfirmacao(email);
+          setConfirmacaoEmailPendente(true);
+          setMostrarTelaVerificarEmail(true);
+          setAuthError('');
+          setAuthMessage('');
         }else{
           setAuthModalOpen(false);
           setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
@@ -315,15 +350,72 @@ export default function App(){
         }
         const emailInterno=`${telefone}@wezha-totshe.com`;
         const credenciaisTelefone=await supabaseClient.auth.signInWithPassword({email:emailInterno,password:authForm.password});
-        if(credenciaisTelefone.error) throw credenciaisTelefone.error;
-        utilizadorAutenticado=credenciaisTelefone.data.user;
+        if(!credenciaisTelefone.error){
+          utilizadorAutenticado=credenciaisTelefone.data.user;
+        }else{
+          const erroLogin=credenciaisTelefone.error;
+          if(!/invalid login credentials|invalid credentials/i.test(String(erroLogin.message||''))) throw erroLogin;
+          const moduloAtual=tabPendente||(tab==='contratos-form'?'contratos':tab);
+          if(moduloAtual!=='vender'&&moduloAtual!=='viajar') throw erroLogin;
+
+          const {data:resultadoLegado,error:erroLegado}=await supabaseClient.rpc('verify_legacy_module_login',{
+            p_module:moduloAtual,
+            p_telefone:telefone,
+            p_password:authForm.password
+          });
+          if(erroLegado) throw erroLegado;
+          const contaLegada=Array.isArray(resultadoLegado)?resultadoLegado[0]:null;
+          if(!contaLegada) throw erroLogin;
+
+          const emailLegado=String(contaLegada.email||'').trim().toLowerCase();
+          const emailAuth=emailLegado.includes('@')?emailLegado:emailInterno;
+          const loginLegado=await supabaseClient.auth.signInWithPassword({email:emailAuth,password:authForm.password});
+          if(!loginLegado.error){
+            utilizadorAutenticado=loginLegado.data.user;
+          }else if(!/invalid login credentials|invalid credentials/i.test(String(loginLegado.error.message||''))){
+            throw loginLegado.error;
+          }else{
+            const recuperacao=await supabaseClient.auth.signUp({
+              email:emailAuth,
+              password:authForm.password,
+              options:{data:{nome:contaLegada.nome||'Utilizador',email:emailLegado||null,telefone}}
+            });
+            if(recuperacao.error){
+              const jaExiste=/already registered|already exists/i.test(String(recuperacao.error.message||''));
+              throw new Error(jaExiste
+                ? 'A conta Auth já existe. Entra com a palavra-passe actual do perfil.'
+                : recuperacao.error.message);
+            }
+            if(!recuperacao.data.session){
+              throw new Error(emailLegado
+                ? 'A conta antiga foi validada, mas o Supabase exige confirmação do email antes de entrar.'
+                : 'A conta antiga foi validada, mas o Supabase não abriu sessão. Verifica a configuração de confirmação de email.');
+            }
+            utilizadorAutenticado=recuperacao.data.user;
+          }
+        }
       }
       setAuthModalOpen(false);
       setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+      setConfirmacaoEmailPendente(false);
+      setMostrarTelaVerificarEmail(false);
       setAuthNotice(`Bem-vindo, ${utilizadorAutenticado?.user_metadata?.nome||profile?.nome||utilizadorAutenticado?.email||utilizadorAutenticado?.phone||''}`.trim());
       if(tabPendente){setTab(tabPendente);setTabPendente(null);}
     }catch(error:any){
       const detalhe=String(error?.message||'');
+      const emailNaoConfirmado=error?.code==='email_not_confirmed'||/email.*not confirmed|email.*not verified|confirm.*email/i.test(detalhe);
+      if(authMode==='login'&&emailNaoConfirmado){
+        const identificador=authForm.identificador.trim();
+        const emailDigitado=identificador.includes('@')
+          ? identificador.toLowerCase()
+          : `${normalizarTelefoneAuth(identificador)}@wezha-totshe.com`;
+        setEmailConfirmacao(emailDigitado);
+        setConfirmacaoEmailPendente(true);
+        setMostrarTelaVerificarEmail(false);
+        setAuthError('');
+        setAuthMessage('');
+        return;
+      }
       const duplicada=error?.code==='23505'||/already registered|already exists|duplicate key|unique constraint/i.test(detalhe);
       setAuthError(authMode==='signup'&&duplicada
         ? 'Conta já existe, faz Entrar com a palavra-passe antiga.'
@@ -568,6 +660,8 @@ export default function App(){
     );
   }
 
+  const mostrarAvisoConfirmacaoEmail=mostrarTelaVerificarEmail||(authMode==='login'&&confirmacaoEmailPendente);
+
   return (
     <div style={{minHeight:'100vh', background:tab==='home'?'#FFF2B8':'linear-gradient(180deg,#EAF0F9 0%, #F6F8FB 30%, #FFF7E0 100%)', fontFamily:'system-ui, sans-serif'}}>
       <style>{`@keyframes flutuar { 0%,100%{ transform: translateY(0)} 50%{ transform: translateY(-4px)} } @keyframes brilhar { 0%,100%{ box-shadow: 0 0 0 rgba(245,184,29,0)} 50%{ box-shadow: 0 0 18px rgba(245,184,29,.7)} } .btn-tab{ transition: all .25s ease; } .btn-tab:hover{ transform: translateY(-2px) scale(1.03); } .btn-tab.ativo{ animation: brilhar 1.6s infinite; } .logo-flutuar{ animation: flutuar 3s ease-in-out infinite; }`}</style>
@@ -687,36 +781,50 @@ export default function App(){
               <div><LogoWezha size={42} /></div>
               <button type="button" onClick={fecharAutenticacao} style={{border:0, background:'#f3f4f6', borderRadius:999, padding:'8px 12px', fontWeight:800, cursor:'pointer'}}>FECHAR</button>
             </div>
-            <h2 style={{color:'#0B3D91', margin:'14px 0 4px', fontSize:20, fontWeight:900}}>{authMode==='signup'?'Criar conta':'Entrar'}</h2>
-            <p style={{fontSize:12, color:'#64748b', margin:'0 0 14px'}}>Uma conta para Vender, Viajar, Encontrar e Contratos.</p>
-            <div style={{display:'flex', gap:8, marginBottom:14}}>
-              <button type="button" onClick={()=>{setAuthMode('login');setAuthError('');setAuthMessage('');}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='login'?'#0B3D91':'#eef2f7', color:authMode==='login'?'white':'#0B3D91', fontWeight:800}}>ENTRAR</button>
-              <button type="button" onClick={()=>{setAuthMode('signup');setAuthError('');setAuthMessage('');}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='signup'?'#0B3D91':'#eef2f7', color:authMode==='signup'?'white':'#0B3D91', fontWeight:800}}>REGISTAR-SE</button>
-            </div>
-            {authMode==='signup' && (
+            <h2 style={{color:'#0B3D91', margin:'14px 0 4px', fontSize:20, fontWeight:900}}>{mostrarTelaVerificarEmail?'Verifica o teu email':authMode==='signup'?'Criar conta':'Entrar'}</h2>
+            <p style={{fontSize:12, color:'#64748b', margin:'0 0 14px'}}>{mostrarTelaVerificarEmail?`Enviámos um email de confirmação para ${emailConfirmacao}.`:'Uma conta para Vender, Viajar, Encontrar e Contratos.'}</p>
+            {mostrarAvisoConfirmacaoEmail && (
+              <div role="alert" style={{background:'#fef3c7', border:'2px solid #f59e0b', color:'#78350f', borderRadius:12, padding:14, marginBottom:14}}>
+                <p style={{fontSize:13, fontWeight:900, lineHeight:1.5, margin:'0 0 12px'}}>Conta por confirmar — verifica o teu email. Se não recebeste o email, carrega em Reenviar.</p>
+                <button type="button" onClick={reenviarEmailConfirmacao} disabled={reenvioEmailLoading||reenvioEmailSegundos>0} style={{width:'100%', minHeight:52, padding:'14px 12px', border:0, borderRadius:10, background:reenvioEmailLoading||reenvioEmailSegundos>0?'#94a3b8':'#d97706', color:'white', fontSize:14, fontWeight:900, cursor:reenvioEmailLoading||reenvioEmailSegundos>0?'not-allowed':'pointer'}}>
+                  {reenvioEmailLoading?'A REENVIAR EMAIL...':reenvioEmailSegundos>0?`Reenviar em ${reenvioEmailSegundos}s...`:'REENVIAR EMAIL DE CONFIRMAÇÃO'}
+                </button>
+                {authMessage && <p role="status" style={{background:'#ecfdf5', color:'#047857', borderRadius:8, padding:10, fontSize:12, fontWeight:800, margin:'10px 0 0'}}>{authMessage}</p>}
+                {authError && <p role="alert" style={{background:'#fef2f2', color:'#b91c1c', borderRadius:8, padding:10, fontSize:12, margin:'10px 0 0'}}>{authError}</p>}
+              </div>
+            )}
+            {!mostrarTelaVerificarEmail && (
               <>
-                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Nome</label>
-                <input required autoComplete="name" value={authForm.nome} onChange={e=>setAuthForm({...authForm,nome:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
-                <p style={{fontSize:11,color:'#64748b',margin:'10px 0 0'}}>Preenche pelo menos Email ou Telefone.</p>
-                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Email (opcional)</label>
-                <input type="email" autoComplete="email" value={authForm.email} onChange={e=>setAuthForm({...authForm,email:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
-                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Telefone (opcional)</label>
-                <input type="tel" autoComplete="tel" value={authForm.telefone} onChange={e=>setAuthForm({...authForm,telefone:e.target.value})} placeholder="84 123 4567" style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+                <div style={{display:'flex', gap:8, marginBottom:14}}>
+                  <button type="button" onClick={()=>{setAuthMode('login');setAuthError('');setAuthMessage('');}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='login'?'#0B3D91':'#eef2f7', color:authMode==='login'?'white':'#0B3D91', fontWeight:800}}>ENTRAR</button>
+                  <button type="button" onClick={()=>{setAuthMode('signup');setAuthError('');setAuthMessage('');}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='signup'?'#0B3D91':'#eef2f7', color:authMode==='signup'?'white':'#0B3D91', fontWeight:800}}>REGISTAR-SE</button>
+                </div>
+                {authMode==='signup' && (
+                  <>
+                    <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Nome</label>
+                    <input required autoComplete="name" value={authForm.nome} onChange={e=>setAuthForm({...authForm,nome:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+                    <p style={{fontSize:11,color:'#64748b',margin:'10px 0 0'}}>Preenche pelo menos Email ou Telefone.</p>
+                    <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Email (opcional)</label>
+                    <input type="email" autoComplete="email" value={authForm.email} onChange={e=>setAuthForm({...authForm,email:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+                    <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Telefone (opcional)</label>
+                    <input type="tel" autoComplete="tel" value={authForm.telefone} onChange={e=>setAuthForm({...authForm,telefone:e.target.value})} placeholder="84 123 4567" style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+                  </>
+                )}
+                {authMode==='login' && (
+                  <>
+                    <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Email ou Telefone</label>
+                    <input required autoComplete="username" value={authForm.identificador} onChange={e=>setAuthForm({...authForm,identificador:e.target.value})} placeholder="email@exemplo.com ou 84 123 4567" style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+                  </>
+                )}
+                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Palavra-passe</label>
+                <input required type="password" autoComplete={authMode==='signup'?'new-password':'current-password'} value={authForm.password} onChange={e=>setAuthForm({...authForm,password:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+                {authError&&!mostrarAvisoConfirmacaoEmail && <p role="alert" style={{background:'#fef2f2', color:'#b91c1c', borderRadius:8, padding:10, fontSize:11, marginTop:12}}>{authError}</p>}
+                {authMessage&&!mostrarAvisoConfirmacaoEmail && <p role="status" style={{background:'#ecfdf5', color:'#047857', borderRadius:8, padding:10, fontSize:11, marginTop:12}}>{authMessage}</p>}
+                <button type="submit" disabled={authLoading} style={{width:'100%', marginTop:14, padding:13, border:0, borderRadius:999, background:authLoading?'#94a3b8':'#16a34a', color:'white', fontWeight:900, cursor:authLoading?'wait':'pointer'}}>
+                  {authLoading?'A processar...':authMode==='signup'?'CRIAR CONTA':'ENTRAR'}
+                </button>
               </>
             )}
-            {authMode==='login' && (
-              <>
-                <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Email ou Telefone</label>
-                <input required autoComplete="username" value={authForm.identificador} onChange={e=>setAuthForm({...authForm,identificador:e.target.value})} placeholder="email@exemplo.com ou 84 123 4567" style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
-              </>
-            )}
-            <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Palavra-passe</label>
-            <input required type="password" autoComplete={authMode==='signup'?'new-password':'current-password'} value={authForm.password} onChange={e=>setAuthForm({...authForm,password:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
-            {authError && <p role="alert" style={{background:'#fef2f2', color:'#b91c1c', borderRadius:8, padding:10, fontSize:11, marginTop:12}}>{authError}</p>}
-            {authMessage && <p role="status" style={{background:'#ecfdf5', color:'#047857', borderRadius:8, padding:10, fontSize:11, marginTop:12}}>{authMessage}</p>}
-            <button type="submit" disabled={authLoading} style={{width:'100%', marginTop:14, padding:13, border:0, borderRadius:999, background:authLoading?'#94a3b8':'#16a34a', color:'white', fontWeight:900, cursor:authLoading?'wait':'pointer'}}>
-              {authLoading?'A processar...':authMode==='signup'?'CRIAR CONTA':'ENTRAR'}
-            </button>
           </form>
         </div>
       )}
