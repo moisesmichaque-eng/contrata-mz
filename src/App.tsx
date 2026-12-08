@@ -293,15 +293,20 @@ export default function App(){
           setAuthError('O telefone deve ter 9 dígitos.');
           return;
         }
-        const emailAuth=email||`${telefone}@wezha-totshe.com`;
-        const credenciais=await supabaseClient.auth.signUp({
-          email:emailAuth,
-          password:authForm.password,
-          options:{
-            data:{nome,email:email||null,telefone},
-            ...(email?{emailRedirectTo:window.location.href}:{})
-          }
-        });
+        const credenciais=email
+          ? await supabaseClient.auth.signUp({
+              email,
+              password:authForm.password,
+              options:{
+                data:{nome,email,telefone},
+                emailRedirectTo:window.location.href
+              }
+            })
+          : await supabaseClient.auth.signUp({
+              phone:`+258${telefone}`,
+              password:authForm.password,
+              options:{data:{nome,email:null,telefone}}
+            });
         const {data,error}=credenciais;
         if(error) throw error;
         if(!data.user) throw new Error('Não foi possível criar a conta no Supabase.');
@@ -325,9 +330,7 @@ export default function App(){
           setAuthError('');
           setAuthMessage('');
         }else{
-          setAuthModalOpen(false);
-          setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
-          setAuthNotice(`Conta criada com sucesso · Bem-vindo, ${nomeConta}${email?'. Confirma o email enviado pelo Supabase para entrar.':''}`);
+          setAuthError('O Supabase ainda exige confirmação do telefone. Para entrar sem verificação, desativa “Confirm phone” nas definições de Auth. A conta foi criada e não precisa de ser criada novamente.');
         }
         return;
       }
@@ -349,49 +352,65 @@ export default function App(){
           return;
         }
         const emailInterno=`${telefone}@wezha-totshe.com`;
-        const credenciaisTelefone=await supabaseClient.auth.signInWithPassword({email:emailInterno,password:authForm.password});
-        if(!credenciaisTelefone.error){
-          utilizadorAutenticado=credenciaisTelefone.data.user;
+        const credenciaisEmailInterno=await supabaseClient.auth.signInWithPassword({email:emailInterno,password:authForm.password});
+        if(!credenciaisEmailInterno.error){
+          utilizadorAutenticado=credenciaisEmailInterno.data.user;
         }else{
-          const erroLogin=credenciaisTelefone.error;
-          if(!/invalid login credentials|invalid credentials/i.test(String(erroLogin.message||''))) throw erroLogin;
-          const moduloAtual=tabPendente||(tab==='contratos-form'?'contratos':tab);
-          if(moduloAtual!=='vender'&&moduloAtual!=='viajar') throw erroLogin;
+          const erroLogin=credenciaisEmailInterno.error;
+          const mensagemErroLogin=String(erroLogin.message||'');
+          const credenciaisInvalidas=/invalid login credentials|invalid credentials/i.test(mensagemErroLogin);
+          const emailNaoConfirmado=erroLogin.code==='email_not_confirmed';
+          if(!credenciaisInvalidas&&!emailNaoConfirmado) throw erroLogin;
 
-          const {data:resultadoLegado,error:erroLegado}=await supabaseClient.rpc('verify_legacy_module_login',{
-            p_module:moduloAtual,
-            p_telefone:telefone,
-            p_password:authForm.password
-          });
-          if(erroLegado) throw erroLegado;
-          const contaLegada=Array.isArray(resultadoLegado)?resultadoLegado[0]:null;
-          if(!contaLegada) throw erroLogin;
-
-          const emailLegado=String(contaLegada.email||'').trim().toLowerCase();
-          const emailAuth=emailLegado.includes('@')?emailLegado:emailInterno;
-          const loginLegado=await supabaseClient.auth.signInWithPassword({email:emailAuth,password:authForm.password});
-          if(!loginLegado.error){
-            utilizadorAutenticado=loginLegado.data.user;
-          }else if(!/invalid login credentials|invalid credentials/i.test(String(loginLegado.error.message||''))){
-            throw loginLegado.error;
+          const loginTelefone=await supabaseClient.auth.signInWithPassword({phone:`+258${telefone}`,password:authForm.password});
+          if(!loginTelefone.error){
+            utilizadorAutenticado=loginTelefone.data.user;
           }else{
-            const recuperacao=await supabaseClient.auth.signUp({
-              email:emailAuth,
-              password:authForm.password,
-              options:{data:{nome:contaLegada.nome||'Utilizador',email:emailLegado||null,telefone}}
-            });
-            if(recuperacao.error){
-              const jaExiste=/already registered|already exists/i.test(String(recuperacao.error.message||''));
-              throw new Error(jaExiste
-                ? 'A conta Auth já existe. Entra com a palavra-passe actual do perfil.'
-                : recuperacao.error.message);
+            const erroLoginTelefone=loginTelefone.error;
+            const mensagemErroTelefone=String(erroLoginTelefone.message||'');
+            const credenciaisTelefoneInvalidas=/invalid login credentials|invalid credentials/i.test(mensagemErroTelefone);
+            const providerTelefoneIndisponivel=/phone.*(disabled|not enabled)|unsupported provider/i.test(mensagemErroTelefone);
+            if(!credenciaisTelefoneInvalidas&&!providerTelefoneIndisponivel) throw erroLoginTelefone;
+            if(credenciaisInvalidas||emailNaoConfirmado){
+              const moduloAtual=tabPendente||(tab==='contratos-form'?'contratos':tab);
+              if(moduloAtual!=='vender'&&moduloAtual!=='viajar') throw erroLogin;
+
+              const {data:resultadoLegado,error:erroLegado}=await supabaseClient.rpc('verify_legacy_module_login',{
+                p_module:moduloAtual,
+                p_telefone:telefone,
+                p_password:authForm.password
+              });
+              if(erroLegado) throw erroLegado;
+              const contaLegada=Array.isArray(resultadoLegado)?resultadoLegado[0]:null;
+              if(!contaLegada) throw erroLogin;
+
+              const emailLegado=String(contaLegada.email||'').trim().toLowerCase();
+              const emailAuth=emailLegado.includes('@')?emailLegado:emailInterno;
+              const loginLegado=await supabaseClient.auth.signInWithPassword({email:emailAuth,password:authForm.password});
+              if(!loginLegado.error){
+                utilizadorAutenticado=loginLegado.data.user;
+              }else if(!/invalid login credentials|invalid credentials/i.test(String(loginLegado.error.message||''))){
+                throw loginLegado.error;
+              }else{
+                const recuperacao=await supabaseClient.auth.signUp({
+                  email:emailAuth,
+                  password:authForm.password,
+                  options:{data:{nome:contaLegada.nome||'Utilizador',email:emailLegado||null,telefone}}
+                });
+                if(recuperacao.error){
+                  const jaExiste=/already registered|already exists/i.test(String(recuperacao.error.message||''));
+                  throw new Error(jaExiste
+                    ? 'A conta Auth já existe. Entra com a palavra-passe actual do perfil.'
+                    : recuperacao.error.message);
+                }
+                if(!recuperacao.data.session){
+                  throw new Error(emailLegado
+                    ? 'A conta antiga foi validada, mas o Supabase exige confirmação do email antes de entrar.'
+                    : 'A conta antiga foi validada, mas o Supabase não abriu sessão. Verifica a configuração de confirmação de email.');
+                }
+                utilizadorAutenticado=recuperacao.data.user;
+              }
             }
-            if(!recuperacao.data.session){
-              throw new Error(emailLegado
-                ? 'A conta antiga foi validada, mas o Supabase exige confirmação do email antes de entrar.'
-                : 'A conta antiga foi validada, mas o Supabase não abriu sessão. Verifica a configuração de confirmação de email.');
-            }
-            utilizadorAutenticado=recuperacao.data.user;
           }
         }
       }
@@ -406,14 +425,20 @@ export default function App(){
       const emailNaoConfirmado=error?.code==='email_not_confirmed'||/email.*not confirmed|email.*not verified|confirm.*email/i.test(detalhe);
       if(authMode==='login'&&emailNaoConfirmado){
         const identificador=authForm.identificador.trim();
-        const emailDigitado=identificador.includes('@')
-          ? identificador.toLowerCase()
-          : `${normalizarTelefoneAuth(identificador)}@wezha-totshe.com`;
+        if(!identificador.includes('@')){
+          setAuthError('Não foi possível entrar com este telefone. Tenta novamente ou contacta o suporte.');
+          return;
+        }
+        const emailDigitado=identificador.toLowerCase();
         setEmailConfirmacao(emailDigitado);
         setConfirmacaoEmailPendente(true);
         setMostrarTelaVerificarEmail(false);
         setAuthError('');
         setAuthMessage('');
+        return;
+      }
+      if(authMode==='login'&&/phone.*not confirmed|phone.*not verified|confirm.*phone/i.test(detalhe)){
+        setAuthError('A confirmação de telefone ainda está ativa no Supabase. Para entrar sem verificação, desativa “Confirm phone” nas definições de Auth.');
         return;
       }
       const duplicada=error?.code==='23505'||/already registered|already exists|duplicate key|unique constraint/i.test(detalhe);
