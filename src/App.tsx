@@ -90,7 +90,30 @@ const PROFISSAO_LABELS: Record<string,string> = {
   'Outros/Particular':'OUTROS/PARTICULAR'
 };
 
-export default function App(){
+export default function App(){function TelaNovaPassword(){
+  const [nova, setNova] = useState('');
+  const [confirmar, setConfirmar] = useState('');
+  const [msg, setMsg] = useState('');
+  async function guardar(){
+    if(nova.length < 6) return setMsg('A palavra-passe tem que ter no mínimo 6 letras.');
+    if(nova !== confirmar) return setMsg('As palavras-passe não são iguais.');
+    const {error} = await supabaseClient.auth.updateUser({password: nova});
+    if(error) setMsg(error.message);
+    else { setMsg('Palavra-passe mudada. Vais entrar de novo.'); setTimeout(()=>{ window.location.href = '/'; }, 1500); }
+  }
+  return (
+    <div style={{minHeight:'100vh', background:'#FFD400', display:'flex', justifyContent:'center', alignItems:'center', padding:20, fontFamily:'system-ui, sans-serif'}}>
+      <div style={{background:'white', padding:24, borderRadius:16, width:'100%', maxWidth:380}}>
+        <h2 style={{textAlign:'center', color:'#0B3D91'}}>Nova palavra-passe</h2>
+        <p style={{textAlign:'center', fontSize:12, color:'#64748b'}}>Escreve a tua nova palavra-passe.</p>
+        <input type="password" value={nova} onChange={e=>setNova(e.target.value)} placeholder="Nova palavra-passe" style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginBottom:10}} />
+        <input type="password" value={confirmar} onChange={e=>setConfirmar(e.target.value)} placeholder="Confirmar nova palavra-passe" style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginBottom:10}} />
+        <button onClick={guardar} style={{width:'100%', padding:12, background:'#0057FF', color:'white', border:'none', borderRadius:999, fontWeight:900}}>Guardar nova palavra-passe</button>
+        {msg && <p style={{textAlign:'center', marginTop:10, fontSize:12}}>{msg}</p>}
+      </div>
+    </div>
+  );
+}
   const [mostrarSplash, setMostrarSplash] = useState(false);
   const [authUser, setAuthUser] = useState<any>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
