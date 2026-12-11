@@ -1,3 +1,5 @@
+// App.tsx - V52 = V51 sem botao Copiar link (so Enviar + Ja cliquei)
+// App.tsx - V51 = V50 + registar envia link direto para o WhatsApp do numero registado (igual Vender/Bilhete/Factura/Contrato, sem numero 85, sem Cloud API)
 // App.tsx - V45 = V44 + recuperacao de orfas com Email opcional e estado pendente/activa.
 // App.tsx - V44 = V43 + painel envia email ao recuperar/testar conta (tabela 'lojas' exige email).
 // App.tsx - V43 = V42 + botao TESTAR LIGACAO ao Supabase + contagem real de produtos.
@@ -146,6 +148,7 @@ export default function App(){function TelaNovaPassword(){
   const [reenvioEmailLoading, setReenvioEmailLoading] = useState(false);
   const [reenvioEmailSegundos, setReenvioEmailSegundos] = useState(0);
   const [authForm, setAuthForm] = useState({ nome:'', email:'', telefone:'', identificador:'', password:'' });
+  const [contaPendente, setContaPendente] = useState<any>(null); // V50 - conta telefone pendente {telefone, codigo, linkWhats}
   const [tab, setTab] = useState<'home'|'encontrar'|'viajar'|'vender'|'contratos'|'contratos-form'>('home');
   const [tabPendente, setTabPendente] = useState<'encontrar'|'viajar'|'vender'|'contratos'|null>(null);
   const [profissaoContrato, setProfissaoContrato] = useState('Seguranca');
@@ -357,9 +360,11 @@ export default function App(){function TelaNovaPassword(){
           const tokenVerif = Math.random().toString(36).slice(2,10) + Date.now().toString(36);
           try{ await supabaseClient.from('registos_pendentes').upsert({telefone: telefone, nome: nome, token: tokenVerif, estado: 'pendente'}, {onConflict: 'telefone'}); }catch(e){}
           try{ await supabaseClient.auth.signOut(); }catch(e){}
-          const linkVerif = `https://www.wezha-totshe.com/?verificar=${tokenVerif}`;
-          const msgWhats = `https://wa.me/258858154005?text=${encodeURIComponent('Olá Wezha-Totshe, quero verificar o meu número +258' + telefone + '. O meu código é ' + tokenVerif)}`;
-          setAuthMessage(`Conta criada, falta verificar. 1) Clica aqui para pedir o link no WhatsApp: ${msgWhats}  2) Depois clica no link que receberes: ${linkVerif}  3) Depois faz Entrar.`);
+                    const linkVerif = `https://www.wezha-totshe.com/?verificar=${tokenVerif}`;
+          // V51 - igual a Vender / Bilhete / Factura / Contrato: abre o WhatsApp do PROPRIO numero registado, com o link ja escrito
+          const msgWhats = `https://wa.me/258${telefone}?text=${encodeURIComponent('Ola, este e o teu link de verificacao Wezha-Totshe: ' + linkVerif + ' Clica no link para ativar a tua conta.')}`;
+          setContaPendente({telefone: telefone, codigo: tokenVerif, linkWhats: msgWhats, linkVerif: linkVerif});
+          setAuthMessage('');
           setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
           setConfirmacaoEmailPendente(false);
           setMostrarTelaVerificarEmail(false);
@@ -869,11 +874,23 @@ export default function App(){function TelaNovaPassword(){
                 {authError && <p role="alert" style={{background:'#fef2f2', color:'#b91c1c', borderRadius:8, padding:10, fontSize:12, margin:'10px 0 0'}}>{authError}</p>}
               </div>
             )}
-            {!mostrarTelaVerificarEmail && (
+            {contaPendente && !mostrarTelaVerificarEmail && (
+              <div style={{background:'#ECFDF5', border:'2px solid #25D366', borderRadius:12, padding:14}}>
+                <h3 style={{margin:'0 0 6px', color:'#065F46', fontSize:16}}>✅ Conta criada! Falta 1 passo</h3>
+                <p style={{fontSize:13, margin:'0 0 4px', color:'#334155'}}>Telefone: <b>{contaPendente.telefone}</b></p>
+                <p style={{fontSize:13, margin:'0 0 12px', color:'#334155'}}>O teu código é: <b style={{fontSize:16, letterSpacing:1}}>{contaPendente.codigo}</b></p>
+                <p style={{fontSize:12, margin:'0 0 10px', color:'#475569'}}>Passo 1 — Clica no botão verde. Vai abrir o teu WhatsApp, com a mensagem já escrita para o teu próprio número. Carrega em Enviar.</p>
+                <a href={contaPendente.linkWhats} target="_blank" rel="noreferrer" style={{display:'block', textAlign:'center', background:'#25D366', color:'white', padding:13, borderRadius:999, fontWeight:900, textDecoration:'none', fontSize:14}}>💬 1. ENVIAR LINK PARA O MEU WHATSAPP</a>
+                <p style={{fontSize:12, margin:'12px 0 10px', color:'#475569'}}>Passo 2 — Vais receber o link no teu próprio WhatsApp. Clica nesse link para ativar. Depois volta aqui e faz ENTRAR.</p>
+                <button type="button" onClick={()=>{setContaPendente(null); setAuthMode('login');}} style={{width:'100%', padding:12, background:'#0B3D91', color:'white', border:'none', borderRadius:999, fontWeight:900, cursor:'pointer'}}>2. JÁ CLIQUEI NO LINK — IR PARA ENTRAR</button>
+                {authMessage && <p style={{fontSize:12, color:'#065F46', margin:'8px 0 0'}}>{authMessage}</p>}
+              </div>
+            )}
+            {!contaPendente && !mostrarTelaVerificarEmail && (
               <>
                 <div style={{display:'flex', gap:8, marginBottom:14}}>
-                  <button type="button" onClick={()=>{setAuthMode('login');setAuthError('');setAuthMessage('');}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='login'?'#0B3D91':'#eef2f7', color:authMode==='login'?'white':'#0B3D91', fontWeight:800}}>ENTRAR</button>
-                  <button type="button" onClick={()=>{setAuthMode('signup');setAuthError('');setAuthMessage('');}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='signup'?'#0B3D91':'#eef2f7', color:authMode==='signup'?'white':'#0B3D91', fontWeight:800}}>REGISTAR-SE</button>
+                  <button type="button" onClick={()=>{setAuthMode('login');setAuthError('');setAuthMessage('');setContaPendente(null);}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='login'?'#0B3D91':'#eef2f7', color:authMode==='login'?'white':'#0B3D91', fontWeight:800}}>ENTRAR</button>
+                  <button type="button" onClick={()=>{setAuthMode('signup');setAuthError('');setAuthMessage('');setContaPendente(null);}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='signup'?'#0B3D91':'#eef2f7', color:authMode==='signup'?'white':'#0B3D91', fontWeight:800}}>REGISTAR-SE</button>
                 </div>
                 {authMode==='signup' && (
                   <>
