@@ -1,3 +1,5 @@
+// App.tsx - V55 = V52 so com botao verde (sem botao azul, sem mostrar codigo) + V53 sem email falso
+// App.tsx - V53 = V52 sem email falso para quem nao poe email (telefone fica so em registos_pendentes)
 // App.tsx - V52 = V51 sem botao Copiar link (so Enviar + Ja cliquei)
 // App.tsx - V51 = V50 + registar envia link direto para o WhatsApp do numero registado (igual Vender/Bilhete/Factura/Contrato, sem numero 85, sem Cloud API)
 // App.tsx - V45 = V44 + recuperacao de orfas com Email opcional e estado pendente/activa.
@@ -336,8 +338,23 @@ export default function App(){function TelaNovaPassword(){
           setAuthError('O telefone deve ter 9 dígitos.');
           return;
         }
-        // CORRECAO4-V49 TELEFONE: NUNCA usa signUp com phone (Phone DISABLED no Supabase).
-        // Telefone usa email interno 84XXXXXXX@wezha-totshe.com + registo pendente com token WhatsApp.
+        // V53 - CORRECAO DO ERRO DO PRINT: quem nao poe email NAO cria mais email falso 84XXXXXXX@wezha-totshe.com.
+        // Email falso faz o Supabase tentar enviar confirmacao para um email que nao existe -> bounce / erro / conta presa.
+        // Telefone sem email fica SO em registos_pendentes (telefone + nome + senha + token + estado). Sem auth.signUp.
+        if(telefone && !email){
+          const tokenVerif = Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+          try{ await supabaseClient.from('registos_pendentes').upsert({telefone: telefone, nome: nome, token: tokenVerif, estado: 'pendente', senha: authForm.password}, {onConflict: 'telefone'}); }catch(e){ setAuthError('Falta a coluna senha em registos_pendentes. Corre o SQL do V53 no Supabase.'); setAuthLoading(false); return; }
+          const linkVerif = `https://www.wezha-totshe.com/?verificar=${tokenVerif}`;
+          const msgWhats = `https://wa.me/258${telefone}?text=${encodeURIComponent('Ola, este e o teu link de verificacao Wezha-Totshe: ' + linkVerif + ' Clica no link para ativar a tua conta.')}`;
+          setContaPendente({telefone: telefone, codigo: tokenVerif, linkWhats: msgWhats, linkVerif: linkVerif});
+          setAuthMessage('');
+          setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+          setConfirmacaoEmailPendente(false);
+          setMostrarTelaVerificarEmail(false);
+          setAuthLoading(false);
+          return;
+        }
+        // So quem poe email real usa Supabase Auth. Telefone com email real continua como antes.
         const emailParaConta = email || (telefone ? `${telefone}@wezha-totshe.com` : '');
         const credenciais = await supabaseClient.auth.signUp({
           email: emailParaConta,
@@ -406,6 +423,27 @@ export default function App(){function TelaNovaPassword(){
           setAuthError('Escreve um telefone válido com 9 dígitos.');
           return;
         }
+        // V53 - Login telefone sem email: verifica em registos_pendentes, NAO tenta email falso.
+        try{
+          const {data:regPendente} = await supabaseClient.from('registos_pendentes').select('*').eq('telefone', telefone).maybeSingle();
+          if(regPendente){
+            if(regPendente.senha && String(regPendente.senha)!==authForm.password){ setAuthError('Palavra-passe errada para este telefone.'); setAuthLoading(false); return; }
+            if(regPendente.estado!=='activa'){
+              const linkVerif2 = `https://www.wezha-totshe.com/?verificar=${regPendente.token}`;
+              const msgWhats2 = `https://wa.me/258${telefone}?text=${encodeURIComponent('Ola, este e o teu link de verificacao Wezha-Totshe: ' + linkVerif2 + ' Clica no link para ativar a tua conta.')}`;
+              setContaPendente({telefone: telefone, codigo: regPendente.token, linkWhats: msgWhats2, linkVerif: linkVerif2});
+              setAuthError(''); setAuthMessage(''); setAuthMode('signup'); setAuthLoading(false); return;
+            }
+            // Activa + senha certa -> entra (sessao local telefone, sem Supabase Auth)
+            try{ localStorage.setItem('wezha_telefone_sessao', JSON.stringify({telefone: telefone, nome: regPendente.nome||'', logadoEm: new Date().toISOString()})); }catch(e){}
+            setAuthModalOpen(false);
+            setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+            setConfirmacaoEmailPendente(false); setMostrarTelaVerificarEmail(false);
+            setAuthNotice(`Bem-vindo, ${regPendente.nome||''}`.trim());
+            if(tabPendente){setTab(tabPendente);setTabPendente(null);}
+            setAuthLoading(false); return;
+          }
+        }catch(e){}
         const emailInterno=`${telefone}@wezha-totshe.com`;
         const credenciaisEmailInterno=await supabaseClient.auth.signInWithPassword({email:emailInterno,password:authForm.password});
         if(!credenciaisEmailInterno.error){
@@ -875,14 +913,12 @@ export default function App(){function TelaNovaPassword(){
               </div>
             )}
             {contaPendente && !mostrarTelaVerificarEmail && (
-              <div style={{background:'#ECFDF5', border:'2px solid #25D366', borderRadius:12, padding:14}}>
+              <div style={{background:'#ECFDF5', border:'2px solid #25D366', borderRadius:12, padding:14, textAlign:'center'}}>
                 <h3 style={{margin:'0 0 6px', color:'#065F46', fontSize:16}}>✅ Conta criada! Falta 1 passo</h3>
-                <p style={{fontSize:13, margin:'0 0 4px', color:'#334155'}}>Telefone: <b>{contaPendente.telefone}</b></p>
-                <p style={{fontSize:13, margin:'0 0 12px', color:'#334155'}}>O teu código é: <b style={{fontSize:16, letterSpacing:1}}>{contaPendente.codigo}</b></p>
-                <p style={{fontSize:12, margin:'0 0 10px', color:'#475569'}}>Passo 1 — Clica no botão verde. Vai abrir o teu WhatsApp, com a mensagem já escrita para o teu próprio número. Carrega em Enviar.</p>
-                <a href={contaPendente.linkWhats} target="_blank" rel="noreferrer" style={{display:'block', textAlign:'center', background:'#25D366', color:'white', padding:13, borderRadius:999, fontWeight:900, textDecoration:'none', fontSize:14}}>💬 1. ENVIAR LINK PARA O MEU WHATSAPP</a>
-                <p style={{fontSize:12, margin:'12px 0 10px', color:'#475569'}}>Passo 2 — Vais receber o link no teu próprio WhatsApp. Clica nesse link para ativar. Depois volta aqui e faz ENTRAR.</p>
-                <button type="button" onClick={()=>{setContaPendente(null); setAuthMode('login');}} style={{width:'100%', padding:12, background:'#0B3D91', color:'white', border:'none', borderRadius:999, fontWeight:900, cursor:'pointer'}}>2. JÁ CLIQUEI NO LINK — IR PARA ENTRAR</button>
+                <p style={{fontSize:13, margin:'0 0 12px', color:'#334155'}}>Telefone: <b>{contaPendente.telefone}</b></p>
+                <p style={{fontSize:12, margin:'0 0 10px', color:'#475569'}}>Clica no botão verde. Vai abrir o teu WhatsApp com a mensagem já escrita. Carrega em Enviar.</p>
+                <a href={contaPendente.linkWhats} target="_blank" rel="noreferrer" style={{display:'block', textAlign:'center', background:'#25D366', color:'white', padding:14, borderRadius:999, fontWeight:900, textDecoration:'none', fontSize:14}}>💬 ENVIAR LINK PARA O MEU WHATSAPP</a>
+                <p style={{fontSize:12, margin:'12px 0 0', color:'#475569'}}>Depois vais receber o link no teu WhatsApp. Clica nesse link para ativar. Depois volta aqui e faz ENTRAR.</p>
                 {authMessage && <p style={{fontSize:12, color:'#065F46', margin:'8px 0 0'}}>{authMessage}</p>}
               </div>
             )}
