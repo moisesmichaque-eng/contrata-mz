@@ -56,7 +56,10 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   // ===== V64 - CADA TELA SOZINHA IGUAL AO PROTOTIPO | V62 mantida =====
 // ===== V62 - SEM MOCKS, SÓ SUPABASE | V61 mantida =====
 // ===== V61 - 3 TELAS: 1 Criar Loja | 2 Adicionar Produtos | 3 Encomendas - mesmo layout do prototipo aprovado =====
-  const [passoProdutos, setPassoProdutos] = useState<1|2|3>(1);
+  const [passoProdutos, setPassoProdutos] = useState<0|1|2|3>(0); // V66: 0=Vitrine Alibaba, 1=Criar Loja, 2=Produtos, 3=Encomendas
+  const [pesquisaV66, setPesquisaV66] = useState('');
+  const [filtroLocalV66, setFiltroLocalV66] = useState('tudo');
+  const [categoriaV66, setCategoriaV66] = useState('tudo');
   const [filtroEncomenda, setFiltroEncomenda] = useState<'Todas'|'Paga'|'NaoPaga'|'Reserva'>('Todas');
   const [encomendasV61, setEncomendasV61] = useState<EncomendaV61[]>([]);
   // ===== V64 - CADA TELA SOZINHA IGUAL AO PROTOTIPO | V62 mantida =====
@@ -474,7 +477,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
           {passoProdutos===2 && lojasV60.length===0 && <p style={{color:'#666'}}>Ainda nao ha produtos. Clica em Registar a minha loja / produto.</p>}
           {/* ===== V61 - 3 TELAS - mesmo layout do prototipo aprovado ===== */}
           <div style={{display:'flex', gap:8, marginBottom:12}}>
-            <button type="button" onClick={()=>{setPassoProdutos(1); setMostrarFormProdutos(true);}} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===1?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===1?'#0a7a2f':'#fff', color: passoProdutos===1?'#fff':'#000', fontWeight:800}}>1 • Criar Loja</button>
+            <button type="button" onClick={()=>{setPassoProdutos(0); setMostrarFormProdutos(false);}} style={{flex:1, padding:'10px 6px', borderRadius:8, border:'none', background: passoProdutos===0 ? '#0a7a2f' : '#fff', color: passoProdutos===0 ? '#fff' : '#222', fontWeight:800, fontSize:13}}>🛍️ Vitrine</button><button type="button" onClick={()=>{setPassoProdutos(1); setMostrarFormProdutos(true);}} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===1?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===1?'#0a7a2f':'#fff', color: passoProdutos===1?'#fff':'#000', fontWeight:800}}>1 • Criar Loja</button>
             <button type="button" onClick={()=>{setPassoProdutos(2); setMostrarFormProdutos(true);}} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===2?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===2?'#0a7a2f':'#fff', color: passoProdutos===2?'#fff':'#000', fontWeight:800}}>2 • Adicionar Produtos</button>
             <button type="button" onClick={()=>{setPassoProdutos(3); setMostrarFormProdutos(false);}} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===3?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===3?'#0a7a2f':'#fff', color: passoProdutos===3?'#fff':'#000', fontWeight:800}}>3 • Encomendas</button>
           </div>
@@ -502,8 +505,46 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
             ))}
             <p style={{fontSize:12, color:'#777'}}>No perfil do cliente, ao escolher Entrega ao domicílio, ele vê logo: “Entrega: +10 MT por km” e o total a subir.</p>
           </div>)}
-          {passoProdutos!==3 && (
-          <form onSubmit={guardarLojaProdutos} style={{marginTop:12, border:'1px solid #ddd', borderRadius:12, padding:14, display:'grid', gap:10}}>
+          {passoProdutos===0 && (
+          <div style={{display:'grid', gap:12, marginTop:12}}>
+            {/* BARRA PESQUISAR - estilo Alibaba */}
+            <div style={{display:'flex', gap:8}}>
+              <input value={pesquisaV66} onChange={e=>setPesquisaV66(e.target.value)} placeholder="Pesquisar produto... ex: Arroz, Cimento, Telefone" style={{flex:1, padding:'13px 14px', borderRadius:999, border:'2px solid #0a7a2f', fontSize:15}} />
+              <button type="button" onClick={()=>{}} style={{padding:'13px 18px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800}}>🔍 Pesquisar</button>
+            </div>
+            {/* FILTROS RAPIDOS */}
+            <div style={{display:'flex', gap:8, flexWrap:'wrap'}}>
+              <button type="button" onClick={()=>setFiltroLocalV66('tudo')} style={{padding:'8px 14px', borderRadius:999, border:'none', background: filtroLocalV66==='tudo' ? '#0a7a2f' : '#eee', color: filtroLocalV66==='tudo' ? '#fff' : '#222', fontWeight:700}}>✨ Todos</button>
+              <button type="button" onClick={()=>setFiltroLocalV66('mais_pesquisados')} style={{padding:'8px 14px', borderRadius:999, border:'none', background: filtroLocalV66==='mais_pesquisados' ? '#0a7a2f' : '#eee', color: filtroLocalV66==='mais_pesquisados' ? '#fff' : '#222', fontWeight:700}}>🔥 Mais pesquisados</button>
+              <button type="button" onClick={()=>setFiltroLocalV66('perto')} style={{padding:'8px 14px', borderRadius:999, border:'none', background: filtroLocalV66==='perto' ? '#0a7a2f' : '#eee', color: filtroLocalV66==='perto' ? '#fff' : '#222', fontWeight:700}}>📍 Lojas próximas</button>
+            </div>
+            <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
+              <b style={{fontSize:16}}>{filtroLocalV66==='mais_pesquisados' ? '🔥 Mais pesquisados agora' : filtroLocalV66==='perto' ? '📍 Lojas próximas de ti' : '🛍️ Produtos em destaque'}</b>
+              <span style={{fontSize:12, color:'#666'}}>{lojasV60.reduce((a:any,l:any)=>a+(l.produtos?.length||0),0)} produtos • {lojasV60.length} lojas</span>
+            </div>
+            {/* GRELHA DE PRODUTOS - cartões curtos, cabem no telefone */}
+            <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(150px, 1fr))', gap:10}}>
+              {lojasV60.flatMap((l:any)=> (l.produtos||[]).map((p:any)=>({ ...p, loja: l }))).filter((p:any)=>{
+                const q = pesquisaV66.trim().toLowerCase();
+                if(!q) return true;
+                return (p.nomeProduto||'').toLowerCase().includes(q) || (p.marca||'').toLowerCase().includes(q) || (p.loja?.nomeLoja||'').toLowerCase().includes(q);
+              }).slice(0, filtroLocalV66==='mais_pesquisados' ? 12 : 24).map((p:any, i:number)=>(
+                <div key={i} style={{border:'1px solid #eee', borderRadius:14, padding:10, background:'#fff', display:'grid', gap:4}}>
+                  <div style={{height:80, background:'#f2f7f2', borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', fontSize:32}}>🛒</div>
+                  <b style={{fontSize:13, lineHeight:1.2}}>{p.nomeProduto}</b>
+                  <span style={{fontSize:11, color:'#666'}}>{p.loja?.nomeLoja} • {p.loja?.provincia || p.loja?.distrito || ''}</span>
+                  <b style={{color:'#0a7a2f', fontSize:15}}>{p.preco} MT</b>
+                  <span style={{fontSize:11, color: Number(p.stock)>0 ? '#0a7a2f' : '#c00'}}>{Number(p.stock)>0 ? '✅ Stock: '+p.stock : '❌ Esgotado'}</span>
+                  <button type="button" onClick={()=>criarEncomendaTesteV61(p.loja, p)} style={{padding:'8px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, fontSize:12}}>Encomendar</button>
+                  <button type="button" onClick={()=>{ setPesquisaV66(p.nomeProduto); }} style={{padding:'6px', borderRadius:999, background:'#fff', border:'1px solid #0a7a2f', color:'#0a7a2f', fontWeight:700, fontSize:11}}>Ver loja</button>
+                </div>
+              ))}
+            </div>
+            {lojasV60.length===0 && (<div style={{background:'#fff8d6', padding:14, borderRadius:12, textAlign:'center'}}><b>Ainda não há produtos publicados.</b><br /><span style={{fontSize:13}}>Sê o primeiro a criar a tua loja e publicar aqui.</span><br /><button type="button" onClick={()=>{setPassoProdutos(1); setMostrarFormProdutos(true);}} style={{marginTop:8, padding:'10px 16px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800}}>＋ Criar a minha loja</button></div>)}
+            {lojasV60.length>0 && lojasV60.flatMap((l:any)=>l.produtos||[]).filter((p:any)=>{ const q=pesquisaV66.trim().toLowerCase(); return !q || (p.nomeProduto||'').toLowerCase().includes(q); }).length===0 && (<p style={{textAlign:'center', color:'#666'}}>Nenhum produto com “{pesquisaV66}”. Tenta outra palavra.</p>)}
+          </div>)}
+          {passoProdutos!==3 && passoProdutos!==0 && (
+          <form onSubmit={guardarLojaProdutos} style={{marginTop:12, border:'1px solid #ddd', borderRadius:14, padding:12, display:'grid', gap:8}}>
             {passoProdutos===1 && (<><h3 style={{margin:0}}>1 — Criar Loja — Mesmo formulário da loja do VENDER</h3><p style={{margin:0, fontSize:13, color:'#555'}}>Preenche uma vez e segue para os produtos. Nome e telefone já vêm da tua conta principal.</p>
             <label>Nome da Loja *<input value={formLoja.nomeLoja} onChange={e=>setFormLoja({...formLoja, nomeLoja:e.target.value})} style={{width:'100%', padding:9}} placeholder="Ex: Loja Esperanca" /></label>
             <div><b>Tipo de Loja *</b><br />{(['online','virtual','fisica'] as const).map((t:any)=>(<label key={t} style={{marginRight:12}}><input type="radio" checked={formLoja.tipoLoja===t} onChange={()=>setFormLoja({...formLoja, tipoLoja:t})} /> {t==='online'?'Online':t==='virtual'?'Virtual':'Fisica'}</label>))}</div>
