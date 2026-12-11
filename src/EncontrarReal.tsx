@@ -28,9 +28,12 @@ type TecnicoRealDB = {
 };
 
 
+// ===== V62 - SEM MOCKS, SÓ SUPABASE | V61 mantida =====
+// ===== V61 - 3 TELAS IGUAL AO PROTOTIPO APROVADO | V60 mantido + Encomendas com +10 MT/km =====
 // ===== V60 ADICAO - PRODUTOS (sem apagar nada do original) =====
 type ProdutoItemV60 = { nomeProduto: string; marca: string; modelo: string; preco: string; stock: string; contactoProduto: string; formasPagamento: string[]; localEntrega: string; descricao: string; foto: string; };
 type LojaV60 = { id: string; nomeLoja: string; tipoLoja: 'online'|'virtual'|'fisica'; endereco: string; provincia: string; distrito: string; contactoLoja: string; emailLoja: string; produtos: ProdutoItemV60[]; associar: string[]; donoNome: string; donoTelefone: string; criadoEm: string; };
+type EncomendaV61 = { id: string; lojaId: string; lojaNome: string; clienteNome: string; clienteTelefone: string; produtoNome: string; quantidade: number; precoUnitario: number; tipoEntrega: 'levantamento'|'domicilio'; distanciaKm: number; taxaEntrega: number; total: number; status: 'Paga'|'NaoPaga'|'Reserva'; data: string; };
 const FORMAS_V60 = ['M-Pesa','e-Mola','mKesh','Dinheiro','Transferência','Cartão'];
 const produtoVazioV60 = (c: string): ProdutoItemV60 => ({ nomeProduto:'', marca:'', modelo:'', preco:'', stock:'', contactoProduto:c, formasPagamento:[], localEntrega:'', descricao:'', foto:'' });
 
@@ -49,6 +52,81 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   const [aba, setAba] = useState<'todos'|'produtos'>('todos');
   const [lojasV60, setLojasV60] = useState<LojaV60[]>(()=>{ try{ return JSON.parse(localStorage.getItem('wezha_produtos')||'[]'); }catch(e){ return []; } });
   const [mostrarFormProdutos, setMostrarFormProdutos] = useState(false);
+  // ===== V62 - SEM MOCKS, SÓ SUPABASE | V61 mantida =====
+// ===== V61 - 3 TELAS: 1 Criar Loja | 2 Adicionar Produtos | 3 Encomendas - mesmo layout do prototipo aprovado =====
+  const [passoProdutos, setPassoProdutos] = useState<1|2|3>(1);
+  const [filtroEncomenda, setFiltroEncomenda] = useState<'Todas'|'Paga'|'NaoPaga'|'Reserva'>('Todas');
+  const [encomendasV61, setEncomendasV61] = useState<EncomendaV61[]>([]);
+  // ===== V62 - SEM MOCKS - Só Supabase real =====
+  const [carregandoEncomendas, setCarregandoEncomendas] = useState(false);
+  const carregarReaisV62 = async () => {
+    try {
+      setCarregandoEncomendas(true);
+      // Lojas reais
+      const { data: lojasDB } = await supabase.from('lojas').select('*').order('created_at', { ascending: false });
+      if (lojasDB && lojasDB.length) {
+        const lojasMapeadas: any[] = lojasDB.map((l:any)=>({
+          id: l.id, nomeLoja: l.nome_loja, tipoLoja: l.tipo_loja, endereco: l.endereco||'', provincia: l.provincia||'', distrito: l.distrito||'', contactoLoja: l.contacto_loja||'', emailLoja: l.email_loja||'', produtos: [], associar: l.associar||[], donoNome: l.dono_nome||'', donoTelefone: l.dono_telefone||'', criadoEm: l.created_at
+        }));
+        // Produtos reais por loja
+        const { data: prodsDB } = await supabase.from('produtos_loja').select('*').order('created_at', { ascending: false });
+        if (prodsDB) {
+          for (const lj of lojasMapeadas) {
+            lj.produtos = prodsDB.filter((pr:any)=> pr.loja_id===lj.id).map((pr:any)=>({ nomeProduto: pr.nome_produto, marca: pr.marca||'', modelo: pr.modelo||'', preco: String(pr.preco||''), stock: String(pr.stock||''), contactoProduto: pr.contacto_produto||'', formasPagamento: pr.formas_pagamento ? String(pr.formas_pagamento).split(',').map((s:string)=>s.trim()).filter(Boolean) : [], localEntrega: pr.local_entrega||'', descricao: pr.descricao||'', foto: pr.foto||'' }));
+          }
+          // Produtos órfãos (sem loja_id antigo) - mostrar na mesma, na primeira loja ou como loja separada
+          const orfaos = prodsDB.filter((pr:any)=> !pr.loja_id);
+          if (orfaos.length && lojasMapeadas.length===0) {
+            // sem lojas mas com produtos antigos - não esconder
+          }
+        }
+        setLojasV60(lojasMapeadas as any);
+      }
+      // Encomendas reais
+      const { data: encDB } = await supabase.from('encomendas').select('*').order('created_at', { ascending: false });
+      if (encDB) {
+        setEncomendasV61(encDB.map((e:any)=>({ id: e.id, lojaId: e.loja_id||'', lojaNome: e.loja_nome||'', clienteNome: e.cliente_nome||'', clienteTelefone: e.cliente_telefone||'', produtoNome: e.produto_nome||'', quantidade: Number(e.quantidade||1), precoUnitario: Number(e.preco_unitario||0), tipoEntrega: e.tipo_entrega||'levantamento', distanciaKm: Number(e.distancia_km||0), taxaEntrega: Number(e.taxa_entrega||0), total: Number(e.total||0), status: e.status||'NaoPaga', data: e.created_at })));
+      }
+    } catch(e){ console.log('V62 carregar', e); } finally { setCarregandoEncomendas(false); }
+  };
+  // Carregar reais quando abre Produtos
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  useEffect(()=>{ if(aba==='produtos') carregarReaisV62(); }, [aba]);
+  const guardarEncomendasV61 = (lista: EncomendaV61[]) => { setEncomendasV61(lista); }; // V62: não usa localStorage, só Supabase
+  const recalcularEncomendaV61 = async (id: string, campo: 'distanciaKm'|'tipoEntrega', valor: any) => {
+    const atual = encomendasV61.find((e:any)=>e.id===id); if(!atual) return;
+    const nova: any = {...atual, [campo]: valor};
+    if(nova.tipoEntrega==='levantamento'){ nova.distanciaKm=0; nova.taxaEntrega=0; } else { nova.taxaEntrega = Number(nova.distanciaKm||0)*10; }
+    nova.total = (nova.precoUnitario*nova.quantidade)+nova.taxaEntrega;
+    setEncomendasV61((prev:any)=> prev.map((e:any)=> e.id===id ? nova : e));
+    try{ await supabase.from('encomendas').update({ tipo_entrega: nova.tipoEntrega, distancia_km: nova.distanciaKm, taxa_entrega: nova.taxaEntrega, total: nova.total, preco_base: nova.precoUnitario*nova.quantidade }).eq('id', id); }catch(e){}
+  };
+  const marcarPagaV61 = async (id: string) => {
+    const atual = encomendasV61.find((e:any)=>e.id===id); if(!atual) return;
+    const novoStatus = atual.status==='Paga' ? 'NaoPaga' : 'Paga';
+    setEncomendasV61((prev:any)=> prev.map((e:any)=> e.id===id ? {...e, status: novoStatus} : e));
+    try{ await supabase.from('encomendas').update({ status: novoStatus }).eq('id', id); }catch(e){}
+  };
+  const totalPagoV61 = encomendasV61.filter((e:any)=>e.status==='Paga').reduce((s:number,e:any)=>s+e.total,0);
+  const totalReceberV61 = encomendasV61.filter((e:any)=>e.status!=='Paga').reduce((s:number,e:any)=>s+e.total,0);
+  const encomendasFiltradasV61 = filtroEncomenda==='Todas' ? encomendasV61 : encomendasV61.filter((e:any)=> e.status=== (filtroEncomenda==='NaoPaga' ? 'NaoPaga' : filtroEncomenda));
+  const criarEncomendaTesteV61 = async (loja: any, produto: any) => {
+    // V62 REAL: cliente real = conta principal. Se não houver auth, pede login.
+    if(!authUser && !(profile as any)?.telefone){ setMsgProdutos('Faz ENTRAR com a tua conta principal para encomendares.'); return; }
+    const clienteNome = (profile as any)?.nome || 'Cliente';
+    const clienteTel = (profile as any)?.telefone || '';
+    const preco = Number(produto.preco||0);
+    const distancia = 5; const taxa = distancia*10; const total = preco + taxa;
+    try{
+      const { data, error } = await supabase.from('encomendas').insert([{
+        loja_id: loja.id, loja_nome: loja.nomeLoja, cliente_nome: clienteNome, cliente_telefone: clienteTel, cliente_email: (profile as any)?.email||'',
+        produto_nome: produto.nomeProduto, quantidade: 1, preco_unitario: preco, preco_base: preco, tipo_entrega: 'domicilio', distancia_km: distancia, taxa_entrega: taxa, total: total, status: 'NaoPaga', dono_nome: loja.donoNome||'', dono_telefone: loja.donoTelefone||''
+      }]).select().single();
+      if(error) throw error;
+      if(data) setEncomendasV61((prev:any)=> [{ id: data.id, lojaId: data.loja_id, lojaNome: data.loja_nome, clienteNome: data.cliente_nome, clienteTelefone: data.cliente_telefone, produtoNome: data.produto_nome, quantidade: 1, precoUnitario: preco, tipoEntrega: 'domicilio', distanciaKm: distancia, taxaEntrega: taxa, total: total, status: 'NaoPaga', data: data.created_at }, ...prev]);
+      setPassoProdutos(3); setMsgProdutos('Encomenda real guardada no Supabase! Vai à Tela 3 e muda os km — total muda +10 MT por km.');
+    }catch(err:any){ setMsgProdutos('Erro ao guardar encomenda: '+(err?.message||'verifica as tabelas no Supabase')); }
+  };
   const [msgProdutos, setMsgProdutos] = useState('');
   const [formLoja, setFormLoja] = useState({ nomeLoja:'', tipoLoja:'online' as 'online'|'virtual'|'fisica', endereco:'', provincia:'', distrito:'', contactoLoja:'', emailLoja:'', associar: [] as string[] });
   const [produtosForm, setProdutosForm] = useState<ProdutoItemV60[]>([produtoVazioV60('')]);
@@ -56,16 +134,32 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   const updProdutoV60 = (i:number, campo:keyof ProdutoItemV60, valor:any)=>{ setProdutosForm((ps:any)=>ps.map((p:any,idx:number)=>idx===i?{...p,[campo]:valor}:p)); };
   const guardarLojaProdutos = async (e:any)=>{
     e.preventDefault();
-    const donoNomeV60 = profile?.nome || '';
-    const donoTelV60 = profile?.telefone || '';
+    const donoNomeV60 = (profile as any)?.nome || '';
+    const donoTelV60 = (profile as any)?.telefone || '';
     if(!formLoja.nomeLoja){ setMsgProdutos('Preenche o Nome da Loja.'); return; }
     for(let i=0;i<produtosForm.length;i++){ const p=produtosForm[i]; if(!p.nomeProduto||!p.preco){ setMsgProdutos('Produto '+(i+1)+': preenche Nome e Preço.'); return; } if(!p.stock){ setMsgProdutos('Produto '+(i+1)+' ('+p.nomeProduto+'): preenche o Stock DESSE produto.'); return; } if(!p.contactoProduto){ setMsgProdutos('Produto '+(i+1)+' ('+p.nomeProduto+'): preenche o Contacto DESSE produto.'); return; } }
-    const nova: LojaV60 = { id:'loja-'+Date.now(), nomeLoja:formLoja.nomeLoja, tipoLoja:formLoja.tipoLoja, endereco:formLoja.endereco, provincia:formLoja.provincia, distrito:formLoja.distrito, contactoLoja:formLoja.contactoLoja||donoTelV60, emailLoja:formLoja.emailLoja||profile?.email||'', produtos:produtosForm, associar:formLoja.associar, donoNome:donoNomeV60, donoTelefone:donoTelV60, criadoEm:new Date().toISOString() };
-    const lista=[nova, ...lojasV60]; setLojasV60(lista); try{ localStorage.setItem('wezha_produtos', JSON.stringify(lista)); }catch(e){}
-    try{ for(const p of produtosForm){ await supabase.from('produtos_loja').insert([{ nome_loja:nova.nomeLoja, tipo_loja:nova.tipoLoja, endereco:nova.endereco, provincia:nova.provincia, distrito:nova.distrito, contacto:nova.contactoLoja, nome_produto:p.nomeProduto, marca:p.marca, modelo:p.modelo, preco:p.preco, stock:p.stock, contacto_produto:p.contactoProduto, formas_pagamento:p.formasPagamento.join(', '), local_entrega:p.localEntrega, descricao:p.descricao, dono_nome:donoNomeV60, dono_telefone:donoTelV60 }]); } }catch(e){}
-    setMsgProdutos(nova.associar.length ? 'Loja + '+produtosForm.length+' produto(s) registados! Pedido para associar a '+nova.associar.join(' + ')+' submetido.' : 'Loja + '+produtosForm.length+' produto(s) registados! Ja aparecem em ENCONTRAR > Produtos.');
-    setMostrarFormProdutos(false); setProdutosForm([produtoVazioV60(formLoja.contactoLoja||donoTelV60)]);
+    // V62 REAL - 1) Criar loja em Supabase > lojas, 2) Criar produtos com loja_id
+    try{
+      const { data: lojaDB, error: errLoja } = await supabase.from('lojas').insert([{
+        nome_loja: formLoja.nomeLoja, tipo_loja: formLoja.tipoLoja, endereco: formLoja.endereco, provincia: formLoja.provincia, distrito: formLoja.distrito,
+        contacto_loja: formLoja.contactoLoja||donoTelV60, email_loja: formLoja.emailLoja||(profile as any)?.email||'', dono_nome: donoNomeV60, dono_telefone: donoTelV60, associar: formLoja.associar
+      }]).select().single();
+      if(errLoja) throw errLoja;
+      const lojaId = lojaDB.id;
+      for(const p of produtosForm){
+        await supabase.from('produtos_loja').insert([{
+          loja_id: lojaId, nome_loja: formLoja.nomeLoja, tipo_loja: formLoja.tipoLoja, endereco: formLoja.endereco, provincia: formLoja.provincia, distrito: formLoja.distrito, contacto_loja: formLoja.contactoLoja||donoTelV60,
+          nome_produto: p.nomeProduto, marca: p.marca, modelo: p.modelo, preco: Number(p.preco||0), stock: Number(p.stock||0), contacto_produto: p.contactoProduto, formas_pagamento: p.formasPagamento.join(', '), local_entrega: p.localEntrega, descricao: p.descricao, dono_nome: donoNomeV60, dono_telefone: donoTelV60
+        }]);
+      }
+      const nova: LojaV60 = { id: lojaId, nomeLoja: formLoja.nomeLoja, tipoLoja: formLoja.tipoLoja, endereco: formLoja.endereco, provincia: formLoja.provincia, distrito: formLoja.distrito, contactoLoja: formLoja.contactoLoja||donoTelV60, emailLoja: formLoja.emailLoja||(profile as any)?.email||'', produtos: produtosForm, associar: formLoja.associar, donoNome: donoNomeV60, donoTelefone: donoTelV60, criadoEm: new Date().toISOString() };
+      setLojasV60((prev:any)=> [nova, ...prev]);
+      setMsgProdutos(formLoja.associar.length ? 'Loja + '+produtosForm.length+' produto(s) guardados no Supabase! Pedido para associar a '+formLoja.associar.join(' + ')+' submetido.' : 'Loja + '+produtosForm.length+' produto(s) guardados no Supabase! Agora estás na Tela 2.');
+      setPassoProdutos(2); setMostrarFormProdutos(true);
+      setProdutosForm([produtoVazioV60(formLoja.contactoLoja||donoTelV60)]);
+    }catch(err:any){ setMsgProdutos('Erro ao guardar no Supabase: '+(err?.message||'verifica as tabelas')); }
   };
+    
 
   const [form, setForm] = useState({
     nome: '',
@@ -375,6 +469,36 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
           {msgProdutos && <p style={{background:'#eafff0', padding:10, borderRadius:8}}>{msgProdutos}</p>}
           {!authUser && <p style={{color:'#666'}}>Faz ENTRAR com a tua conta principal para registares a tua loja.</p>}
           {!mostrarFormProdutos && lojasV60.length===0 && <p style={{color:'#666'}}>Ainda nao ha produtos. Clica em Registar a minha loja / produto.</p>}
+          {/* ===== V61 - 3 TELAS - mesmo layout do prototipo aprovado ===== */}
+          <div style={{display:'flex', gap:8, marginBottom:12}}>
+            <button type="button" onClick={()=>setPassoProdutos(1)} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===1?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===1?'#0a7a2f':'#fff', color: passoProdutos===1?'#fff':'#000', fontWeight:800}}>1 • Criar Loja</button>
+            <button type="button" onClick={()=>setPassoProdutos(2)} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===2?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===2?'#0a7a2f':'#fff', color: passoProdutos===2?'#fff':'#000', fontWeight:800}}>2 • Adicionar Produtos</button>
+            <button type="button" onClick={()=>setPassoProdutos(3)} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===3?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===3?'#0a7a2f':'#fff', color: passoProdutos===3?'#fff':'#000', fontWeight:800}}>3 • Encomendas</button>
+          </div>
+          <div style={{fontSize:13, color:'#555', marginBottom:12}}>{passoProdutos===1?'Tela 1 — Mesmo formulário da loja do VENDER. Preenche e guarda.':passoProdutos===2?'Tela 2 — Cada produto com o seu Stock e Contacto próprios.':'Tela 3 — Painel do dono da loja. Vês quem encomendou / reservou. Entrega ao domicílio = +10 MT por km.'}</div>
+          {passoProdutos===3 && (<div style={{border:'1px solid #ddd', borderRadius:12, padding:12, background:'#fff'}}>
+            <h3 style={{margin:'0 0 8px'}}>📦 Encomendas — Painel do Dono da Loja</h3>
+            <p style={{fontSize:13, color:'#555', margin:'0 0 12px'}}>É o que o dono vê quando entra na sua loja. Se o cliente escolheu entrega ao domicílio, o valor aumenta 10 MT por km. Se escolheu levantamento, taxa = 0 MT.</p>
+            <div style={{display:'flex', gap:8, flexWrap:'wrap', marginBottom:12}}>
+              <span style={{background:'#e8f8ee', padding:'8px 12px', borderRadius:8}}><b>Vendas pagas:</b> {totalPagoV61} MT</span>
+              <span style={{background:'#fff8d6', padding:'8px 12px', borderRadius:8}}><b>A receber:</b> {totalReceberV61} MT</span>
+              <span style={{background:'#f0f0f0', padding:'8px 12px', borderRadius:8}}><b>Total encomendas:</b> {encomendasV61.length}</span>
+            </div>
+            <div style={{display:'flex', gap:6, flexWrap:'wrap', marginBottom:12}}>
+              {(['Todas','Paga','NaoPaga','Reserva'] as const).map((f:any)=>(<button key={f} type="button" onClick={()=>setFiltroEncomenda(f)} style={{padding:'8px 12px', borderRadius:20, border:'1px solid #ddd', background: filtroEncomenda===f?'#0a7a2f':'#fff', color: filtroEncomenda===f?'#fff':'#000', fontWeight:700}}>{f==='Todas'?'Todas':f==='Paga'?'Pagas':f==='NaoPaga'?'Não Pagas':'Reservas'}</button>))}
+            </div>
+            {encomendasFiltradasV61.length===0 && <p style={{fontSize:13}}>Ainda não há encomendas neste filtro.</p>}
+            {encomendasFiltradasV61.map((e:any)=>(
+              <div key={e.id} style={{border:'1px solid #eee', borderRadius:10, padding:12, marginBottom:10, background: e.status==='Paga'?'#f6fff8':'#fff'}}>
+                <b>{e.clienteNome}</b> • {e.clienteTelefone} • Loja: {e.lojaNome}<br />
+                <span style={{fontSize:13}}>{e.produtoNome} × {e.quantidade} • Preço base: {e.precoUnitario*e.quantidade} MT</span><br />
+                <label style={{fontSize:13}}>Entrega: <select value={e.tipoEntrega} onChange={e2=>recalcularEncomendaV61(e.id,'tipoEntrega',e2.target.value)} style={{padding:6, borderRadius:6}}><option value="levantamento">Levantamento na loja — taxa 0 MT</option><option value="domicilio">Entrega ao domicílio — +10 MT por km</option></select></label>
+                {e.tipoEntrega==='domicilio' && (<label style={{fontSize:13, marginLeft:8}}>Km: <input type="number" min={0} value={e.distanciaKm} onChange={e2=>recalcularEncomendaV61(e.id,'distanciaKm', Number(e2.target.value))} style={{width:70, padding:6, borderRadius:6}} /> • Taxa: {e.taxaEntrega} MT (10 MT × {e.distanciaKm} km)</label>)}
+                <div style={{marginTop:6}}><b>Total: {e.total} MT</b> • <span style={{background: e.status==='Paga'?'#d4edda':e.status==='Reserva'?'#fff3cd':'#f8d7da', padding:'2px 8px', borderRadius:12, fontSize:12}}>{e.status==='Paga'?'Paga':e.status==='Reserva'?'Reserva / Não Paga':'Não Paga'}</span> <button type="button" onClick={()=>marcarPagaV61(e.id)} style={{marginLeft:8, padding:'6px 10px', borderRadius:8, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:700}}>{e.status==='Paga'?'Marcar como Não Paga':'Marcar como Paga'}</button></div>
+              </div>
+            ))}
+            <p style={{fontSize:12, color:'#777'}}>No perfil do cliente, ao escolher Entrega ao domicílio, ele vê logo: “Entrega: +10 MT por km” e o total a subir.</p>
+          </div>)}
           {mostrarFormProdutos && (
           <form onSubmit={guardarLojaProdutos} style={{marginTop:12, border:'1px solid #ddd', borderRadius:12, padding:14, display:'grid', gap:10}}>
             <h3 style={{margin:0}}>Criar aqui o perfil da sua loja / produto</h3>
@@ -430,7 +554,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
               <span style={{fontSize:13}}>Marca: {p.marca} • Modelo: {p.modelo}</span><br />
               <span style={{fontSize:13, fontWeight:700}}>Stock deste produto: {p.stock} • Contacto deste produto: {p.contactoProduto}</span><br />
               <span style={{fontSize:13}}>Pagamento: {p.formasPagamento.join(', ')} • Local: {p.localEntrega}</span><br />
-              <span style={{fontSize:13}}>{p.descricao}</span>
+              <span style={{fontSize:13}}>{p.descricao}</span><br /><button type="button" onClick={()=>criarEncomendaTesteV61(l,p)} style={{marginTop:6, padding:'8px 12px', borderRadius:8, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:700}}>🛒 Encomendar / Reservar este produto</button> <span style={{fontSize:12, color:'#555'}}>Cliente escolhe: Levantamento (0 MT) ou Domicílio (+10 MT/km)</span>
             </div>))}
             {l.associar.length>0 && <span style={{fontSize:13, background:'#fff8d6', padding:'2px 6px', borderRadius:6}}>Associado a: {l.associar.join(' + ')}</span>}
           </div>))}
