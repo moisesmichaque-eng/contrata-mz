@@ -99,7 +99,7 @@ export default function App(){function TelaNovaPassword(){
     if(nova !== confirmar) return setMsg('As palavras-passe não são iguais.');
     const {error} = await supabaseClient.auth.updateUser({password: nova});
     if(error) setMsg(error.message);
-    else { setMsg('Palavra-passe mudada. Vais entrar de novo.'); setTimeout(()=>{ window.location.href = '/'; }, 1500); }
+    else { setMsg('Palavra-passe mudada. Vais entrar de novo com a nova palavra-passe.'); try{ await supabaseClient.auth.signOut(); }catch(e){} setTimeout(()=>{ window.location.href = '/'; }, 1500); }
   }
   return (
     <div style={{minHeight:'100vh', background:'#FFD400', display:'flex', justifyContent:'center', alignItems:'center', padding:20, fontFamily:'system-ui, sans-serif'}}>
@@ -115,7 +115,12 @@ export default function App(){function TelaNovaPassword(){
   );
 }
   const [mostrarSplash, setMostrarSplash] = useState(false);
+  // CORRECAO2-V47: detetar link de reset (type=recovery) - mostra SO a tela de nova palavra-passe
+  const [modoReset] = useState(()=>{ try{ return window.location.hash.includes('type=recovery') || window.location.search.includes('type=recovery') || window.location.pathname.includes('reset-password'); }catch(e){ return false; } });
+  const [tokenVerificar] = useState(()=>{ try{ return new URLSearchParams(window.location.search).get('verificar') || ''; }catch(e){ return ''; } });
   const [authUser, setAuthUser] = useState<any>(null);
+  // CORRECAO2-V47: verificar conta por link WhatsApp ?verificar=TOKEN
+  useEffect(()=>{ if(!tokenVerificar) return; (async()=>{ try{ const {data} = await supabaseClient.from('registos_pendentes').select('*').eq('token', tokenVerificar).maybeSingle(); if(data){ await supabaseClient.from('registos_pendentes').update({estado:'activa'}).eq('token', tokenVerificar); setAuthMessage('Conta verificada com sucesso. Agora faz Entrar com a tua palavra-passe.'); setAuthModalOpen(true); } else { setAuthMessage('Link de verificação inválido ou já usado.'); setAuthModalOpen(true); } }catch(e){} })(); },[tokenVerificar]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login');
@@ -710,6 +715,7 @@ export default function App(){function TelaNovaPassword(){
 
   const mostrarAvisoConfirmacaoEmail=mostrarTelaVerificarEmail||(authMode==='login'&&confirmacaoEmailPendente);
 
+  if(modoReset){ return TelaNovaPassword(); }
   return (
     <div style={{minHeight:'100vh', background:tab==='home'?'#FFF2B8':'linear-gradient(180deg,#EAF0F9 0%, #F6F8FB 30%, #FFF7E0 100%)', fontFamily:'system-ui, sans-serif'}}>
       <style>{`@keyframes flutuar { 0%,100%{ transform: translateY(0)} 50%{ transform: translateY(-4px)} } @keyframes brilhar { 0%,100%{ box-shadow: 0 0 0 rgba(245,184,29,0)} 50%{ box-shadow: 0 0 18px rgba(245,184,29,.7)} } .btn-tab{ transition: all .25s ease; } .btn-tab:hover{ transform: translateY(-2px) scale(1.03); } .btn-tab.ativo{ animation: brilhar 1.6s infinite; } .logo-flutuar{ animation: flutuar 3s ease-in-out infinite; }`}</style>
@@ -866,6 +872,9 @@ export default function App(){function TelaNovaPassword(){
                 )}
                 <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Palavra-passe</label>
                 <input required type="password" autoComplete={authMode==='signup'?'new-password':'current-password'} value={authForm.password} onChange={e=>setAuthForm({...authForm,password:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
+                {authMode==='login' && (
+                  <button type="button" onClick={async()=>{ if(!authForm.identificador.includes('@')){ setAuthError('Escreve o teu email para receber o link de reset.'); return; } setAuthError(''); setAuthMessage('A enviar link...'); const {error} = await supabaseClient.auth.resetPasswordForEmail(authForm.identificador, {redirectTo:'https://www.wezha-totshe.com/reset-password'}); if(error) setAuthError(error.message); else setAuthMessage('Enviámos o link para o teu email. Abre o email e clica em Criar nova palavra-passe.'); }} style={{background:'none', border:0, color:'#0B3D91', fontWeight:800, fontSize:12, marginTop:8, cursor:'pointer'}}>Esqueci a palavra-passe</button>
+                )}
                 {authError&&!mostrarAvisoConfirmacaoEmail && <p role="alert" style={{background:'#fef2f2', color:'#b91c1c', borderRadius:8, padding:10, fontSize:11, marginTop:12}}>{authError}</p>}
                 {authMessage&&!mostrarAvisoConfirmacaoEmail && <p role="status" style={{background:'#ecfdf5', color:'#047857', borderRadius:8, padding:10, fontSize:11, marginTop:12}}>{authMessage}</p>}
                 <button type="submit" disabled={authLoading} style={{width:'100%', marginTop:14, padding:13, border:0, borderRadius:999, background:authLoading?'#94a3b8':'#16a34a', color:'white', fontWeight:900, cursor:authLoading?'wait':'pointer'}}>
