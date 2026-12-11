@@ -333,20 +333,17 @@ export default function App(){function TelaNovaPassword(){
           setAuthError('O telefone deve ter 9 dígitos.');
           return;
         }
-        const credenciais=email
-          ? await supabaseClient.auth.signUp({
-              email,
-              password:authForm.password,
-              options:{
-                data:{nome,email,telefone},
-                emailRedirectTo:window.location.href
-              }
-            })
-          : await supabaseClient.auth.signUp({
-              phone:`+258${telefone}`,
-              password:authForm.password,
-              options:{data:{nome,email:null,telefone}}
-            });
+        // CORRECAO4-V49 TELEFONE: NUNCA usa signUp com phone (Phone DISABLED no Supabase).
+        // Telefone usa email interno 84XXXXXXX@wezha-totshe.com + registo pendente com token WhatsApp.
+        const emailParaConta = email || (telefone ? `${telefone}@wezha-totshe.com` : '');
+        const credenciais = await supabaseClient.auth.signUp({
+          email: emailParaConta,
+          password: authForm.password,
+          options:{
+            data:{nome, email: email || null, telefone, metodo: email ? 'email' : 'telefone'},
+            emailRedirectTo: 'https://www.wezha-totshe.com/'
+          }
+        });
         const {data,error}=credenciais;
         if(error) throw error;
         if(!data.user) throw new Error('Não foi possível criar a conta no Supabase.');
@@ -355,6 +352,19 @@ export default function App(){function TelaNovaPassword(){
           return;
         }
         const nomeConta=data.user?.user_metadata?.nome||nome;
+        // CORRECAO4-V49: se registou com telefone, NAO entra logo. Fica pendente ate clicar no link WhatsApp.
+        if(telefone){
+          const tokenVerif = Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+          try{ await supabaseClient.from('registos_pendentes').upsert({telefone: telefone, nome: nome, token: tokenVerif, estado: 'pendente'}, {onConflict: 'telefone'}); }catch(e){}
+          try{ await supabaseClient.auth.signOut(); }catch(e){}
+          const linkVerif = `https://www.wezha-totshe.com/?verificar=${tokenVerif}`;
+          const msgWhats = `https://wa.me/258858154005?text=${encodeURIComponent('Olá Wezha-Totshe, quero verificar o meu número +258' + telefone + '. O meu código é ' + tokenVerif)}`;
+          setAuthMessage(`Conta criada, falta verificar. 1) Clica aqui para pedir o link no WhatsApp: ${msgWhats}  2) Depois clica no link que receberes: ${linkVerif}  3) Depois faz Entrar.`);
+          setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
+          setConfirmacaoEmailPendente(false);
+          setMostrarTelaVerificarEmail(false);
+          return;
+        }
         if(data.session){
           setAuthModalOpen(false);
           setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
@@ -370,7 +380,7 @@ export default function App(){function TelaNovaPassword(){
           setAuthError('');
           setAuthMessage('');
         }else{
-          setAuthError('O Supabase ainda exige confirmação do telefone. Para entrar sem verificação, desativa “Confirm phone” nas definições de Auth. A conta foi criada e não precisa de ser criada novamente.');
+          setAuthMessage('Conta criada. Verifica o teu WhatsApp / email para ativar a conta e depois faz Entrar.');
         }
         return;
       }
