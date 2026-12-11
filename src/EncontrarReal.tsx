@@ -471,12 +471,12 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
           <p style={{color:'#555', fontSize:13}}>Conta principal: <b>{profile?.nome||''}</b> • <b>{profile?.telefone||''}</b> — ja transportados.</p>
           {msgProdutos && <p style={{background:'#eafff0', padding:10, borderRadius:8}}>{msgProdutos}</p>}
           {!authUser && <p style={{color:'#666'}}>Faz ENTRAR com a tua conta principal para registares a tua loja.</p>}
-          {passoProdutos===2 && !mostrarFormProdutos && lojasV60.length===0 && <p style={{color:'#666'}}>Ainda nao ha produtos. Clica em Registar a minha loja / produto.</p>}
+          {passoProdutos===2 && lojasV60.length===0 && <p style={{color:'#666'}}>Ainda nao ha produtos. Clica em Registar a minha loja / produto.</p>}
           {/* ===== V61 - 3 TELAS - mesmo layout do prototipo aprovado ===== */}
           <div style={{display:'flex', gap:8, marginBottom:12}}>
-            <button type="button" onClick={()=>setPassoProdutos(1)} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===1?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===1?'#0a7a2f':'#fff', color: passoProdutos===1?'#fff':'#000', fontWeight:800}}>1 • Criar Loja</button>
-            <button type="button" onClick={()=>setPassoProdutos(2)} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===2?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===2?'#0a7a2f':'#fff', color: passoProdutos===2?'#fff':'#000', fontWeight:800}}>2 • Adicionar Produtos</button>
-            <button type="button" onClick={()=>setPassoProdutos(3)} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===3?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===3?'#0a7a2f':'#fff', color: passoProdutos===3?'#fff':'#000', fontWeight:800}}>3 • Encomendas</button>
+            <button type="button" onClick={()=>{setPassoProdutos(1); setMostrarFormProdutos(true);}} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===1?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===1?'#0a7a2f':'#fff', color: passoProdutos===1?'#fff':'#000', fontWeight:800}}>1 • Criar Loja</button>
+            <button type="button" onClick={()=>{setPassoProdutos(2); setMostrarFormProdutos(true);}} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===2?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===2?'#0a7a2f':'#fff', color: passoProdutos===2?'#fff':'#000', fontWeight:800}}>2 • Adicionar Produtos</button>
+            <button type="button" onClick={()=>{setPassoProdutos(3); setMostrarFormProdutos(false);}} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===3?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===3?'#0a7a2f':'#fff', color: passoProdutos===3?'#fff':'#000', fontWeight:800}}>3 • Encomendas</button>
           </div>
           <div style={{fontSize:13, color:'#555', marginBottom:12}}>{passoProdutos===1?'Tela 1 — Mesmo formulário da loja do VENDER. Preenche e guarda.':passoProdutos===2?'Tela 2 — Cada produto com o seu Stock e Contacto próprios.':'Tela 3 — Painel do dono da loja. Vês quem encomendou / reservou. Entrega ao domicílio = +10 MT por km.'}</div>
           {passoProdutos===3 && (<div style={{border:'1px solid #ddd', borderRadius:12, padding:12, background:'#fff'}}>
@@ -502,7 +502,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
             ))}
             <p style={{fontSize:12, color:'#777'}}>No perfil do cliente, ao escolher Entrega ao domicílio, ele vê logo: “Entrega: +10 MT por km” e o total a subir.</p>
           </div>)}
-          {mostrarFormProdutos && passoProdutos!==3 && (
+          {passoProdutos!==3 && (
           <form onSubmit={guardarLojaProdutos} style={{marginTop:12, border:'1px solid #ddd', borderRadius:12, padding:14, display:'grid', gap:10}}>
             {passoProdutos===1 && (<><h3 style={{margin:0}}>1 — Criar Loja — Mesmo formulário da loja do VENDER</h3><p style={{margin:0, fontSize:13, color:'#555'}}>Preenche uma vez e segue para os produtos. Nome e telefone já vêm da tua conta principal.</p>
             <label>Nome da Loja *<input value={formLoja.nomeLoja} onChange={e=>setFormLoja({...formLoja, nomeLoja:e.target.value})} style={{width:'100%', padding:9}} placeholder="Ex: Loja Esperanca" /></label>
@@ -549,7 +549,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
               <button type="button" onClick={()=>setMostrarFormProdutos(false)} style={{padding:'12px 16px', borderRadius:8}}>Cancelar</button>
             </div>
           </form>)}
-          {passoProdutos===2 && !mostrarFormProdutos && lojasV60.map((l:any)=>(
+          {passoProdutos===2 && lojasV60.map((l:any)=>(
           <div key={l.id} style={{border:'1px solid #ddd', borderRadius:12, padding:12, marginTop:10}}>
             <b>{l.nomeLoja}</b> • {l.tipoLoja} • Contacto geral: {l.contactoLoja} • {l.provincia} / {l.distrito}<br />
             {l.produtos.map((p:any,idx:number)=>(
