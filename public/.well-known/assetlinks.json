@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.wezha.totshe",
+      "sha256_cert_fingerprints": [
+        "14:93:3C:7B:E1:A7:F9:07:0D:17:A4:C1:93:7F:8A:A2:4E:4C:4F:85:51:AC:0C:4C:39:F4:9F:9C:81:34:8F:14"
+      ]
+    }
+  }
+]
