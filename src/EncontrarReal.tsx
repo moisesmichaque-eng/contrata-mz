@@ -28,6 +28,7 @@ type TecnicoRealDB = {
 };
 
 
+// ===== V64 - CADA TELA SOZINHA IGUAL AO PROTOTIPO | V62 mantida =====
 // ===== V62 - SEM MOCKS, SÓ SUPABASE | V61 mantida =====
 // ===== V61 - 3 TELAS IGUAL AO PROTOTIPO APROVADO | V60 mantido + Encomendas com +10 MT/km =====
 // ===== V60 ADICAO - PRODUTOS (sem apagar nada do original) =====
@@ -52,12 +53,14 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   const [aba, setAba] = useState<'todos'|'produtos'>('todos');
   const [lojasV60, setLojasV60] = useState<LojaV60[]>(()=>{ try{ return JSON.parse(localStorage.getItem('wezha_produtos')||'[]'); }catch(e){ return []; } });
   const [mostrarFormProdutos, setMostrarFormProdutos] = useState(false);
-  // ===== V62 - SEM MOCKS, SÓ SUPABASE | V61 mantida =====
+  // ===== V64 - CADA TELA SOZINHA IGUAL AO PROTOTIPO | V62 mantida =====
+// ===== V62 - SEM MOCKS, SÓ SUPABASE | V61 mantida =====
 // ===== V61 - 3 TELAS: 1 Criar Loja | 2 Adicionar Produtos | 3 Encomendas - mesmo layout do prototipo aprovado =====
   const [passoProdutos, setPassoProdutos] = useState<1|2|3>(1);
   const [filtroEncomenda, setFiltroEncomenda] = useState<'Todas'|'Paga'|'NaoPaga'|'Reserva'>('Todas');
   const [encomendasV61, setEncomendasV61] = useState<EncomendaV61[]>([]);
-  // ===== V62 - SEM MOCKS - Só Supabase real =====
+  // ===== V64 - CADA TELA SOZINHA IGUAL AO PROTOTIPO | V62 mantida =====
+// ===== V62 - SEM MOCKS - Só Supabase real =====
   const [carregandoEncomendas, setCarregandoEncomendas] = useState(false);
   const carregarReaisV62 = async () => {
     try {
@@ -155,7 +158,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
       const nova: LojaV60 = { id: lojaId, nomeLoja: formLoja.nomeLoja, tipoLoja: formLoja.tipoLoja, endereco: formLoja.endereco, provincia: formLoja.provincia, distrito: formLoja.distrito, contactoLoja: formLoja.contactoLoja||donoTelV60, emailLoja: formLoja.emailLoja||(profile as any)?.email||'', produtos: produtosForm, associar: formLoja.associar, donoNome: donoNomeV60, donoTelefone: donoTelV60, criadoEm: new Date().toISOString() };
       setLojasV60((prev:any)=> [nova, ...prev]);
       setMsgProdutos(formLoja.associar.length ? 'Loja + '+produtosForm.length+' produto(s) guardados no Supabase! Pedido para associar a '+formLoja.associar.join(' + ')+' submetido.' : 'Loja + '+produtosForm.length+' produto(s) guardados no Supabase! Agora estás na Tela 2.');
-      setPassoProdutos(2); setMostrarFormProdutos(true);
+      setPassoProdutos(2); setMostrarFormProdutos(true); setPassoProdutos(1);
       setProdutosForm([produtoVazioV60(formLoja.contactoLoja||donoTelV60)]);
     }catch(err:any){ setMsgProdutos('Erro ao guardar no Supabase: '+(err?.message||'verifica as tabelas')); }
   };
@@ -463,12 +466,12 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
         <div style={{background:'#fff', borderRadius:14, padding:14, border:'1px solid #eee'}}>
           <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:8}}>
             <h3 style={{margin:0}}>🛍️ Produtos</h3>
-            <button onClick={()=>{ if(!authUser){ requireAuth?.(); return; } setMostrarFormProdutos(true); setMsgProdutos(''); }} style={{padding:'10px 14px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>+ Registar a minha loja / produto</button>
+            <button onClick={()=>{ if(!authUser){ requireAuth?.(); return; } setMostrarFormProdutos(true); setPassoProdutos(1); setMsgProdutos(''); }} style={{padding:'10px 14px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>+ Registar a minha loja / produto</button>
           </div>
           <p style={{color:'#555', fontSize:13}}>Conta principal: <b>{profile?.nome||''}</b> • <b>{profile?.telefone||''}</b> — ja transportados.</p>
           {msgProdutos && <p style={{background:'#eafff0', padding:10, borderRadius:8}}>{msgProdutos}</p>}
           {!authUser && <p style={{color:'#666'}}>Faz ENTRAR com a tua conta principal para registares a tua loja.</p>}
-          {!mostrarFormProdutos && lojasV60.length===0 && <p style={{color:'#666'}}>Ainda nao ha produtos. Clica em Registar a minha loja / produto.</p>}
+          {passoProdutos===2 && !mostrarFormProdutos && lojasV60.length===0 && <p style={{color:'#666'}}>Ainda nao ha produtos. Clica em Registar a minha loja / produto.</p>}
           {/* ===== V61 - 3 TELAS - mesmo layout do prototipo aprovado ===== */}
           <div style={{display:'flex', gap:8, marginBottom:12}}>
             <button type="button" onClick={()=>setPassoProdutos(1)} style={{flex:1, padding:'12px 8px', borderRadius:10, border: passoProdutos===1?'2px solid #0a7a2f':'1px solid #ddd', background: passoProdutos===1?'#0a7a2f':'#fff', color: passoProdutos===1?'#fff':'#000', fontWeight:800}}>1 • Criar Loja</button>
@@ -499,9 +502,9 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
             ))}
             <p style={{fontSize:12, color:'#777'}}>No perfil do cliente, ao escolher Entrega ao domicílio, ele vê logo: “Entrega: +10 MT por km” e o total a subir.</p>
           </div>)}
-          {mostrarFormProdutos && (
+          {mostrarFormProdutos && passoProdutos!==3 && (
           <form onSubmit={guardarLojaProdutos} style={{marginTop:12, border:'1px solid #ddd', borderRadius:12, padding:14, display:'grid', gap:10}}>
-            <h3 style={{margin:0}}>Criar aqui o perfil da sua loja / produto</h3>
+            {passoProdutos===1 && (<><h3 style={{margin:0}}>1 — Criar Loja — Mesmo formulário da loja do VENDER</h3><p style={{margin:0, fontSize:13, color:'#555'}}>Preenche uma vez e segue para os produtos. Nome e telefone já vêm da tua conta principal.</p>
             <label>Nome da Loja *<input value={formLoja.nomeLoja} onChange={e=>setFormLoja({...formLoja, nomeLoja:e.target.value})} style={{width:'100%', padding:9}} placeholder="Ex: Loja Esperanca" /></label>
             <div><b>Tipo de Loja *</b><br />{(['online','virtual','fisica'] as const).map((t:any)=>(<label key={t} style={{marginRight:12}}><input type="radio" checked={formLoja.tipoLoja===t} onChange={()=>setFormLoja({...formLoja, tipoLoja:t})} /> {t==='online'?'Online':t==='virtual'?'Virtual':'Fisica'}</label>))}</div>
             <label>Endereco da Loja<input value={formLoja.endereco} onChange={e=>setFormLoja({...formLoja, endereco:e.target.value})} style={{width:'100%', padding:9}} placeholder="Bairro, rua, nr" /></label>
@@ -513,8 +516,8 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
               <label>Contacto Geral da Loja<input value={formLoja.contactoLoja} onChange={e=>setFormLoja({...formLoja, contactoLoja:e.target.value})} style={{width:'100%', padding:9}} /></label>
               <label>Email da Loja<input value={formLoja.emailLoja} onChange={e=>setFormLoja({...formLoja, emailLoja:e.target.value})} style={{width:'100%', padding:9}} /></label>
             </div>
-            <hr />
-            <h4 style={{margin:0}}>Produtos da Loja — cada produto tem o seu Contacto e o seu Stock</h4>
+            </>)}
+            {passoProdutos===2 && (<><hr /><h4 style={{margin:0}}>Produtos da Loja — cada produto tem o seu Contacto e o seu Stock</h4>
             <p style={{margin:0, fontSize:13, color:'#555'}}>Se o contacto do produto for igual ao da loja, deixa como esta. Se for diferente, muda so nesse produto.</p>
             {produtosForm.map((p:any,i:number)=>(
             <div key={i} style={{border:'2px solid #0a7a2f', borderRadius:12, padding:12, display:'grid', gap:8, background:'#f6fff8'}}>
@@ -535,17 +538,18 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
               <label>Foto deste produto (link)<input value={p.foto} onChange={e=>updProdutoV60(i,'foto',e.target.value)} style={{width:'100%', padding:9}} /></label>
             </div>))}
             <button type="button" onClick={()=>setProdutosForm((ps:any)=>[...ps, produtoVazioV60(formLoja.contactoLoja||profile?.telefone||'')])} style={{padding:10, borderRadius:8, border:'1px dashed #0a7a2f', background:'#fff', fontWeight:700}}>+ Adicionar outro produto a esta loja</button>
-            <div style={{background:'#fff8d6', padding:12, borderRadius:10}}>
+            </>)}
+            {passoProdutos===1 && (<div style={{background:'#fff8d6', padding:12, borderRadius:10}}>
               <b>Queres associar-te a qual modulo?</b><br /><span style={{fontSize:13, color:'#555'}}>Ao associar, ficas tambem la, com acesso a tudo. Mesma conta, sem criar outra.</span><br />
               <label style={{display:'block', marginTop:8}}><input type="checkbox" checked={formLoja.associar.includes('VENDER')} onChange={()=>setFormLoja({...formLoja, associar: toggleV60(formLoja.associar,'VENDER')})} /> Associar ao <b>VENDER</b> — se for uma loja</label>
               <label style={{display:'block'}}><input type="checkbox" checked={formLoja.associar.includes('VIAJAR')} onChange={()=>setFormLoja({...formLoja, associar: toggleV60(formLoja.associar,'VIAJAR')})} /> Associar ao <b>VIAJAR / Transportador</b> — se for empresa de transporte</label>
-            </div>
+            </div>)}
             <div style={{display:'flex', gap:8}}>
-              <button type="submit" style={{padding:'12px 16px', background:'#0a7a2f', color:'#fff', border:'none', borderRadius:8, fontWeight:800}}>Submeter pedido para associar</button>
+              <button type="submit" style={{padding:'12px 16px', background:'#0a7a2f', color:'#fff', border:'none', borderRadius:8, fontWeight:800}}>{passoProdutos===1 ? 'Guardar Loja e Ir para Produtos →' : 'Guardar Produtos →'}</button>
               <button type="button" onClick={()=>setMostrarFormProdutos(false)} style={{padding:'12px 16px', borderRadius:8}}>Cancelar</button>
             </div>
           </form>)}
-          {!mostrarFormProdutos && lojasV60.map((l:any)=>(
+          {passoProdutos===2 && !mostrarFormProdutos && lojasV60.map((l:any)=>(
           <div key={l.id} style={{border:'1px solid #ddd', borderRadius:12, padding:12, marginTop:10}}>
             <b>{l.nomeLoja}</b> • {l.tipoLoja} • Contacto geral: {l.contactoLoja} • {l.provincia} / {l.distrito}<br />
             {l.produtos.map((p:any,idx:number)=>(
