@@ -1,3 +1,4 @@
+// App.tsx - V56 = V55 + conta telefone abre formulario Loja/Transportador com dados transportados (conta unica)
 // App.tsx - V55 = V52 so com botao verde (sem botao azul, sem mostrar codigo) + V53 sem email falso
 // App.tsx - V53 = V52 sem email falso para quem nao poe email (telefone fica so em registos_pendentes)
 // App.tsx - V52 = V51 sem botao Copiar link (so Enviar + Ja cliquei)
@@ -135,8 +136,10 @@ export default function App(){function TelaNovaPassword(){
   const [modoReset] = useState(()=>{ try{ return window.location.hash.includes('type=recovery') || window.location.hash.includes('error=access_denied') || window.location.search.includes('type=recovery') || window.location.pathname.includes('reset-password'); }catch(e){ return false; } });
   const [tokenVerificar] = useState(()=>{ try{ return new URLSearchParams(window.location.search).get('verificar') || ''; }catch(e){ return ''; } });
   const [authUser, setAuthUser] = useState<any>(null);
+  // V56 - CONTA UNICA: conta telefone (sem email) fica guardada aqui e serve para Vender/Viajar/Contratos
+  const [contaTelefone, setContaTelefone] = useState<any>(()=>{ try{ return JSON.parse(localStorage.getItem('wezha_telefone_sessao')||'null'); }catch(e){ return null; } });
   // CORRECAO2-V47: verificar conta por link WhatsApp ?verificar=TOKEN
-  useEffect(()=>{ if(!tokenVerificar) return; (async()=>{ try{ const {data} = await supabaseClient.from('registos_pendentes').select('*').eq('token', tokenVerificar).maybeSingle(); if(data){ await supabaseClient.from('registos_pendentes').update({estado:'activa'}).eq('token', tokenVerificar); setAuthMessage('Conta verificada com sucesso. Agora faz Entrar com a tua palavra-passe.'); setAuthModalOpen(true); } else { setAuthMessage('Link de verificação inválido ou já usado.'); setAuthModalOpen(true); } }catch(e){} })(); },[tokenVerificar]);
+  useEffect(()=>{ if(!tokenVerificar) return; (async()=>{ try{ const {data} = await supabaseClient.from('registos_pendentes').select('*').eq('token', tokenVerificar).maybeSingle(); if(data){ await supabaseClient.from('registos_pendentes').update({estado:'activa'}).eq('token', tokenVerificar); const sessaoTel={telefone: data.telefone, nome: data.nome||'', logadoEm: new Date().toISOString()}; try{ localStorage.setItem('wezha_telefone_sessao', JSON.stringify(sessaoTel)); }catch(e){} setContaTelefone(sessaoTel); setAuthNotice(`Bem-vindo, ${data.nome||''}`.trim()); setAuthModalOpen(false); } else { setAuthMessage('Link de verificação inválido ou já usado.'); setAuthModalOpen(true); } }catch(e){} })(); },[tokenVerificar]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login');
@@ -436,6 +439,7 @@ export default function App(){function TelaNovaPassword(){
             }
             // Activa + senha certa -> entra (sessao local telefone, sem Supabase Auth)
             try{ localStorage.setItem('wezha_telefone_sessao', JSON.stringify({telefone: telefone, nome: regPendente.nome||'', logadoEm: new Date().toISOString()})); }catch(e){}
+            setContaTelefone({telefone: telefone, nome: regPendente.nome||''});
             setAuthModalOpen(false);
             setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
             setConfirmacaoEmailPendente(false); setMostrarTelaVerificarEmail(false);
@@ -544,6 +548,8 @@ export default function App(){function TelaNovaPassword(){
   };
   const sairDaConta = async ()=>{
     setAuthError('');
+    try{ localStorage.removeItem('wezha_telefone_sessao'); }catch(e){}
+    setContaTelefone(null);
     const {error}=await supabaseClient.auth.signOut();
     if(error){ setAuthError('Não foi possível terminar a sessão: '+error.message); setAuthModalOpen(true); return; }
     setProfile(null);
@@ -780,6 +786,9 @@ export default function App(){function TelaNovaPassword(){
 
   const mostrarAvisoConfirmacaoEmail=mostrarTelaVerificarEmail||(authMode==='login'&&confirmacaoEmailPendente);
 
+  // V56 - conta telefone vale como conta logada para os 4 modulos. Nome + telefone vao ja preenchidos no formulario da loja / transportador.
+  const authUserParaModulos = authUser || (contaTelefone ? {id: 'telefone-'+contaTelefone.telefone, user_metadata: {nome: contaTelefone.nome||'', telefone: contaTelefone.telefone}, email: '', phone: '+258'+contaTelefone.telefone} : null);
+  const profileParaModulos = profile || (contaTelefone ? {id: 'telefone-'+contaTelefone.telefone, nome: contaTelefone.nome||'', email: null, telefone: contaTelefone.telefone} as any : null);
   if(modoReset){ return TelaNovaPassword(); }
   return (
     <div style={{minHeight:'100vh', background:tab==='home'?'#FFF2B8':'linear-gradient(180deg,#EAF0F9 0%, #F6F8FB 30%, #FFF7E0 100%)', fontFamily:'system-ui, sans-serif'}}>
@@ -881,7 +890,7 @@ export default function App(){function TelaNovaPassword(){
         </div>
       </div>
       <div style={{maxWidth:'100%', margin:'0 auto', padding:'0 8px 30px'}}>
-        {tab==='encontrar' && <EncontrarReal authUser={authUser} profile={profile} requireAuth={requireAuth} />}{tab==='viajar' && <ViajarReal authUser={authUser} profile={profile} requireAuth={requireAuth} />}{tab==='vender' && <VenderReal authUser={authUser} profile={profile} requireAuth={requireAuth} onSignOut={sairDaConta} />}
+        {tab==='encontrar' && <EncontrarReal authUser={authUserParaModulos} profile={profileParaModulos} requireAuth={requireAuth} />}{tab==='viajar' && <ViajarReal authUser={authUserParaModulos} profile={profileParaModulos} requireAuth={requireAuth} />}{tab==='vender' && <VenderReal authUser={authUserParaModulos} profile={profileParaModulos} requireAuth={requireAuth} onSignOut={sairDaConta} />}
       </div>
       <div style={{textAlign:'center', padding:'16px', color:'#0B3D91', fontSize:11}}><div onClick={clicarLogo} style={{display:'flex', justifyContent:'center', alignItems:'center', gap:8, cursor:'pointer'}} title="Clica 3x para entrar como Dono"><LogoWezha size={24} /><b>WEZHA - TOTSHE</b> • Contrata-MZ • Feito em Moçambique 🇲🇿</div><p>Protege o teu trabalho! Sem contrato, sem prova! Com contrato, estás protegido!</p></div>
         </>
