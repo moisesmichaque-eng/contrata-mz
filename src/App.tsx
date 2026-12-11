@@ -91,6 +91,7 @@ const PROFISSAO_LABELS: Record<string,string> = {
 };
 
 export default function App(){function TelaNovaPassword(){
+  const [linkExpirado] = useState(()=>{ try{ return window.location.hash.includes('error=access_denied') || window.location.hash.includes('otp_expired'); }catch(e){ return false; } });
   const [nova, setNova] = useState('');
   const [confirmar, setConfirmar] = useState('');
   const [msg, setMsg] = useState('');
@@ -100,6 +101,17 @@ export default function App(){function TelaNovaPassword(){
     const {error} = await supabaseClient.auth.updateUser({password: nova});
     if(error) setMsg(error.message);
     else { setMsg('Palavra-passe mudada. Vais entrar de novo com a nova palavra-passe.'); try{ await supabaseClient.auth.signOut(); }catch(e){} setTimeout(()=>{ window.location.href = '/'; }, 1500); }
+  }
+  if(linkExpirado){
+    return (
+    <div style={{minHeight:'100vh', background:'#FFD400', display:'flex', justifyContent:'center', alignItems:'center', padding:20, fontFamily:'system-ui, sans-serif'}}>
+      <div style={{background:'white', padding:24, borderRadius:16, width:'100%', maxWidth:380, textAlign:'center'}}>
+        <h2 style={{color:'#0B3D91'}}>Link expirado</h2>
+        <p style={{fontSize:13, color:'#475569'}}>Este link já foi usado ou já expirou. Volta para o login e clica outra vez em Esqueci a palavra-passe para receber um link novo.</p>
+        <button onClick={()=>{ window.location.href='/'; }} style={{width:'100%', padding:12, background:'#0B3D91', color:'white', border:'none', borderRadius:999, fontWeight:900}}>Voltar para Entrar</button>
+      </div>
+    </div>
+    );
   }
   return (
     <div style={{minHeight:'100vh', background:'#FFD400', display:'flex', justifyContent:'center', alignItems:'center', padding:20, fontFamily:'system-ui, sans-serif'}}>
@@ -116,7 +128,7 @@ export default function App(){function TelaNovaPassword(){
 }
   const [mostrarSplash, setMostrarSplash] = useState(false);
   // CORRECAO2-V47: detetar link de reset (type=recovery) - mostra SO a tela de nova palavra-passe
-  const [modoReset] = useState(()=>{ try{ return window.location.hash.includes('type=recovery') || window.location.search.includes('type=recovery') || window.location.pathname.includes('reset-password'); }catch(e){ return false; } });
+  const [modoReset] = useState(()=>{ try{ return window.location.hash.includes('type=recovery') || window.location.hash.includes('error=access_denied') || window.location.search.includes('type=recovery') || window.location.pathname.includes('reset-password'); }catch(e){ return false; } });
   const [tokenVerificar] = useState(()=>{ try{ return new URLSearchParams(window.location.search).get('verificar') || ''; }catch(e){ return ''; } });
   const [authUser, setAuthUser] = useState<any>(null);
   // CORRECAO2-V47: verificar conta por link WhatsApp ?verificar=TOKEN
