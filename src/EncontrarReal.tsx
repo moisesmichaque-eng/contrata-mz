@@ -27,6 +27,13 @@ type TecnicoRealDB = {
   tipo: string | null; // PROFISSIONAL ou EMPRESA
 };
 
+
+// ===== V60 ADICAO - PRODUTOS (sem apagar nada do original) =====
+type ProdutoItemV60 = { nomeProduto: string; marca: string; modelo: string; preco: string; stock: string; contactoProduto: string; formasPagamento: string[]; localEntrega: string; descricao: string; foto: string; };
+type LojaV60 = { id: string; nomeLoja: string; tipoLoja: 'online'|'virtual'|'fisica'; endereco: string; provincia: string; distrito: string; contactoLoja: string; emailLoja: string; produtos: ProdutoItemV60[]; associar: string[]; donoNome: string; donoTelefone: string; criadoEm: string; };
+const FORMAS_V60 = ['M-Pesa','e-Mola','mKesh','Dinheiro','Transferência','Cartão'];
+const produtoVazioV60 = (c: string): ProdutoItemV60 => ({ nomeProduto:'', marca:'', modelo:'', preco:'', stock:'', contactoProduto:c, formasPagamento:[], localEntrega:'', descricao:'', foto:'' });
+
 export default function EncontrarReal({ authUser, profile, requireAuth }: { authUser?: any; profile?: UserProfile | null; requireAuth?: () => boolean } = {}) {
   const [lista, setLista] = useState<TecnicoRealDB[]>([]);
   const [busca, setBusca] = useState('');
@@ -38,6 +45,27 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   const [mostrarForm, setMostrarForm] = useState(false);
   const [tipoForm, setTipoForm] = useState<'PROFISSIONAL' | 'EMPRESA'>('PROFISSIONAL');
   const [perfilAberto, setPerfilAberto] = useState<TecnicoRealDB | null>(null);
+  // ===== V60 - Estado Produtos =====
+  const [aba, setAba] = useState<'todos'|'produtos'>('todos');
+  const [lojasV60, setLojasV60] = useState<LojaV60[]>(()=>{ try{ return JSON.parse(localStorage.getItem('wezha_produtos')||'[]'); }catch(e){ return []; } });
+  const [mostrarFormProdutos, setMostrarFormProdutos] = useState(false);
+  const [msgProdutos, setMsgProdutos] = useState('');
+  const [formLoja, setFormLoja] = useState({ nomeLoja:'', tipoLoja:'online' as 'online'|'virtual'|'fisica', endereco:'', provincia:'', distrito:'', contactoLoja:'', emailLoja:'', associar: [] as string[] });
+  const [produtosForm, setProdutosForm] = useState<ProdutoItemV60[]>([produtoVazioV60('')]);
+  const toggleV60 = (lista: string[], v: string) => lista.includes(v) ? lista.filter(x=>x!==v) : [...lista, v];
+  const updProdutoV60 = (i:number, campo:keyof ProdutoItemV60, valor:any)=>{ setProdutosForm((ps:any)=>ps.map((p:any,idx:number)=>idx===i?{...p,[campo]:valor}:p)); };
+  const guardarLojaProdutos = async (e:any)=>{
+    e.preventDefault();
+    const donoNomeV60 = profile?.nome || '';
+    const donoTelV60 = profile?.telefone || '';
+    if(!formLoja.nomeLoja){ setMsgProdutos('Preenche o Nome da Loja.'); return; }
+    for(let i=0;i<produtosForm.length;i++){ const p=produtosForm[i]; if(!p.nomeProduto||!p.preco){ setMsgProdutos('Produto '+(i+1)+': preenche Nome e Preço.'); return; } if(!p.stock){ setMsgProdutos('Produto '+(i+1)+' ('+p.nomeProduto+'): preenche o Stock DESSE produto.'); return; } if(!p.contactoProduto){ setMsgProdutos('Produto '+(i+1)+' ('+p.nomeProduto+'): preenche o Contacto DESSE produto.'); return; } }
+    const nova: LojaV60 = { id:'loja-'+Date.now(), nomeLoja:formLoja.nomeLoja, tipoLoja:formLoja.tipoLoja, endereco:formLoja.endereco, provincia:formLoja.provincia, distrito:formLoja.distrito, contactoLoja:formLoja.contactoLoja||donoTelV60, emailLoja:formLoja.emailLoja||profile?.email||'', produtos:produtosForm, associar:formLoja.associar, donoNome:donoNomeV60, donoTelefone:donoTelV60, criadoEm:new Date().toISOString() };
+    const lista=[nova, ...lojasV60]; setLojasV60(lista); try{ localStorage.setItem('wezha_produtos', JSON.stringify(lista)); }catch(e){}
+    try{ for(const p of produtosForm){ await supabase.from('produtos_loja').insert([{ nome_loja:nova.nomeLoja, tipo_loja:nova.tipoLoja, endereco:nova.endereco, provincia:nova.provincia, distrito:nova.distrito, contacto:nova.contactoLoja, nome_produto:p.nomeProduto, marca:p.marca, modelo:p.modelo, preco:p.preco, stock:p.stock, contacto_produto:p.contactoProduto, formas_pagamento:p.formasPagamento.join(', '), local_entrega:p.localEntrega, descricao:p.descricao, dono_nome:donoNomeV60, dono_telefone:donoTelV60 }]); } }catch(e){}
+    setMsgProdutos(nova.associar.length ? 'Loja + '+produtosForm.length+' produto(s) registados! Pedido para associar a '+nova.associar.join(' + ')+' submetido.' : 'Loja + '+produtosForm.length+' produto(s) registados! Ja aparecem em ENCONTRAR > Produtos.');
+    setMostrarFormProdutos(false); setProdutosForm([produtoVazioV60(formLoja.contactoLoja||donoTelV60)]);
+  };
 
   const [form, setForm] = useState({
     nome: '',
@@ -65,6 +93,8 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
       whatsapp:current.whatsapp || profile.telefone||''
     }));
   },[profile?.id]);
+
+  useEffect(()=>{ if(!profile) return; setFormLoja((c:any)=>({ ...c, contactoLoja: c.contactoLoja || profile.telefone || '', emailLoja: c.emailLoja || profile.email || '' })); setProdutosForm((ps:any)=>ps.map((p:any)=>({ ...p, contactoProduto: p.contactoProduto || profile.telefone || '' }))); },[profile?.id]);
 
   const carregarReais = async () => {
     setCarregando(true);
@@ -170,6 +200,12 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   return (
     <div className="min-h-screen bg-[#f8f9fb] text-black p-2 sm:p-4 font-sans overflow-x-hidden w-full">
       <div className="max-w-6xl mx-auto">
+        {/* V60 - Abas ENCONTRAR: Todos / Produtos - NAO altera os botoes de baixo */}
+        <div style={{display:'flex', gap:8, flexWrap:'wrap', marginBottom:12}}>
+          <button onClick={()=>setAba('todos')} style={{padding:'10px 16px', borderRadius:999, border:'1px solid #ccc', background: aba==='todos'?'#0B3D91':'#fff', color: aba==='todos'?'#fff':'#111', fontWeight:800, cursor:'pointer'}}>👤🏢 Técnicos / Profissionais / Empresas</button>
+          <button onClick={()=>setAba('produtos')} style={{padding:'10px 16px', borderRadius:999, border:'2px solid #0a7a2f', background: aba==='produtos'?'#0a7a2f':'#eafff0', color: aba==='produtos'?'#fff':'#0a7a2f', fontWeight:800, cursor:'pointer'}}>🛍️ Produtos</button>
+        </div>
+        {aba!=='produtos' && (<>
         <div className="bg-white rounded-xl shadow-sm border p-3 sm:p-6 mb-4 sm:mb-6 w-full min-w-0">
           {/* CAIXA AZUL REMOVIDA - era a circulada na foto */}
           <div className="flex gap-2 sm:gap-3 mt-4 flex-wrap flex-col sm:flex-row">
@@ -327,6 +363,78 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
             </div>
           </div>
         )}
+
+        </>)}
+        {aba==='produtos' && (
+        <div style={{background:'#fff', borderRadius:14, padding:14, border:'1px solid #eee'}}>
+          <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:8}}>
+            <h3 style={{margin:0}}>🛍️ Produtos</h3>
+            <button onClick={()=>{ if(!authUser){ requireAuth?.(); return; } setMostrarFormProdutos(true); setMsgProdutos(''); }} style={{padding:'10px 14px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>+ Registar a minha loja / produto</button>
+          </div>
+          <p style={{color:'#555', fontSize:13}}>Conta principal: <b>{profile?.nome||''}</b> • <b>{profile?.telefone||''}</b> — ja transportados.</p>
+          {msgProdutos && <p style={{background:'#eafff0', padding:10, borderRadius:8}}>{msgProdutos}</p>}
+          {!authUser && <p style={{color:'#666'}}>Faz ENTRAR com a tua conta principal para registares a tua loja.</p>}
+          {!mostrarFormProdutos && lojasV60.length===0 && <p style={{color:'#666'}}>Ainda nao ha produtos. Clica em Registar a minha loja / produto.</p>}
+          {mostrarFormProdutos && (
+          <form onSubmit={guardarLojaProdutos} style={{marginTop:12, border:'1px solid #ddd', borderRadius:12, padding:14, display:'grid', gap:10}}>
+            <h3 style={{margin:0}}>Criar aqui o perfil da sua loja / produto</h3>
+            <label>Nome da Loja *<input value={formLoja.nomeLoja} onChange={e=>setFormLoja({...formLoja, nomeLoja:e.target.value})} style={{width:'100%', padding:9}} placeholder="Ex: Loja Esperanca" /></label>
+            <div><b>Tipo de Loja *</b><br />{(['online','virtual','fisica'] as const).map((t:any)=>(<label key={t} style={{marginRight:12}}><input type="radio" checked={formLoja.tipoLoja===t} onChange={()=>setFormLoja({...formLoja, tipoLoja:t})} /> {t==='online'?'Online':t==='virtual'?'Virtual':'Fisica'}</label>))}</div>
+            <label>Endereco da Loja<input value={formLoja.endereco} onChange={e=>setFormLoja({...formLoja, endereco:e.target.value})} style={{width:'100%', padding:9}} placeholder="Bairro, rua, nr" /></label>
+            <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10}}>
+              <label>Provincia<input value={formLoja.provincia} onChange={e=>setFormLoja({...formLoja, provincia:e.target.value})} style={{width:'100%', padding:9}} /></label>
+              <label>Distrito<input value={formLoja.distrito} onChange={e=>setFormLoja({...formLoja, distrito:e.target.value})} style={{width:'100%', padding:9}} /></label>
+            </div>
+            <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10}}>
+              <label>Contacto Geral da Loja<input value={formLoja.contactoLoja} onChange={e=>setFormLoja({...formLoja, contactoLoja:e.target.value})} style={{width:'100%', padding:9}} /></label>
+              <label>Email da Loja<input value={formLoja.emailLoja} onChange={e=>setFormLoja({...formLoja, emailLoja:e.target.value})} style={{width:'100%', padding:9}} /></label>
+            </div>
+            <hr />
+            <h4 style={{margin:0}}>Produtos da Loja — cada produto tem o seu Contacto e o seu Stock</h4>
+            <p style={{margin:0, fontSize:13, color:'#555'}}>Se o contacto do produto for igual ao da loja, deixa como esta. Se for diferente, muda so nesse produto.</p>
+            {produtosForm.map((p:any,i:number)=>(
+            <div key={i} style={{border:'2px solid #0a7a2f', borderRadius:12, padding:12, display:'grid', gap:8, background:'#f6fff8'}}>
+              <div style={{display:'flex', justifyContent:'space-between'}}><b>Produto {i+1}</b>{produtosForm.length>1 && <button type="button" onClick={()=>setProdutosForm((ps:any)=>ps.filter((_:any,idx:number)=>idx!==i))} style={{color:'red', background:'none', border:'none'}}>Remover</button>}</div>
+              <label>Nome do Produto *<input value={p.nomeProduto} onChange={e=>updProdutoV60(i,'nomeProduto',e.target.value)} style={{width:'100%', padding:9}} placeholder="Ex: Arroz 25kg" /></label>
+              <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10}}>
+                <label>Marca<input value={p.marca} onChange={e=>updProdutoV60(i,'marca',e.target.value)} style={{width:'100%', padding:9}} /></label>
+                <label>Modelo<input value={p.modelo} onChange={e=>updProdutoV60(i,'modelo',e.target.value)} style={{width:'100%', padding:9}} /></label>
+              </div>
+              <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10}}>
+                <label>Preco (MT) *<input value={p.preco} onChange={e=>updProdutoV60(i,'preco',e.target.value)} style={{width:'100%', padding:9}} placeholder="Ex: 1500" /></label>
+                <label>Stock deste produto *<input value={p.stock} onChange={e=>updProdutoV60(i,'stock',e.target.value)} style={{width:'100%', padding:9}} placeholder="Ex: 20 unidades" /></label>
+              </div>
+              <label>Contacto deste produto *<input value={p.contactoProduto} onChange={e=>updProdutoV60(i,'contactoProduto',e.target.value)} style={{width:'100%', padding:9}} placeholder="Ex: 85 815 4005 - quem atende este produto" /></label>
+              <div><b>Formas de Pagamento deste produto</b><br />{FORMAS_V60.map((f:string)=>(<label key={f} style={{marginRight:10}}><input type="checkbox" checked={p.formasPagamento.includes(f)} onChange={()=>updProdutoV60(i,'formasPagamento',toggleV60(p.formasPagamento,f))} /> {f}</label>))}</div>
+              <label>Local / Entrega deste produto<input value={p.localEntrega} onChange={e=>updProdutoV60(i,'localEntrega',e.target.value)} style={{width:'100%', padding:9}} /></label>
+              <label>Descricao / Tudo sobre este produto<textarea value={p.descricao} onChange={e=>updProdutoV60(i,'descricao',e.target.value)} style={{width:'100%', padding:9}} rows={2} /></label>
+              <label>Foto deste produto (link)<input value={p.foto} onChange={e=>updProdutoV60(i,'foto',e.target.value)} style={{width:'100%', padding:9}} /></label>
+            </div>))}
+            <button type="button" onClick={()=>setProdutosForm((ps:any)=>[...ps, produtoVazioV60(formLoja.contactoLoja||profile?.telefone||'')])} style={{padding:10, borderRadius:8, border:'1px dashed #0a7a2f', background:'#fff', fontWeight:700}}>+ Adicionar outro produto a esta loja</button>
+            <div style={{background:'#fff8d6', padding:12, borderRadius:10}}>
+              <b>Queres associar-te a qual modulo?</b><br /><span style={{fontSize:13, color:'#555'}}>Ao associar, ficas tambem la, com acesso a tudo. Mesma conta, sem criar outra.</span><br />
+              <label style={{display:'block', marginTop:8}}><input type="checkbox" checked={formLoja.associar.includes('VENDER')} onChange={()=>setFormLoja({...formLoja, associar: toggleV60(formLoja.associar,'VENDER')})} /> Associar ao <b>VENDER</b> — se for uma loja</label>
+              <label style={{display:'block'}}><input type="checkbox" checked={formLoja.associar.includes('VIAJAR')} onChange={()=>setFormLoja({...formLoja, associar: toggleV60(formLoja.associar,'VIAJAR')})} /> Associar ao <b>VIAJAR / Transportador</b> — se for empresa de transporte</label>
+            </div>
+            <div style={{display:'flex', gap:8}}>
+              <button type="submit" style={{padding:'12px 16px', background:'#0a7a2f', color:'#fff', border:'none', borderRadius:8, fontWeight:800}}>Submeter pedido para associar</button>
+              <button type="button" onClick={()=>setMostrarFormProdutos(false)} style={{padding:'12px 16px', borderRadius:8}}>Cancelar</button>
+            </div>
+          </form>)}
+          {!mostrarFormProdutos && lojasV60.map((l:any)=>(
+          <div key={l.id} style={{border:'1px solid #ddd', borderRadius:12, padding:12, marginTop:10}}>
+            <b>{l.nomeLoja}</b> • {l.tipoLoja} • Contacto geral: {l.contactoLoja} • {l.provincia} / {l.distrito}<br />
+            {l.produtos.map((p:any,idx:number)=>(
+            <div key={idx} style={{marginTop:8, padding:10, background:'#f6fff8', borderRadius:8}}>
+              <b>{p.nomeProduto}</b> — {p.preco} MT<br />
+              <span style={{fontSize:13}}>Marca: {p.marca} • Modelo: {p.modelo}</span><br />
+              <span style={{fontSize:13, fontWeight:700}}>Stock deste produto: {p.stock} • Contacto deste produto: {p.contactoProduto}</span><br />
+              <span style={{fontSize:13}}>Pagamento: {p.formasPagamento.join(', ')} • Local: {p.localEntrega}</span><br />
+              <span style={{fontSize:13}}>{p.descricao}</span>
+            </div>))}
+            {l.associar.length>0 && <span style={{fontSize:13, background:'#fff8d6', padding:'2px 6px', borderRadius:6}}>Associado a: {l.associar.join(' + ')}</span>}
+          </div>))}
+        </div>)}
       </div>
     </div>
   );
