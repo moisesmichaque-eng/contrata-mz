@@ -28,7 +28,7 @@ type TecnicoRealDB = {
 };
 
 
-// ===== V72 - filtro simples, sem tierSel, sem ?.() | V69 mantido =====
+// ===== V73-CORRIGIDO - filtro simples, sem tierSel, sem ?.() | V69 mantido =====
 // ===== V64 - CADA TELA SOZINHA IGUAL AO PROTOTIPO | V62 mantida =====
 // ===== V62 - SEM MOCKS, SÓ SUPABASE | V61 mantida =====
 // ===== V61 - 3 TELAS IGUAL AO PROTOTIPO APROVADO | V60 mantido + Encomendas com +10 MT/km =====
@@ -366,7 +366,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   });
 
   // ===== V70 - FILTROS EM LISTA (select) =====
-  const opcoesUnicas = (campoLoja:string, campoProd?:string) => { const s = new Set<string>(); (lojasV60||[]).forEach((l:any)=>{ if(l && l[campoLoja]) s.add(String(l[campoLoja])); }); (produtos||[]).forEach((p:any)=>{ if(campoProd && p && p[campoProd]) s.add(String(p[campoProd])); }); return Array.from(s).sort(); };
+  const opcoesUnicas = (campoLoja:string, campoProd?:string) => { const s = new Set<string>(); (lojasV60||[]).forEach((l:any)=>{ if(l && l[campoLoja]) s.add(String(l[campoLoja])); }); (todosProdutosV69||[]).forEach((p:any)=>{ if(campoProd && p && p[campoProd]) s.add(String(p[campoProd])); }); return Array.from(s).sort(); };
   const opcoesZona = opcoesUnicas('endereco');
   const opcoesDistrito = opcoesUnicas('distrito');
   const opcoesLocalidade = opcoesUnicas('endereco');
