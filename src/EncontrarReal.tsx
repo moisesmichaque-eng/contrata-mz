@@ -28,7 +28,7 @@ type TecnicoRealDB = {
 };
 
 
-// ===== V69-CORRIGIDO - filtro simples, sem tierSel, sem ?.() | V69 mantido =====
+// ===== V72 - filtro simples, sem tierSel, sem ?.() | V69 mantido =====
 // ===== V64 - CADA TELA SOZINHA IGUAL AO PROTOTIPO | V62 mantida =====
 // ===== V62 - SEM MOCKS, SÓ SUPABASE | V61 mantida =====
 // ===== V61 - 3 TELAS IGUAL AO PROTOTIPO APROVADO | V60 mantido + Encomendas com +10 MT/km =====
@@ -166,6 +166,8 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   const todosProdutosV69: any[] = [];
   lojasV60.forEach((l:any)=>{ (l.produtos||[]).forEach((p:any, idx:number)=>{ todosProdutosV69.push({ lojaId: l.id, lojaNome: l.nomeLoja, lojaTipo: l.tipoLoja, lojaProvincia: l.provincia, lojaDistrito: l.distrito, lojaEndereco: l.endereco, lojaContacto: l.contactoLoja, idx: idx, nomeProduto: p.nomeProduto, marca: p.marca, modelo: p.modelo, preco: p.preco, stock: p.stock, contactoProduto: p.contactoProduto, formasPagamento: p.formasPagamento, localEntrega: p.localEntrega, descricao: p.descricao, foto: p.foto, fotos: p.fotos, precos: p.precos, paisOrigem: p.paisOrigem }); }); });
   const produtosFiltradosV69 = todosProdutosV69.filter((p:any)=>{
+    // V71 - COM LOJA: na tua conta só vês os produtos DA TUA LOJA. SEM LOJA: vês todas as lojas.
+    if(minhaLojaV69 && String(p.lojaId)!==String(minhaLojaV69.id)) return false;
     const txt = String(filtroProdTexto||'').toLowerCase().trim();
     const hay = String((p.nomeProduto||'')+' '+(p.marca||'')+' '+(p.modelo||'')+' '+(p.descricao||'')).toLowerCase();
     if(txt && !hay.includes(txt)) return false;
@@ -363,6 +365,20 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
     return true;
   });
 
+  // ===== V70 - FILTROS EM LISTA (select) =====
+  const opcoesUnicas = (campoLoja:string, campoProd?:string) => { const s = new Set<string>(); (lojasV60||[]).forEach((l:any)=>{ if(l && l[campoLoja]) s.add(String(l[campoLoja])); }); (produtos||[]).forEach((p:any)=>{ if(campoProd && p && p[campoProd]) s.add(String(p[campoProd])); }); return Array.from(s).sort(); };
+  const opcoesZona = opcoesUnicas('endereco');
+  const opcoesDistrito = opcoesUnicas('distrito');
+  const opcoesLocalidade = opcoesUnicas('endereco');
+  const opcoesPais = opcoesUnicas('paisOrigem','paisOrigem');
+  const opcoesProvincia = ['Maputo Cidade','Maputo','Gaza','Inhambane','Sofala','Manica','Tete','Zambézia','Nampula','Niassa','Cabo Delgado'];
+
+        
+  // ===== V72 - DONO: EDITAR + PRE-VISUALIZAR COMO O CLIENTE VAI VER =====
+  const [modoDono, setModoDono] = useState<'editar'|'previsualizar'>('previsualizar');
+  const atualizarProdutoDono = (idx:number, campo:string, valor:any)=>{ if(!minhaLojaV69) return; setLojasV60((prev:any)=>{ const next = prev.map((l:any)=>{ if(String(l.id)!==String(minhaLojaV69.id)) return l; const prods = (l.produtos||[]).map((pr:any, i:number)=> i===idx ? {...pr, [campo]: valor} : pr); return {...l, produtos: prods}; }); try{ localStorage.setItem('wezha_produtos', JSON.stringify(next)); }catch(e){} return next; }); };
+  const removerProdutoDono = (idx:number)=>{ if(!minhaLojaV69 || !confirm('Remover este produto da tua loja?')) return; setLojasV60((prev:any)=>{ const next = prev.map((l:any)=>{ if(String(l.id)!==String(minhaLojaV69.id)) return l; return {...l, produtos: (l.produtos||[]).filter((_:any, i:number)=> i!==idx)}; }); try{ localStorage.setItem('wezha_produtos', JSON.stringify(next)); }catch(e){} return next; }); };
+
   return (
     <div className="min-h-screen bg-[#f8f9fb] text-black p-2 sm:p-4 font-sans overflow-x-hidden w-full">
       <div className="max-w-6xl mx-auto">
@@ -531,18 +547,16 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
         )}
 
         </>)}
-        {aba==='produtos' && (
+        
+{aba==='produtos' && (
         <div style={{background:'#fff', borderRadius:14, padding:14, border:'1px solid #eee'}}>
           <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:8}}>
             <h3 style={{margin:0}}>🛍️ Produtos</h3>
             <div style={{display:'flex', gap:8, flexWrap:'wrap'}}>
-              <button onClick={()=>{ setVistaLoja('vitrine'); setPassoProdutos(0); }} style={{padding:'10px 14px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>🛍️ Vitrine de Produtos {qtdCestosGeral>0 ? '('+qtdCestosGeral+' no(s) cesto(s))' : ''}</button>
-              {minhaLojaV69 ? (<><button onClick={()=>{ setVistaLoja('perfil'); setPassoProdutos(2); }} style={{padding:'10px 14px', borderRadius:999, background:'#0a66c2', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>🏪 O Meu Perfil da Loja — {minhaLojaV69.nomeLoja}</button>
-              <button onClick={()=>{ setVistaLoja('perfil'); setPassoProdutos(2); setMostrarFormProdutos(true); }} style={{padding:'10px 14px', borderRadius:999, background:'#f5b81d', color:'#000', border:'none', fontWeight:800, cursor:'pointer'}}>+ Adicionar Produtos</button>
-              <button onClick={()=>{ setVistaLoja('perfil'); setPassoProdutos(3); }} style={{padding:'10px 14px', borderRadius:999, background:'#fff', border:'1px solid #ddd', fontWeight:800, cursor:'pointer'}}>📦 Encomendas da Minha Loja</button></>) : (<button onClick={()=>{ if(!authUser){ requireAuth?.(); return; } setMostrarFormProdutos(true); setPassoProdutos(1); setMsgProdutos(''); }} style={{padding:'10px 14px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>+ Criar / Registar Minha Loja</button>)}
+              {!minhaLojaV69 && (<button onClick={()=>{ if(!authUser){ requireAuth?.(); return; } setMostrarFormProdutos(true); setPassoProdutos(1); setMsgProdutos(''); }} style={{padding:'10px 14px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>+ Criar Perfil da Minha Loja</button>)}
             </div>
           </div>
-          <p style={{color:'#555', fontSize:13}}>Comprador sem loja: só vês a vitrine + pesquisar + botão Registar Minha Loja. Dono de loja: entras no teu perfil, adicionas produtos e os produtos vão para a vitrine. Cada loja tem o seu cesto e o seu pagamento — nunca se misturam.</p>
+          <p style={{color:'#555', fontSize:13}}>Comprador sem loja: só vês a vitrine + pesquisa + botão Criar Perfil da Minha Loja (em cima, à direita). Dono de loja: depois de criares o perfil, o teu perfil + Adicionar Produtos + Encomendas aparecem aqui dentro, por cima da vitrine. Cada loja tem o seu cesto e o seu pagamento — nunca se misturam.</p>
           {msgProdutos && <p style={{background:'#eafff0', padding:10, borderRadius:8}}>{msgProdutos}</p>}
           {!authUser && <p style={{color:'#666'}}>Faz ENTRAR com a tua conta principal para comprares ou registares a tua loja.</p>}
 
@@ -557,23 +571,43 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
           </div>)}
 
           {/* ===== V69 - PERFIL DA LOJA (dono) ===== */}
-          {vistaLoja==='perfil' && minhaLojaV69 && passoProdutos!==3 && passoProdutos!==1 && (<div style={{border:'1px solid #0a66c2', borderRadius:12, padding:12, background:'#eaf2ff', marginBottom:12}}>
+          {minhaLojaV69 && passoProdutos!==3 && passoProdutos!==1 && (<div style={{border:'1px solid #0a66c2', borderRadius:12, padding:12, background:'#eaf2ff', marginBottom:12}}>
             <b>🏪 O Meu Perfil — {minhaLojaV69.nomeLoja}</b><p style={{fontSize:13, margin:'4px 0'}}>{minhaLojaV69.tipoLoja} • {minhaLojaV69.provincia} / {minhaLojaV69.distrito} • {minhaLojaV69.endereco} • Contacto geral: {minhaLojaV69.contactoLoja}</p>
-            <p style={{fontSize:13, margin:0}}>Os teus produtos já estão na vitrine. Usa “+ Adicionar Produtos” para pôr mais. Cada produto pode ter até 4 fotos e preços por Unidade / Caixa / Kg etc.</p>
+            <p style={{fontSize:13, margin:0}}>Aqui em baixo só vês os produtos da tua loja, porque estás na tua conta. Os produtos das outras lojas não aparecem aqui. Os teus produtos já estão na vitrine. Usa “+ Adicionar Produtos” para pôr mais. Cada produto pode ter até 4 fotos e preços por Unidade / Caixa / Kg etc.</p>
+            <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:10}}>
+              <button onClick={()=>{ setVistaLoja('perfil'); setPassoProdutos(2); }} style={{padding:'10px 14px', borderRadius:999, background:'#0a66c2', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>🏪 O Meu Perfil da Loja — {minhaLojaV69.nomeLoja}</button>
+              <button onClick={()=>{ setVistaLoja('perfil'); setPassoProdutos(2); setMostrarFormProdutos(true); }} style={{padding:'10px 14px', borderRadius:999, background:'#f5b81d', color:'#000', border:'none', fontWeight:800, cursor:'pointer'}}>+ Adicionar Produtos</button>
+              <button onClick={()=>{ setVistaLoja('perfil'); setPassoProdutos(3); }} style={{padding:'10px 14px', borderRadius:999, background:'#fff', border:'1px solid #ddd', fontWeight:800, cursor:'pointer'}}>📦 Encomendas da Minha Loja</button>
+              <button onClick={()=>{ setVistaLoja('vitrine'); setPassoProdutos(0); }} style={{padding:'10px 14px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>🛍️ Voltar à vitrine {qtdCestosGeral>0 ? '('+qtdCestosGeral+' no(s) cesto(s))' : ''}</button>
+            </div>
+            {/* V72 - DONO: esta zona e SO dele: altera como quiser e pre-visualiza como o cliente vai ver */}
+            <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:12, alignItems:'center'}}><b style={{fontSize:13}}>👀 Os teus produtos — só tu mexes aqui:</b>
+              <button onClick={()=>setModoDono('editar')} style={{padding:'8px 12px', borderRadius:999, background: modoDono==='editar'?'#0a66c2':'#fff', color: modoDono==='editar'?'#fff':'#000', border:'1px solid #0a66c2', fontWeight:800, cursor:'pointer'}}>✏️ Editar os meus produtos</button>
+              <button onClick={()=>setModoDono('previsualizar')} style={{padding:'8px 12px', borderRadius:999, background: modoDono==='previsualizar'?'#0a7a2f':'#fff', color: modoDono==='previsualizar'?'#fff':'#000', border:'1px solid #0a7a2f', fontWeight:800, cursor:'pointer'}}>👁️ Pré-visualizar como o cliente vai ver</button>
+            </div>
+            {modoDono==='editar' && (<div style={{marginTop:10, display:'grid', gap:8}}><p style={{fontSize:12, color:'#555', margin:0}}>Altera aqui como quiseres — preço, stock, nome, contacto, descrição. Guarda sozinho e vê logo em baixo, na pré-visualização, como o cliente vai ver.</p>
+              {produtosFiltradosV69.map((pr:any)=>{ const idx = pr.idx; return (<div key={'edit-'+idx} style={{background:'#fff', border:'1px solid #ddd', borderRadius:10, padding:10, display:'grid', gap:6}}>
+                <div style={{display:'flex', justifyContent:'space-between'}}><b>{pr.nomeProduto}</b><button onClick={()=>removerProdutoDono(idx)} style={{color:'red', background:'none', border:'none', cursor:'pointer'}}>Remover</button></div>
+                <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8}}><label style={{fontSize:12}}>Nome<input value={pr.nomeProduto} onChange={e=>atualizarProdutoDono(idx,'nomeProduto',e.target.value)} style={{width:'100%', padding:'7px 8px'}} /></label><label style={{fontSize:12}}>Preço (MT)<input value={pr.preco} onChange={e=>atualizarProdutoDono(idx,'preco',e.target.value)} style={{width:'100%', padding:'7px 8px'}} /></label><label style={{fontSize:12}}>Stock<input value={pr.stock} onChange={e=>atualizarProdutoDono(idx,'stock',e.target.value)} style={{width:'100%', padding:'7px 8px'}} /></label><label style={{fontSize:12}}>Contacto deste produto<input value={pr.contactoProduto} onChange={e=>atualizarProdutoDono(idx,'contactoProduto',e.target.value)} style={{width:'100%', padding:'7px 8px'}} /></label></div>
+                <label style={{fontSize:12}}>Descrição<textarea value={pr.descricao||''} onChange={e=>atualizarProdutoDono(idx,'descricao',e.target.value)} style={{width:'100%', padding:'7px 8px'}} rows={2} /></label>
+              </div>); })}
+              {produtosFiltradosV69.length===0 && <p style={{fontSize:13}}>Ainda não tens produtos. Usa “+ Adicionar Produtos”.</p>}
+            </div>)}
+            {modoDono==='previsualizar' && (<p style={{fontSize:12, color:'#0a7a2f', fontWeight:800, margin:'10px 0 0'}}>👁️ PRÉ-VISUALIZAÇÃO — assim os teus clientes vão ver os teus produtos, aqui em baixo na vitrine. Se quiseres mudar alguma coisa, carrega em “✏️ Editar os meus produtos”.</p>)}
           </div>)}
 
           {/* ===== V69 - VITRINE + PESQUISA ===== */}
           {passoProdutos===0 && (<div style={{display:'grid', gap:12}}>
             <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8}}>
               <input value={filtroProdTexto} onChange={e=>setFiltroProdTexto(e.target.value)} placeholder="🔍 Pesquisar produto… ex: Arroz, Cimento" style={{padding:'12px 14px', borderRadius:999, border:'2px solid #0a7a2f', fontSize:14}} />
-              <input value={filtroProdZona} onChange={e=>setFiltroProdZona(e.target.value)} placeholder="Zona… ex: Xai-Xai" style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}} />
-              <input value={filtroProdProvincia} onChange={e=>setFiltroProdProvincia(e.target.value)} placeholder="Província… ex: Gaza" style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}} />
-              <input value={filtroProdDistrito} onChange={e=>setFiltroProdDistrito(e.target.value)} placeholder="Distrito… ex: Xai-Xai" style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}} />
-              <input value={filtroProdLocalidade} onChange={e=>setFiltroProdLocalidade(e.target.value)} placeholder="Localidade… ex: Patrice Lumumba" style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}} />
-              <input value={filtroProdPais} onChange={e=>setFiltroProdPais(e.target.value)} placeholder="País de origem… ex: Moçambique" style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}} />
+              <select value={filtroProdZona} onChange={e=>setFiltroProdZona (e.target.value)} style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}}><option value="">Zona… — selecionar</option>{opcoesZona.map((o:string)=>(<option key={o} value={o}>{o}</option>))}</select>
+              <select value={filtroProdProvincia} onChange={e=>setFiltroProdProvincia (e.target.value)} style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}}><option value="">Província… — selecionar</option>{opcoesProvincia.map((o:string)=>(<option key={o} value={o}>{o}</option>))}</select>
+              <select value={filtroProdDistrito} onChange={e=>setFiltroProdDistrito (e.target.value)} style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}}><option value="">Distrito… — selecionar</option>{opcoesDistrito.map((o:string)=>(<option key={o} value={o}>{o}</option>))}</select>
+              <select value={filtroProdLocalidade} onChange={e=>setFiltroProdLocalidade (e.target.value)} style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}}><option value="">Localidade… — selecionar</option>{opcoesLocalidade.map((o:string)=>(<option key={o} value={o}>{o}</option>))}</select>
+              <select value={filtroProdPais} onChange={e=>setFiltroProdPais (e.target.value)} style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}}><option value="">País de origem… — selecionar</option>{opcoesPais.map((o:string)=>(<option key={o} value={o}>{o}</option>))}</select>
             </div>
-            <p style={{fontSize:13, color:'#555', margin:0}}>A mostrar {produtosFiltradosV69.length} produto(s). Cada cartão diz a loja — o cesto é por loja.</p>
-            {produtosFiltradosV69.length===0 && <p style={{color:'#666'}}>Ainda não há produtos com estes filtros. Se és dono de loja, regista a tua loja e adiciona produtos.</p>}
+            <p style={{fontSize:13, color:'#555', margin:0}}>{minhaLojaV69 ? <>A mostrar {produtosFiltradosV69.length} produto(s) — só da tua loja ({minhaLojaV69.nomeLoja}), porque estás na tua conta. Cada cartão é teu.</> : <>A mostrar {produtosFiltradosV69.length} produto(s). Cada cartão diz a loja — o cesto é por loja.</>}</p>
+            {produtosFiltradosV69.length===0 && <p style={{color:'#666'}}>{minhaLojaV69 ? 'Ainda não há produtos na tua loja com estes filtros. Usa “+ Adicionar Produtos” para pôr os teus.' : 'Ainda não há produtos com estes filtros. Se és dono de loja, regista a tua loja e adiciona produtos.'}</p>}
             <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))', gap:12}}>
               {produtosFiltradosV69.map((p:any, i:number)=>{ const tiers = precoDoProduto(p); return (<div key={p.lojaId+'-'+i} style={{border:'1px solid #ddd', borderRadius:12, padding:10, background:'#fff'}}>
                 {((p.fotos && p.fotos[0]) || p.foto) ? <img src={(p.fotos && p.fotos[0]) || p.foto} style={{width:'100%', height:140, objectFit:'cover', borderRadius:8}} /> : <div style={{height:140, background:'#f0f0f0', borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', fontSize:40}}>🛍️</div>}
