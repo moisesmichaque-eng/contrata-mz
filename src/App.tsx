@@ -794,7 +794,7 @@ export default function App(){function TelaNovaPassword(){
     <div style={{minHeight:'100vh', background:tab==='home'?'#FFF2B8':'linear-gradient(180deg,#EAF0F9 0%, #F6F8FB 30%, #FFF7E0 100%)', fontFamily:'system-ui, sans-serif'}}>
       <style>{`@keyframes flutuar { 0%,100%{ transform: translateY(0)} 50%{ transform: translateY(-4px)} } @keyframes brilhar { 0%,100%{ box-shadow: 0 0 0 rgba(245,184,29,0)} 50%{ box-shadow: 0 0 18px rgba(245,184,29,.7)} } .btn-tab{ transition: all .25s ease; } .btn-tab:hover{ transform: translateY(-2px) scale(1.03); } .btn-tab.ativo{ animation: brilhar 1.6s infinite; } .logo-flutuar{ animation: flutuar 3s ease-in-out infinite; }`}</style>
       {tab==='home' && (
-        <main className="mx-auto min-h-screen max-w-6xl px-4 py-4 sm:px-8 sm:py-7">
+        <main className="mx-auto max-w-6xl px-3 py-3 sm:px-8 sm:py-7">
           <header className="flex items-center gap-3">
             <div onClick={clicarLogo} className="flex items-center gap-3" title="WEZHA-TOTSHE">
               <LogoWezha size={52} />
@@ -811,22 +811,22 @@ export default function App(){function TelaNovaPassword(){
               )}
             </div>
           </header>
-          <section className="mt-6 rounded-2xl bg-gradient-to-r from-green-800 to-green-600 px-5 py-5 text-white shadow-lg sm:mt-10 sm:px-8">
-            <h2 className="text-xl font-black sm:text-2xl">Olá, bem-vindo</h2>
-            <p className="mt-2 text-sm font-semibold">Uma conta para tudo - Vender, Viajar, Encontrar, Contratos.</p>
+          <section className="mt-3 rounded-2xl bg-gradient-to-r from-green-800 to-green-600 px-4 py-3 text-white shadow-lg sm:mt-10 sm:px-8 sm:py-5">
+            <h2 className="text-xl font-black sm:text-2xl">Bem-vindo à Wezha-Totshe</h2>
+            <p className="mt-2 text-sm font-semibold">Onde a sua vida fica facilitada. Tornamos todo o processo simples e fácil.</p>
           </section>
-          <section className="mt-6 rounded-2xl bg-[#0B3D91] p-4 shadow-xl sm:mt-8 sm:p-7">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
-              <button onClick={()=>abrirModulo('vender')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#F5B81D] px-3 py-5 text-[#102b55] shadow-md transition hover:-translate-y-1 sm:min-h-40">
+          <section className="mt-3 rounded-2xl bg-[#0B3D91] p-3 shadow-xl sm:mt-8 sm:p-7">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-5">
+              <button onClick={()=>abrirModulo('vender')} className="flex min-h-24 sm:min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#F5B81D] px-2 py-3 sm:px-3 sm:py-5 text-[#102b55] shadow-md transition hover:-translate-y-1 sm:min-h-40">
                 <span className="text-4xl" aria-hidden="true">🛒</span><span className="text-base font-black sm:text-xl">VENDER</span>
               </button>
-              <button onClick={()=>abrirModulo('viajar')} className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-2xl bg-green-600 px-3 py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
+              <button onClick={()=>abrirModulo('viajar')} className="flex min-h-24 sm:min-h-32 flex-col items-center justify-center gap-2 rounded-2xl bg-green-600 px-2 py-3 sm:px-3 sm:py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
                 <span className="flex h-14 w-20 items-center justify-center rounded-full bg-white/15"><CoasterIcon size={64} /></span><span className="text-base font-black sm:text-xl">VIAJAR</span>
               </button>
-              <button onClick={()=>abrirModulo('encontrar')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-white px-3 py-5 text-[#0B3D91] shadow-md transition hover:-translate-y-1 sm:min-h-40">
+              <button onClick={()=>abrirModulo('encontrar')} className="flex min-h-24 sm:min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-white px-2 py-3 sm:px-3 sm:py-5 text-[#0B3D91] shadow-md transition hover:-translate-y-1 sm:min-h-40">
                 <span className="text-4xl" aria-hidden="true">🔍</span><span className="text-base font-black sm:text-xl">ENCONTRAR</span>
               </button>
-              <button onClick={()=>abrirModulo('contratos')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#7C3AED] px-3 py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
+              <button onClick={()=>abrirModulo('contratos')} className="flex min-h-24 sm:min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#7C3AED] px-2 py-3 sm:px-3 sm:py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
                 <span className="text-4xl" aria-hidden="true">📄</span><span className="text-base font-black sm:text-xl">CONTRATOS</span>
               </button>
             </div>
@@ -897,7 +897,7 @@ export default function App(){function TelaNovaPassword(){
       )}
 
       {authNotice && (
-        <div role="status" style={{position:'fixed',top:12,left:'50%',transform:'translateX(-50%)',zIndex:200,width:'min(92vw,520px)',display:'flex',alignItems:'center',gap:12,background:'#dcfce7',border:'1px solid #86efac',color:'#166534',padding:'12px 14px',borderRadius:12,boxShadow:'0 8px 24px rgba(0,0,0,.18)',fontSize:12,fontWeight:800}}>
+        <div role="status" style={{position:'fixed',top:12,right:12,zIndex:200,width:'auto',maxWidth:280,display:'flex',alignItems:'center',gap:12,background:'#dcfce7',border:'1px solid #86efac',color:'#166534',padding:'8px 10px',borderRadius:12,boxShadow:'0 8px 24px rgba(0,0,0,.18)',fontSize:12,fontWeight:800}}>
           <span style={{flex:1}}>{authNotice}</span>
           <button type="button" onClick={()=>setAuthNotice('')} aria-label="Fechar aviso" style={{border:0,background:'transparent',color:'#166534',fontWeight:900,fontSize:18,cursor:'pointer'}}>×</button>
         </div>
