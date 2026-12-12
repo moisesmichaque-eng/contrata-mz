@@ -1,10 +1,4 @@
 // App.tsx - V70 = V69 + CORRECAO PAINEL DONO: o painel do dono so abre com 3 cliques no logo da pagina INICIO (antes abria com o ENCONTRAR / CONTRATOS aberto).
-// App.tsx - V69 = V68 + barra flutuante 'Bem-vindo' removida + botao ENTRAR substituido por nome + SAIR.
-// App.tsx - V56 = V55 + conta telefone abre formulario Loja/Transportador com dados transportados (conta unica)
-// App.tsx - V55 = V52 so com botao verde (sem botao azul, sem mostrar codigo) + V53 sem email falso
-// App.tsx - V53 = V52 sem email falso para quem nao poe email (telefone fica so em registos_pendentes)
-// App.tsx - V52 = V51 sem botao Copiar link (so Enviar + Ja cliquei)
-// App.tsx - V51 = V50 + registar envia link direto para o WhatsApp do numero registado (igual Vender/Bilhete/Factura/Contrato, sem numero 85, sem Cloud API)
 // App.tsx - V45 = V44 + recuperacao de orfas com Email opcional e estado pendente/activa.
 // App.tsx - V44 = V43 + painel envia email ao recuperar/testar conta (tabela 'lojas' exige email).
 // App.tsx - V43 = V42 + botao TESTAR LIGACAO ao Supabase + contagem real de produtos.
@@ -98,7 +92,6 @@ const PROFISSAO_LABELS: Record<string,string> = {
 };
 
 export default function App(){function TelaNovaPassword(){
-  const [linkExpirado] = useState(()=>{ try{ return window.location.hash.includes('error=access_denied') || window.location.hash.includes('otp_expired'); }catch(e){ return false; } });
   const [nova, setNova] = useState('');
   const [confirmar, setConfirmar] = useState('');
   const [msg, setMsg] = useState('');
@@ -107,18 +100,7 @@ export default function App(){function TelaNovaPassword(){
     if(nova !== confirmar) return setMsg('As palavras-passe não são iguais.');
     const {error} = await supabaseClient.auth.updateUser({password: nova});
     if(error) setMsg(error.message);
-    else { setMsg('Palavra-passe mudada. Vais entrar de novo com a nova palavra-passe.'); try{ await supabaseClient.auth.signOut(); }catch(e){} setTimeout(()=>{ window.location.href = '/'; }, 1500); }
-  }
-  if(linkExpirado){
-    return (
-    <div style={{minHeight:'100vh', background:'#FFD400', display:'flex', justifyContent:'center', alignItems:'center', padding:20, fontFamily:'system-ui, sans-serif'}}>
-      <div style={{background:'white', padding:24, borderRadius:16, width:'100%', maxWidth:380, textAlign:'center'}}>
-        <h2 style={{color:'#0B3D91'}}>Link expirado</h2>
-        <p style={{fontSize:13, color:'#475569'}}>Este link já foi usado ou já expirou. Volta para o login e clica outra vez em Esqueci a palavra-passe para receber um link novo.</p>
-        <button onClick={()=>{ window.location.href='/'; }} style={{width:'100%', padding:12, background:'#0B3D91', color:'white', border:'none', borderRadius:999, fontWeight:900}}>Voltar para Entrar</button>
-      </div>
-    </div>
-    );
+    else { setMsg('Palavra-passe mudada. Vais entrar de novo.'); setTimeout(()=>{ window.location.href = '/'; }, 1500); }
   }
   return (
     <div style={{minHeight:'100vh', background:'#FFD400', display:'flex', justifyContent:'center', alignItems:'center', padding:20, fontFamily:'system-ui, sans-serif'}}>
@@ -134,14 +116,7 @@ export default function App(){function TelaNovaPassword(){
   );
 }
   const [mostrarSplash, setMostrarSplash] = useState(false);
-  // CORRECAO2-V47: detetar link de reset (type=recovery) - mostra SO a tela de nova palavra-passe
-  const [modoReset] = useState(()=>{ try{ return window.location.hash.includes('type=recovery') || window.location.hash.includes('error=access_denied') || window.location.search.includes('type=recovery') || window.location.pathname.includes('reset-password'); }catch(e){ return false; } });
-  const [tokenVerificar] = useState(()=>{ try{ return new URLSearchParams(window.location.search).get('verificar') || ''; }catch(e){ return ''; } });
   const [authUser, setAuthUser] = useState<any>(null);
-  // V56 - CONTA UNICA: conta telefone (sem email) fica guardada aqui e serve para Vender/Viajar/Contratos
-  const [contaTelefone, setContaTelefone] = useState<any>(()=>{ try{ return JSON.parse(localStorage.getItem('wezha_telefone_sessao')||'null'); }catch(e){ return null; } });
-  // CORRECAO2-V47: verificar conta por link WhatsApp ?verificar=TOKEN
-  useEffect(()=>{ if(!tokenVerificar) return; (async()=>{ try{ const {data} = await supabaseClient.from('registos_pendentes').select('*').eq('token', tokenVerificar).maybeSingle(); if(data){ await supabaseClient.from('registos_pendentes').update({estado:'activa'}).eq('token', tokenVerificar); const sessaoTel={telefone: data.telefone, nome: data.nome||'', logadoEm: new Date().toISOString()}; try{ localStorage.setItem('wezha_telefone_sessao', JSON.stringify(sessaoTel)); }catch(e){} setContaTelefone(sessaoTel); setAuthNotice(`Bem-vindo, ${data.nome||''}`.trim()); setAuthModalOpen(false); } else { setAuthMessage('Link de verificação inválido ou já usado.'); setAuthModalOpen(true); } }catch(e){} })(); },[tokenVerificar]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login');
@@ -155,7 +130,6 @@ export default function App(){function TelaNovaPassword(){
   const [reenvioEmailLoading, setReenvioEmailLoading] = useState(false);
   const [reenvioEmailSegundos, setReenvioEmailSegundos] = useState(0);
   const [authForm, setAuthForm] = useState({ nome:'', email:'', telefone:'', identificador:'', password:'' });
-  const [contaPendente, setContaPendente] = useState<any>(null); // V50 - conta telefone pendente {telefone, codigo, linkWhats}
   const [tab, setTab] = useState<'home'|'encontrar'|'viajar'|'vender'|'contratos'|'contratos-form'>('home');
   const [tabPendente, setTabPendente] = useState<'encontrar'|'viajar'|'vender'|'contratos'|null>(null);
   const [profissaoContrato, setProfissaoContrato] = useState('Seguranca');
@@ -343,32 +317,20 @@ export default function App(){function TelaNovaPassword(){
           setAuthError('O telefone deve ter 9 dígitos.');
           return;
         }
-        // V53 - CORRECAO DO ERRO DO PRINT: quem nao poe email NAO cria mais email falso 84XXXXXXX@wezha-totshe.com.
-        // Email falso faz o Supabase tentar enviar confirmacao para um email que nao existe -> bounce / erro / conta presa.
-        // Telefone sem email fica SO em registos_pendentes (telefone + nome + senha + token + estado). Sem auth.signUp.
-        if(telefone && !email){
-          const tokenVerif = Math.random().toString(36).slice(2,10) + Date.now().toString(36);
-          try{ await supabaseClient.from('registos_pendentes').upsert({telefone: telefone, nome: nome, token: tokenVerif, estado: 'pendente', senha: authForm.password}, {onConflict: 'telefone'}); }catch(e){ setAuthError('Falta a coluna senha em registos_pendentes. Corre o SQL do V53 no Supabase.'); setAuthLoading(false); return; }
-          const linkVerif = `https://www.wezha-totshe.com/?verificar=${tokenVerif}`;
-          const msgWhats = `https://wa.me/258${telefone}?text=${encodeURIComponent('Ola, este e o teu link de verificacao Wezha-Totshe: ' + linkVerif + ' Clica no link para ativar a tua conta.')}`;
-          setContaPendente({telefone: telefone, codigo: tokenVerif, linkWhats: msgWhats, linkVerif: linkVerif});
-          setAuthMessage('');
-          setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
-          setConfirmacaoEmailPendente(false);
-          setMostrarTelaVerificarEmail(false);
-          setAuthLoading(false);
-          return;
-        }
-        // So quem poe email real usa Supabase Auth. Telefone com email real continua como antes.
-        const emailParaConta = email || (telefone ? `${telefone}@wezha-totshe.com` : '');
-        const credenciais = await supabaseClient.auth.signUp({
-          email: emailParaConta,
-          password: authForm.password,
-          options:{
-            data:{nome, email: email || null, telefone, metodo: email ? 'email' : 'telefone'},
-            emailRedirectTo: 'https://www.wezha-totshe.com/'
-          }
-        });
+        const credenciais=email
+          ? await supabaseClient.auth.signUp({
+              email,
+              password:authForm.password,
+              options:{
+                data:{nome,email,telefone},
+                emailRedirectTo:window.location.href
+              }
+            })
+          : await supabaseClient.auth.signUp({
+              phone:`+258${telefone}`,
+              password:authForm.password,
+              options:{data:{nome,email:null,telefone}}
+            });
         const {data,error}=credenciais;
         if(error) throw error;
         if(!data.user) throw new Error('Não foi possível criar a conta no Supabase.');
@@ -377,27 +339,12 @@ export default function App(){function TelaNovaPassword(){
           return;
         }
         const nomeConta=data.user?.user_metadata?.nome||nome;
-        // CORRECAO4-V49: se registou com telefone, NAO entra logo. Fica pendente ate clicar no link WhatsApp.
-        if(telefone){
-          const tokenVerif = Math.random().toString(36).slice(2,10) + Date.now().toString(36);
-          try{ await supabaseClient.from('registos_pendentes').upsert({telefone: telefone, nome: nome, token: tokenVerif, estado: 'pendente'}, {onConflict: 'telefone'}); }catch(e){}
-          try{ await supabaseClient.auth.signOut(); }catch(e){}
-                    const linkVerif = `https://www.wezha-totshe.com/?verificar=${tokenVerif}`;
-          // V51 - igual a Vender / Bilhete / Factura / Contrato: abre o WhatsApp do PROPRIO numero registado, com o link ja escrito
-          const msgWhats = `https://wa.me/258${telefone}?text=${encodeURIComponent('Ola, este e o teu link de verificacao Wezha-Totshe: ' + linkVerif + ' Clica no link para ativar a tua conta.')}`;
-          setContaPendente({telefone: telefone, codigo: tokenVerif, linkWhats: msgWhats, linkVerif: linkVerif});
-          setAuthMessage('');
-          setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
-          setConfirmacaoEmailPendente(false);
-          setMostrarTelaVerificarEmail(false);
-          return;
-        }
         if(data.session){
           setAuthModalOpen(false);
           setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
           setConfirmacaoEmailPendente(false);
           setMostrarTelaVerificarEmail(false);
-          setAuthNotice(''); // sem barra Bem-vindo - só troca do botão
+          setAuthNotice(`Conta criada com sucesso · Bem-vindo, ${nomeConta}`);
           if(tabPendente){setTab(tabPendente);setTabPendente(null);}
         }else if(email){
           setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
@@ -407,7 +354,7 @@ export default function App(){function TelaNovaPassword(){
           setAuthError('');
           setAuthMessage('');
         }else{
-          setAuthMessage('Conta criada. Verifica o teu WhatsApp / email para ativar a conta e depois faz Entrar.');
+          setAuthError('O Supabase ainda exige confirmação do telefone. Para entrar sem verificação, desativa “Confirm phone” nas definições de Auth. A conta foi criada e não precisa de ser criada novamente.');
         }
         return;
       }
@@ -428,28 +375,6 @@ export default function App(){function TelaNovaPassword(){
           setAuthError('Escreve um telefone válido com 9 dígitos.');
           return;
         }
-        // V53 - Login telefone sem email: verifica em registos_pendentes, NAO tenta email falso.
-        try{
-          const {data:regPendente} = await supabaseClient.from('registos_pendentes').select('*').eq('telefone', telefone).maybeSingle();
-          if(regPendente){
-            if(regPendente.senha && String(regPendente.senha)!==authForm.password){ setAuthError('Palavra-passe errada para este telefone.'); setAuthLoading(false); return; }
-            if(regPendente.estado!=='activa'){
-              const linkVerif2 = `https://www.wezha-totshe.com/?verificar=${regPendente.token}`;
-              const msgWhats2 = `https://wa.me/258${telefone}?text=${encodeURIComponent('Ola, este e o teu link de verificacao Wezha-Totshe: ' + linkVerif2 + ' Clica no link para ativar a tua conta.')}`;
-              setContaPendente({telefone: telefone, codigo: regPendente.token, linkWhats: msgWhats2, linkVerif: linkVerif2});
-              setAuthError(''); setAuthMessage(''); setAuthMode('signup'); setAuthLoading(false); return;
-            }
-            // Activa + senha certa -> entra (sessao local telefone, sem Supabase Auth)
-            try{ localStorage.setItem('wezha_telefone_sessao', JSON.stringify({telefone: telefone, nome: regPendente.nome||'', logadoEm: new Date().toISOString()})); }catch(e){}
-            setContaTelefone({telefone: telefone, nome: regPendente.nome||''});
-            setAuthModalOpen(false);
-            setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
-            setConfirmacaoEmailPendente(false); setMostrarTelaVerificarEmail(false);
-            setAuthNotice(''); // sem barra Bem-vindo - só troca do botão
-            if(tabPendente){setTab(tabPendente);setTabPendente(null);}
-            setAuthLoading(false); return;
-          }
-        }catch(e){}
         const emailInterno=`${telefone}@wezha-totshe.com`;
         const credenciaisEmailInterno=await supabaseClient.auth.signInWithPassword({email:emailInterno,password:authForm.password});
         if(!credenciaisEmailInterno.error){
@@ -517,7 +442,7 @@ export default function App(){function TelaNovaPassword(){
       setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
       setConfirmacaoEmailPendente(false);
       setMostrarTelaVerificarEmail(false);
-      setAuthNotice(''); // sem barra Bem-vindo - só troca do botão
+      setAuthNotice(`Bem-vindo, ${utilizadorAutenticado?.user_metadata?.nome||profile?.nome||utilizadorAutenticado?.email||utilizadorAutenticado?.phone||''}`.trim());
       if(tabPendente){setTab(tabPendente);setTabPendente(null);}
     }catch(error:any){
       const detalhe=String(error?.message||'');
@@ -550,8 +475,6 @@ export default function App(){function TelaNovaPassword(){
   };
   const sairDaConta = async ()=>{
     setAuthError('');
-    try{ localStorage.removeItem('wezha_telefone_sessao'); }catch(e){}
-    setContaTelefone(null);
     const {error}=await supabaseClient.auth.signOut();
     if(error){ setAuthError('Não foi possível terminar a sessão: '+error.message); setAuthModalOpen(true); return; }
     setProfile(null);
@@ -638,6 +561,7 @@ export default function App(){function TelaNovaPassword(){
       if(mat){ mudadas += await tentaUpdate('viagens_viaturas','matricula', mat); mudadas += await tentaUpdate('viagens_motoristas','matricula', mat); mudadas += await tentaUpdate('viajar_viaturas','matricula', mat); }
       if(mudadas===0){ alert('Erro ao atualizar no Supabase: ' + (ultimoErro && (ultimoErro.message||ultimoErro) || 'nenhuma linha encontrada')); return; }
     }
+    if(novoEstado==='REMOVIDA' && supabase){ try{ const m=String(transp.matricula||'').toUpperCase(); await supabase.from('viagens_viaturas').update({mostrar_encontrar:false}).eq('matricula', m); await supabase.from('viagens_motoristas').update({mostrar_encontrar:false}).eq('matricula', m); }catch(e){} }
     if(novoEstado==='REJEITADA' && supabase){ try{ await supabase.from('viagens_viaturas').update({motivo_rejeicao: motivoRej}).eq('matricula', String(transp.matricula||'').toUpperCase()); }catch(e){} }
     setDadosDono((prev:any)=> ({ ...prev, transportadores: prev.transportadores.map((x:any)=> x.id===transp.id ? { ...x, estado: novoEstado, status: novoEstado, motivo_rejeicao: novoEstado==='REJEITADA' ? motivoRej : x.motivo_rejeicao } : x) }));
     alert(novoEstado==='APROVADA' ? '✅ Viatura APROVADA! Já aparece para passageiros!' : novoEstado==='REMOVIDA' ? '✅ Remoção aceite! A viatura desapareceu do painel e do passageiro.' : '❌ Viatura REJEITADA! O dono vai ver o motivo.');
@@ -731,8 +655,8 @@ export default function App(){function TelaNovaPassword(){
                   <div style={{display:'flex', gap:6, flexWrap:'wrap'}}>
                     <button onClick={()=> abrirDocs(transp)} style={{background:'#0B3D91', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>📄 VER TODOS DOCUMENTOS</button>
                     {String(transp.estado||transp.status||'').toUpperCase().includes('REMOCAO') && (<><span style={{background:'#F3F4F6', padding:'6px 10px', borderRadius:999, fontSize:11, fontWeight:800}}>🗑️ Pedido de remoção — a aguardar o dono</span><button onClick={()=> aprovarViatura(transp,'REMOVIDA')} style={{background:'#111827', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>✅ ACEITAR REMOÇÃO</button></>)}
-                    <button onClick={()=> aprovarViatura(transp,'APROVADA')} style={{background:'#0E7A5A', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>✅ APROVAR</button>
-                    <button onClick={()=> aprovarViatura(transp,'REJEITADA')} style={{background:'#DC2626', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>❌ REJEITAR</button>
+                    {!String(transp.estado||transp.status||'').toUpperCase().includes('REMOCAO') && (<><button onClick={()=> aprovarViatura(transp,'APROVADA')} style={{background:'#0E7A5A', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>✅ APROVAR</button>
+                    <button onClick={()=> aprovarViatura(transp,'REJEITADA')} style={{background:'#DC2626', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>❌ REJEITAR</button></>)}
                     <a href={`https://wa.me/258${String(transp.tel_motorista||transp.tel||'').replace(/\D/g,'').slice(-9)}?text=${encodeURIComponent('Olá '+ (transp.nome||'') + '! Sou o Dono WEZHA! Vi a tua viatura ' + (transp.matricula||'') + '!')}`} target="_blank" rel="noreferrer" style={{background:'#25D366', color:'white', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, textDecoration:'none'}}>💬 WHATSAPP MOTORISTA</a>
                   </div>
                 </div>
@@ -788,24 +712,20 @@ export default function App(){function TelaNovaPassword(){
 
   const mostrarAvisoConfirmacaoEmail=mostrarTelaVerificarEmail||(authMode==='login'&&confirmacaoEmailPendente);
 
-  // V56 - conta telefone vale como conta logada para os 4 modulos. Nome + telefone vao ja preenchidos no formulario da loja / transportador.
-  const authUserParaModulos = authUser || (contaTelefone ? {id: 'telefone-'+contaTelefone.telefone, user_metadata: {nome: contaTelefone.nome||'', telefone: contaTelefone.telefone}, email: '', phone: '+258'+contaTelefone.telefone} : null);
-  const profileParaModulos = profile || (contaTelefone ? {id: 'telefone-'+contaTelefone.telefone, nome: contaTelefone.nome||'', email: null, telefone: contaTelefone.telefone} as any : null);
-  if(modoReset){ return TelaNovaPassword(); }
   return (
     <div style={{minHeight:'100vh', background:tab==='home'?'#FFF2B8':'linear-gradient(180deg,#EAF0F9 0%, #F6F8FB 30%, #FFF7E0 100%)', fontFamily:'system-ui, sans-serif'}}>
       <style>{`@keyframes flutuar { 0%,100%{ transform: translateY(0)} 50%{ transform: translateY(-4px)} } @keyframes brilhar { 0%,100%{ box-shadow: 0 0 0 rgba(245,184,29,0)} 50%{ box-shadow: 0 0 18px rgba(245,184,29,.7)} } .btn-tab{ transition: all .25s ease; } .btn-tab:hover{ transform: translateY(-2px) scale(1.03); } .btn-tab.ativo{ animation: brilhar 1.6s infinite; } .logo-flutuar{ animation: flutuar 3s ease-in-out infinite; }`}</style>
       {tab==='home' && (
-        <main className="mx-auto max-w-6xl px-3 py-3 sm:px-8 sm:py-7">
+        <main className="mx-auto min-h-screen max-w-6xl px-4 py-4 sm:px-8 sm:py-7">
           <header className="flex items-center gap-3">
             <div onClick={clicarLogo} className="flex items-center gap-3" title="WEZHA-TOTSHE">
               <LogoWezha size={52} />
               <div><h1 className="text-xl font-black text-[#0B3D91] sm:text-2xl">WEZHA-TOTSHE</h1><p className="text-[11px] font-semibold text-[#475569]">CONTRATA-MZ</p></div>
             </div>
             <div className="ml-auto flex items-center gap-2">
-              {authUserParaModulos ? (
+              {authUser ? (
                 <>
-                  <span className="max-w-24 truncate text-[10px] font-bold text-[#0B3D91] sm:max-w-none sm:text-[12px]">{profileParaModulos?.nome||authUserParaModulos.user_metadata?.nome||authUserParaModulos.email||authUserParaModulos.phone}</span>
+                  <span className="max-w-24 truncate text-[10px] font-bold text-[#0B3D91] sm:max-w-none sm:text-[12px]">Olá, {profile?.nome||authUser.user_metadata?.nome||authUser.email||authUser.phone}</span>
                   <button onClick={sairDaConta} className="min-h-11 rounded-xl bg-[#facc15] px-4 py-2 text-[11px] font-black text-[#0B3D91]">SAIR</button>
                 </>
               ) : (
@@ -813,22 +733,22 @@ export default function App(){function TelaNovaPassword(){
               )}
             </div>
           </header>
-          <section className="mt-3 rounded-2xl bg-gradient-to-r from-green-800 to-green-600 px-4 py-3 text-white shadow-lg sm:mt-10 sm:px-8 sm:py-5">
-            <h2 className="text-xl font-black sm:text-2xl">Bem-vindo à Wezha-Totshe</h2>
-            <p className="mt-2 text-sm font-semibold">Onde a sua vida fica facilitada. Tornamos todo o processo simples e fácil.</p>
+          <section className="mt-6 rounded-2xl bg-gradient-to-r from-green-800 to-green-600 px-5 py-5 text-white shadow-lg sm:mt-10 sm:px-8">
+            <h2 className="text-xl font-black sm:text-2xl">Olá, bem-vindo</h2>
+            <p className="mt-2 text-sm font-semibold">Uma conta para tudo - Vender, Viajar, Encontrar, Contratos.</p>
           </section>
-          <section className="mt-3 rounded-2xl bg-[#0B3D91] p-3 shadow-xl sm:mt-8 sm:p-7">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-5">
-              <button onClick={()=>abrirModulo('vender')} className="flex min-h-24 sm:min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#F5B81D] px-2 py-3 sm:px-3 sm:py-5 text-[#102b55] shadow-md transition hover:-translate-y-1 sm:min-h-40">
+          <section className="mt-6 rounded-2xl bg-[#0B3D91] p-4 shadow-xl sm:mt-8 sm:p-7">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
+              <button onClick={()=>abrirModulo('vender')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#F5B81D] px-3 py-5 text-[#102b55] shadow-md transition hover:-translate-y-1 sm:min-h-40">
                 <span className="text-4xl" aria-hidden="true">🛒</span><span className="text-base font-black sm:text-xl">VENDER</span>
               </button>
-              <button onClick={()=>abrirModulo('viajar')} className="flex min-h-24 sm:min-h-32 flex-col items-center justify-center gap-2 rounded-2xl bg-green-600 px-2 py-3 sm:px-3 sm:py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
+              <button onClick={()=>abrirModulo('viajar')} className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-2xl bg-green-600 px-3 py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
                 <span className="flex h-14 w-20 items-center justify-center rounded-full bg-white/15"><CoasterIcon size={64} /></span><span className="text-base font-black sm:text-xl">VIAJAR</span>
               </button>
-              <button onClick={()=>abrirModulo('encontrar')} className="flex min-h-24 sm:min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-white px-2 py-3 sm:px-3 sm:py-5 text-[#0B3D91] shadow-md transition hover:-translate-y-1 sm:min-h-40">
+              <button onClick={()=>abrirModulo('encontrar')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-white px-3 py-5 text-[#0B3D91] shadow-md transition hover:-translate-y-1 sm:min-h-40">
                 <span className="text-4xl" aria-hidden="true">🔍</span><span className="text-base font-black sm:text-xl">ENCONTRAR</span>
               </button>
-              <button onClick={()=>abrirModulo('contratos')} className="flex min-h-24 sm:min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#7C3AED] px-2 py-3 sm:px-3 sm:py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
+              <button onClick={()=>abrirModulo('contratos')} className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-[#7C3AED] px-3 py-5 text-white shadow-md transition hover:-translate-y-1 sm:min-h-40">
                 <span className="text-4xl" aria-hidden="true">📄</span><span className="text-base font-black sm:text-xl">CONTRATOS</span>
               </button>
             </div>
@@ -873,9 +793,9 @@ export default function App(){function TelaNovaPassword(){
           <div style={{display:'flex', gap:6, flexWrap:'wrap'}}><button onClick={()=>setTab('home')} className="btn-tab" style={{padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background:'white', color:'#0B3D91'}}>INÍCIO</button>{tabs.map((t:any)=> <button key={t.id} onClick={()=>abrirModulo(t.id)} className={`btn-tab ${tab===t.id?'ativo':''}`} style={{display:'flex',alignItems:'center',gap:6,padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background: tab===t.id ? t.cor : 'white', color: tab===t.id ? 'white' : '#0B3D91'}}>{t.id==='viajar'?<CoasterIcon size={36}/>:<span aria-hidden="true">{t.icon}</span>}{t.label}</button>)}</div>
           <div style={{marginLeft:'auto', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', justifyContent:'flex-end'}}>
             <div style={{color:'white', fontSize:11, fontWeight:700}}>🇲🇿 Moçambique • Maputo • Matola • Xai-Xai</div>
-            {authUserParaModulos ? (
+            {authUser ? (
               <>
-                <span style={{color:'white', fontSize:11, fontWeight:800}}>{profileParaModulos?.nome||authUserParaModulos.user_metadata?.nome||authUserParaModulos.email||authUserParaModulos.phone}</span>
+                <span style={{color:'white', fontSize:11, fontWeight:800}}>Olá, {profile?.nome||authUser.user_metadata?.nome||authUser.email||authUser.phone}</span>
                 <button onClick={sairDaConta} style={{background:'#F5B81D', color:'#0B3D91', border:'none', borderRadius:999, padding:'7px 12px', fontSize:10, fontWeight:900, cursor:'pointer'}}>SAIR</button>
               </>
             ) : (
@@ -892,13 +812,18 @@ export default function App(){function TelaNovaPassword(){
         </div>
       </div>
       <div style={{maxWidth:'100%', margin:'0 auto', padding:'0 8px 30px'}}>
-        {tab==='encontrar' && <EncontrarReal authUser={authUserParaModulos} profile={profileParaModulos} requireAuth={requireAuth} />}{tab==='viajar' && <ViajarReal authUser={authUserParaModulos} profile={profileParaModulos} requireAuth={requireAuth} />}{tab==='vender' && <VenderReal authUser={authUserParaModulos} profile={profileParaModulos} requireAuth={requireAuth} onSignOut={sairDaConta} />}
+        {tab==='encontrar' && <EncontrarReal authUser={authUser} profile={profile} requireAuth={requireAuth} />}{tab==='viajar' && <ViajarReal authUser={authUser} profile={profile} requireAuth={requireAuth} />}{tab==='vender' && <VenderReal authUser={authUser} profile={profile} requireAuth={requireAuth} onSignOut={sairDaConta} />}
       </div>
       <div style={{textAlign:'center', padding:'16px', color:'#0B3D91', fontSize:11}}><div onClick={clicarLogo} style={{display:'flex', justifyContent:'center', alignItems:'center', gap:8, cursor:'pointer'}} title="Clica 3x para entrar como Dono"><LogoWezha size={24} /><b>WEZHA - TOTSHE</b> • Contrata-MZ • Feito em Moçambique 🇲🇿</div><p>Protege o teu trabalho! Sem contrato, sem prova! Com contrato, estás protegido!</p></div>
         </>
       )}
 
-      {/* Barra Bem-vindo apagada para sempre - depois do login só troca o botão: ENTRAR -> Nome + SAIR */}
+      {authNotice && (
+        <div role="status" style={{position:'fixed',top:12,left:'50%',transform:'translateX(-50%)',zIndex:200,width:'min(92vw,520px)',display:'flex',alignItems:'center',gap:12,background:'#dcfce7',border:'1px solid #86efac',color:'#166534',padding:'12px 14px',borderRadius:12,boxShadow:'0 8px 24px rgba(0,0,0,.18)',fontSize:12,fontWeight:800}}>
+          <span style={{flex:1}}>{authNotice}</span>
+          <button type="button" onClick={()=>setAuthNotice('')} aria-label="Fechar aviso" style={{border:0,background:'transparent',color:'#166534',fontWeight:900,fontSize:18,cursor:'pointer'}}>×</button>
+        </div>
+      )}
       {authModalOpen && (
         <div onClick={fecharAutenticacao} style={{position:'fixed', inset:0, background:'rgba(0,0,0,.62)', zIndex:150, display:'flex', alignItems:'center', justifyContent:'center', padding:16}}>
           <form onSubmit={submeterAutenticacao} onClick={e=>e.stopPropagation()} style={{background:'white', borderRadius:20, padding:22, width:'100%', maxWidth:420, maxHeight:'90vh', overflowY:'auto', boxShadow:'0 20px 60px rgba(0,0,0,.3)'}}>
@@ -918,21 +843,11 @@ export default function App(){function TelaNovaPassword(){
                 {authError && <p role="alert" style={{background:'#fef2f2', color:'#b91c1c', borderRadius:8, padding:10, fontSize:12, margin:'10px 0 0'}}>{authError}</p>}
               </div>
             )}
-            {contaPendente && !mostrarTelaVerificarEmail && (
-              <div style={{background:'#ECFDF5', border:'2px solid #25D366', borderRadius:12, padding:14, textAlign:'center'}}>
-                <h3 style={{margin:'0 0 6px', color:'#065F46', fontSize:16}}>✅ Conta criada! Falta 1 passo</h3>
-                <p style={{fontSize:13, margin:'0 0 12px', color:'#334155'}}>Telefone: <b>{contaPendente.telefone}</b></p>
-                <p style={{fontSize:12, margin:'0 0 10px', color:'#475569'}}>Clica no botão verde. Vai abrir o teu WhatsApp com a mensagem já escrita. Carrega em Enviar.</p>
-                <a href={contaPendente.linkWhats} target="_blank" rel="noreferrer" style={{display:'block', textAlign:'center', background:'#25D366', color:'white', padding:14, borderRadius:999, fontWeight:900, textDecoration:'none', fontSize:14}}>💬 ENVIAR LINK PARA O MEU WHATSAPP</a>
-                <p style={{fontSize:12, margin:'12px 0 0', color:'#475569'}}>Depois vais receber o link no teu WhatsApp. Clica nesse link para ativar. Depois volta aqui e faz ENTRAR.</p>
-                {authMessage && <p style={{fontSize:12, color:'#065F46', margin:'8px 0 0'}}>{authMessage}</p>}
-              </div>
-            )}
-            {!contaPendente && !mostrarTelaVerificarEmail && (
+            {!mostrarTelaVerificarEmail && (
               <>
                 <div style={{display:'flex', gap:8, marginBottom:14}}>
-                  <button type="button" onClick={()=>{setAuthMode('login');setAuthError('');setAuthMessage('');setContaPendente(null);}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='login'?'#0B3D91':'#eef2f7', color:authMode==='login'?'white':'#0B3D91', fontWeight:800}}>ENTRAR</button>
-                  <button type="button" onClick={()=>{setAuthMode('signup');setAuthError('');setAuthMessage('');setContaPendente(null);}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='signup'?'#0B3D91':'#eef2f7', color:authMode==='signup'?'white':'#0B3D91', fontWeight:800}}>REGISTAR-SE</button>
+                  <button type="button" onClick={()=>{setAuthMode('login');setAuthError('');setAuthMessage('');}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='login'?'#0B3D91':'#eef2f7', color:authMode==='login'?'white':'#0B3D91', fontWeight:800}}>ENTRAR</button>
+                  <button type="button" onClick={()=>{setAuthMode('signup');setAuthError('');setAuthMessage('');}} style={{flex:1, padding:10, border:0, borderRadius:999, background:authMode==='signup'?'#0B3D91':'#eef2f7', color:authMode==='signup'?'white':'#0B3D91', fontWeight:800}}>REGISTAR-SE</button>
                 </div>
                 {authMode==='signup' && (
                   <>
@@ -953,9 +868,6 @@ export default function App(){function TelaNovaPassword(){
                 )}
                 <label style={{display:'block', fontSize:11, fontWeight:800, marginTop:10}}>Palavra-passe</label>
                 <input required type="password" autoComplete={authMode==='signup'?'new-password':'current-password'} value={authForm.password} onChange={e=>setAuthForm({...authForm,password:e.target.value})} style={{boxSizing:'border-box', width:'100%', padding:12, border:'1px solid #cbd5e1', borderRadius:10, marginTop:4}} />
-                {authMode==='login' && (
-                  <button type="button" onClick={async()=>{ if(!authForm.identificador.includes('@')){ setAuthError('Escreve o teu email para receber o link de reset.'); return; } setAuthError(''); setAuthMessage('A enviar link...'); const {error} = await supabaseClient.auth.resetPasswordForEmail(authForm.identificador, {redirectTo:'https://www.wezha-totshe.com/reset-password'}); if(error) setAuthError(error.message); else setAuthMessage('Enviámos o link para o teu email. Abre o email e clica em Criar nova palavra-passe.'); }} style={{background:'none', border:0, color:'#0B3D91', fontWeight:800, fontSize:12, marginTop:8, cursor:'pointer'}}>Esqueci a palavra-passe</button>
-                )}
                 {authError&&!mostrarAvisoConfirmacaoEmail && <p role="alert" style={{background:'#fef2f2', color:'#b91c1c', borderRadius:8, padding:10, fontSize:11, marginTop:12}}>{authError}</p>}
                 {authMessage&&!mostrarAvisoConfirmacaoEmail && <p role="status" style={{background:'#ecfdf5', color:'#047857', borderRadius:8, padding:10, fontSize:11, marginTop:12}}>{authMessage}</p>}
                 <button type="submit" disabled={authLoading} style={{width:'100%', marginTop:14, padding:13, border:0, borderRadius:999, background:authLoading?'#94a3b8':'#16a34a', color:'white', fontWeight:900, cursor:authLoading?'wait':'pointer'}}>

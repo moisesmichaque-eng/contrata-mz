@@ -1,4 +1,4 @@
-// ViajarReal-V83 = V82 + CORRECAO 3 BUGS: (1) privada APROVADA aparecia 0 na montra, (2) editar duplicava, (3) Minhas/Transportador nao mostrava todos os ramos. Causa: ramoDe devolvia texto cru ("Viatura Privada") em vez de "privada", RPC minhas_viaturas filtrava so passageiros, e submeter com matricula existente inseria de novo. Fix: ramo normalizado, Minhas faz merge RPC+conta+tel, submeter com matricula existente faz sempre UPDATE, nunca INSERT. // ViajarReal-V82 = V80 com tudo (Associar ao ENCONTRAR, Por km, campos editaveis, foto 150px) mas com o bloco Minhas Viaturas na estrutura exata do V79 (sem o embrulho da grelha) - o V79 construia, o embrulho da grelha era a unica mudanca estrutural do V80.
+// ViajarReal-V84 = V83 + (1) VIAJAR/Viajante so mostra Passageiros APROVADOS, nunca Privada/Carga; (2) REMOVIDA desaparece de todo o lado - Viajante, Privada, Carga, Minhas e mapa. // ViajarReal-V83 = V82 + CORRECAO 3 BUGS: (1) privada APROVADA aparecia 0 na montra, (2) editar duplicava, (3) Minhas/Transportador nao mostrava todos os ramos. Causa: ramoDe devolvia texto cru ("Viatura Privada") em vez de "privada", RPC minhas_viaturas filtrava so passageiros, e submeter com matricula existente inseria de novo. Fix: ramo normalizado, Minhas faz merge RPC+conta+tel, submeter com matricula existente faz sempre UPDATE, nunca INSERT. // ViajarReal-V82 = V80 com tudo (Associar ao ENCONTRAR, Por km, campos editaveis, foto 150px) mas com o bloco Minhas Viaturas na estrutura exata do V79 (sem o embrulho da grelha) - o V79 construia, o embrulho da grelha era a unica mudanca estrutural do V80.
 // V26-TODOS-CARROS-ONDE-ESTAS
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase, type UserProfile } from './supabase';
@@ -148,8 +148,9 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
       const melhor = st.includes('PENDENTE') || !cur.ramo || !cur.marca ? {...cur, ...viatura, matricula, status: st.includes('PENDENTE')?'PENDENTE':(cur.status||viatura.status)} : {...viatura, ...cur, matricula};
       merged[indice]=melhor;
     });
-    setMinhasViaturas(merged);
-    setViaturasTrans(merged);
+    const visiveis=merged.filter((v:any)=>{ const st=String(v.status||v.estado||'').toUpperCase(); return !st.includes('REMOVID'); });
+    setMinhasViaturas(visiveis);
+    setViaturasTrans(visiveis);
   };
   useEffect(()=>{
     let active=true;
@@ -167,7 +168,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
   const [outroCargaDetalhe, setOutroCargaDetalhe] = useState('');
   const [capacidadeKg, setCapacidadeKg] = useState('');
   const [montraViaturas, setMontraViaturas] = useState<any[]>([]);
-  const carregarMontraViaturas = async ()=>{ try{ const {data} = await supabase.from('viagens_viaturas').select('*').order('created_at',{ascending:false}).limit(200); const apr=(data||[]).filter((v:any)=>String(v.status||v.estado||'').toUpperCase().includes('APROV')); setMontraViaturas(apr); }catch(e){} };
+  const carregarMontraViaturas = async ()=>{ try{ const {data} = await supabase.from('viagens_viaturas').select('*').order('created_at',{ascending:false}).limit(200); const apr=(data||[]).filter((v:any)=>{ const st=String(v.status||v.estado||'').toUpperCase(); return st.includes('APROV') && !st.includes('REMOCAO') && !st.includes('REMOVID'); }); setMontraViaturas(apr); }catch(e){} };
   const ramoDe = (v:any)=>{ const all=(String(v.ramo||'')+' '+String(v.tipos_servico||'')+' '+String(v.tipo||'')+' '+String(v.tipo_servico||'')).toLowerCase(); if(all.includes('privad')) return 'privada'; if(all.includes('carga')) return 'carga'; if(all.includes('passage')) return 'passageiros'; const r=String(v.ramo||'').toLowerCase().trim(); if(r==='privada'||r==='carga'||r==='passageiros') return r; return 'passageiros'; };
   const rotuloRamo = (r:string)=> r==='privada' ? 'Viatura Privada' : r==='carga' ? 'Transporte de cargas' : 'Transporte de passageiros';
   const [formViat, setFormViat] = useState({matricula:'', marca:'', modelo:'', cor:'Branco', lugares:'15', provincia:'', cidade:'', destino:'Xai-Xai -> Maputo', preco:'', foto:'', provOrig:'Gaza', distOrig:'Xai-Xai', provDest:'Maputo Cidade', distDest:'Maputo', nomeMotorista:'', telMotorista:'', nomeDono:'', telDono:''});
@@ -279,7 +280,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
   // Como inDrive: Permitir - pede localizacao com Precise: On
   const pedirLocalizacaoViajante = () => { if(!iniciarWatchViajante()){ alert('Este telefone nao tem GPS'); return; } setPermissao('prompt'); navigator.geolocation.getCurrentPosition((pos:any)=>{ atualizarPosicaoViajante(pos); alert('Localizacao ativada! Agora vês os carros perto de ti + distancia + ETA a 90 km/h.'); },(err:any)=>{ setPermissao(err?.code===1?'denied':'prompt'); alert('Clica Permitir no aviso do telefone para ativares a localizacao.'); },{enableHighAccuracy:true, timeout:15000, maximumAge:0}); };
   useEffect(()=>{ carregarReais(); pedirGPS(); if(navigator.permissions) navigator.permissions.query({name:'geolocation' as any}).then((r:any)=>setPermissao(r.state)); const iv=setInterval(carregarReais, 15000); return ()=>{ clearInterval(iv); if(viajanteWatchIdRef.current!==null){ navigator.geolocation.clearWatch(viajanteWatchIdRef.current); viajanteWatchIdRef.current=null; } }; },[]);
-  const listaViajante = lista.filter((v:any)=>`${v.status||''} ${v.estado||''}`.toUpperCase().includes('APROV')).sort((a:any,b:any)=>{ if(!posicaoViajanteEscolhida) return 0; const da=haversine(posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng,Number(a.lat),Number(a.lng)); const db=haversine(posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng,Number(b.lat),Number(b.lng)); return da-db; });
+  const listaViajante = lista.filter((v:any)=>{ const st=`${v.status||''} ${v.estado||''}`.toUpperCase(); if(st.includes('REMOCAO')||st.includes('REMOVID')||st.includes('REMOV')) return false; if(!st.includes('APROV')) return false; return ramoDe(v)==='passageiros'; }).sort((a:any,b:any)=>{ if(!posicaoViajanteEscolhida) return 0; const da=haversine(posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng,Number(a.lat),Number(a.lng)); const db=haversine(posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng,Number(b.lat),Number(b.lng)); return da-db; });
   const corDaViatura = (v:any) => viaturasTrans.find((x:any)=>x.matricula===v.matricula)?.cor || 'Branco';
   // FASE 1 - Marcadores MAPA REAL - aqui 'lista' já existe, sem erro TDZ!
   useEffect(()=>{
@@ -548,7 +549,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
         
         
         <div className="flex gap-1.5 sm:gap-2 mt-3 sm:mt-4 flex-nowrap overflow-x-auto whitespace-nowrap pb-1 -mx-1 px-1">
-          <button onClick={()=>{ setPapel('passageiro'); setAba('passageiro'); }} className={`px-3 sm:px-5 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-[13px] font-bold shrink-0 ${papel==='passageiro'?'bg-green-600 text-white':'bg-green-100 text-green-800'}`}>Viajante</button>
+          <button onClick={()=>{ setPapel('passageiro'); setAba('passageiro'); void carregarMontraViaturas(); }} className={`px-3 sm:px-5 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-[13px] font-bold shrink-0 ${papel==='passageiro'?'bg-green-600 text-white':'bg-green-100 text-green-800'}`}>Viajante</button>
           <button onClick={abrirTransportador} className={`px-3 sm:px-5 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-[13px] font-bold shrink-0 ${papel==='transportador'?'bg-[#0a66c2] text-white':'bg-blue-100 text-blue-800'}`}>Transportador</button>
           {/* V77 - os 2 circulados somem dentro do Transportador; fora dele ficam sempre visiveis */}
           {papel!=='transportador' && (<>
@@ -683,7 +684,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
             
           </div>
           <div className="grid md:grid-cols-2 gap-3">
-            {listaViajante.length===0 && (<div className="bg-white p-6 rounded-xl border text-center text-[13px] text-gray-500">Nenhuma viatura ONLINE / APROVADA - transportador deve submeter e dono aprovar, depois ligar GPS.</div>)}
+            {listaViajante.length===0 && (<div className="bg-white p-6 rounded-xl border text-center text-[13px] text-gray-500">Nenhuma viatura de Transporte de Passageiros ONLINE / APROVADA - aqui so aparecem passageiros. Privada esta no botao Viatura Privada, Carga esta no botao Carga.</div>)}
             {listaViajante.map((v:any)=>{
               // V18: linha 1 = CHEGADA do carro ate ao viajante, NUNCA a rota.
               // A rota (km + preco) esta na linha de baixo. Antes, quando a origem nao era
