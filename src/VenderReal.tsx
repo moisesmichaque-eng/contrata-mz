@@ -865,8 +865,8 @@ const hojeISO = new Date().toISOString().slice(0,10);
           ) : mostrarLogin==='cadastro' ? (
             <div className="mt-4 space-y-2">
               <div><label className="block text-[10px] font-bold text-white">NOME DA LOJA / EMPRESA *</label><input value={formLojaLogin.nomeLoja} onChange={e=>setFormLojaLogin({...formLojaLogin, nomeLoja:e.target.value})} placeholder="Ex: Ferragem Central Matola" className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
-              <div><label className="block text-[10px] font-bold text-white">TELEFONE / WHATSAPP</label><input value={profile?.telefone||''} readOnly className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-gray-100" /></div>
-              <div><label className="block text-[10px] font-bold text-white">EMAIL</label><input value={profile?.email||''} readOnly className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-gray-100" /></div>
+              <div><label className="block text-[10px] font-bold text-white">TELEFONE / WHATSAPP — já vem da tua conta principal</label><input value={profile?.telefone||''} readOnly className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-gray-100" /></div>
+              <div><label className="block text-[10px] font-bold text-white">EMAIL — já vem da tua conta principal</label><input value={profile?.email||''} readOnly className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-gray-100" /></div>
               <div><label className="block text-[10px] font-bold text-white">NUIT</label><input value={formLojaLogin.nuit} onChange={e=>setFormLojaLogin({...formLojaLogin, nuit:e.target.value})} placeholder="NUIT da loja" className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
               <div><label className="block text-[10px] font-bold text-white">ENDERECO COMPLETO</label><input value={formLojaLogin.endereco} onChange={e=>setFormLojaLogin({...formLojaLogin, endereco:e.target.value})} placeholder="Av. Guerra Popular, Matola" className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
               <div className="grid grid-cols-2 gap-2">
@@ -879,10 +879,8 @@ const hojeISO = new Date().toISOString().slice(0,10);
             </div>
           ) : (
             <div className="mt-6 space-y-3">
-              <div><label className="text-[8px] font-bold text-white">TELEFONE OU EMAIL *</label><input value={formLojaLogin.tel} onChange={e=>setFormLojaLogin({...formLojaLogin, tel:e.target.value})} className="w-full mt-1 h-10 border rounded px-3 text-[12px] bg-white" placeholder="+258 ... ou exemplo@gmail.com" /></div>
-              <div><label className="text-[8px] font-bold text-white">PASSWORD *</label><input type="password" value={formLojaLogin.password} onChange={e=>setFormLojaLogin({...formLojaLogin, password:e.target.value})} className="w-full mt-1 h-10 border rounded px-3 text-[12px] bg-white" placeholder="****" /></div>
-              <button onClick={fazerLoginLoja} className="w-full mt-4 bg-[#facc15] text-black py-3 rounded-full text-[11px] font-black">Entrar - Login</button>
-              <button onClick={()=>setMostrarLogin('cadastro')} className="w-full mt-2 bg-white/10 text-white py-2 rounded-full text-[10px]">Ainda não tem conta? Criar conta</button>
+              <div className="bg-white/10 rounded-[12px] p-3 text-center text-white"><div className="text-[12px] font-black">Já estás dentro com a tua conta principal</div><div className="text-[11px] text-white/80 mt-1">Não precisas de outra password para a loja.<br/>Nome: <b>{profile?.nome||''}</b><br/>Telefone: <b>{profile?.telefone||''}</b><br/>Email: <b>{profile?.email||''}</b><br/>Estes dados já vão transportados para a tua loja.</div></div>
+              <button onClick={()=>setMostrarLogin('cadastro')} className="w-full mt-2 bg-[#facc15] text-black py-3 rounded-full text-[11px] font-black">Criar / Registar a minha Loja</button>
             </div>
           )}
           <div className="mt-4 text-center text-[9px] text-white/60">Dúvidas? vendas@wezha-totshe.com</div>
