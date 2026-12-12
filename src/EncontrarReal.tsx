@@ -28,6 +28,7 @@ type TecnicoRealDB = {
 };
 
 
+// ===== V69-CORRIGIDO - filtro simples, sem tierSel, sem ?.() | V69 mantido =====
 // ===== V64 - CADA TELA SOZINHA IGUAL AO PROTOTIPO | V62 mantida =====
 // ===== V62 - SEM MOCKS, SÓ SUPABASE | V61 mantida =====
 // ===== V61 - 3 TELAS IGUAL AO PROTOTIPO APROVADO | V60 mantido + Encomendas com +10 MT/km =====
@@ -163,14 +164,16 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   const guardarCestos = (n:any)=>{ setCestos(n); try{ localStorage.setItem('wezha_cestos_por_loja', JSON.stringify(n)); }catch(e){} };
   const minhaLojaV69 = lojasV60.find((l:any)=> String(l.donoTelefone||'')===String((profile as any)?.telefone||'') && (profile as any)?.telefone) || lojasV60.find((l:any)=> String(l.donoNome||'')===String((profile as any)?.nome||'') && (profile as any)?.nome) || null;
   const todosProdutosV69: any[] = [];
-  lojasV60.forEach((l:any)=> (l.produtos||[]).forEach((p:any, idx:number)=> todosProdutosV69.push({ ...p, lojaId: l.id, lojaNome: l.nomeLoja, lojaTipo: l.tipoLoja, lojaProvincia: l.provincia, lojaDistrito: l.distrito, lojaEndereco: l.endereco, lojaContacto: l.contactoLoja, idx }));
+  lojasV60.forEach((l:any)=>{ (l.produtos||[]).forEach((p:any, idx:number)=>{ todosProdutosV69.push({ lojaId: l.id, lojaNome: l.nomeLoja, lojaTipo: l.tipoLoja, lojaProvincia: l.provincia, lojaDistrito: l.distrito, lojaEndereco: l.endereco, lojaContacto: l.contactoLoja, idx: idx, nomeProduto: p.nomeProduto, marca: p.marca, modelo: p.modelo, preco: p.preco, stock: p.stock, contactoProduto: p.contactoProduto, formasPagamento: p.formasPagamento, localEntrega: p.localEntrega, descricao: p.descricao, foto: p.foto, fotos: p.fotos, precos: p.precos, paisOrigem: p.paisOrigem }); }); });
   const produtosFiltradosV69 = todosProdutosV69.filter((p:any)=>{
-    const txt = (filtroProdTexto||'').toLowerCase(); if(txt && !((p.nomeProduto||'')+' '+(p.marca||'')+' '+(p.modelo||'')+' '+(p.descricao||'')).toLowerCase().includes(txt)) return false;
-    if(filtroProdZona && !((p.lojaEndereco||'')+' '+(p.localEntrega||'')).toLowerCase().includes(filtroProdZona.toLowerCase())) return false;
-    if(filtroProdProvincia && (p.lojaProvincia||'')!==filtroProdProvincia) return false;
-    if(filtroProdDistrito && !String(p.lojaDistrito||'').toLowerCase().includes(filtroProdDistrito.toLowerCase())) return false;
-    if(filtroProdLocalidade && !((p.lojaEndereco||'')+' '+(p.localEntrega||'')).toLowerCase().includes(filtroProdLocalidade.toLowerCase())) return false;
-    if(filtroProdPais && String(p.paisOrigem||'Moçambique')!==filtroProdPais) return false;
+    const txt = String(filtroProdTexto||'').toLowerCase().trim();
+    const hay = String((p.nomeProduto||'')+' '+(p.marca||'')+' '+(p.modelo||'')+' '+(p.descricao||'')).toLowerCase();
+    if(txt && !hay.includes(txt)) return false;
+    if(filtroProdZona && !String((p.lojaEndereco||'')+' '+(p.localEntrega||'')).toLowerCase().includes(String(filtroProdZona).toLowerCase())) return false;
+    if(filtroProdProvincia && String(p.lojaProvincia||'')!==String(filtroProdProvincia)) return false;
+    if(filtroProdDistrito && !String(p.lojaDistrito||'').toLowerCase().includes(String(filtroProdDistrito).toLowerCase())) return false;
+    if(filtroProdLocalidade && !String((p.lojaEndereco||'')+' '+(p.localEntrega||'')).toLowerCase().includes(String(filtroProdLocalidade).toLowerCase())) return false;
+    if(filtroProdPais && String(p.paisOrigem||'Moçambique')!==String(filtroProdPais)) return false;
     return true;
   });
   const precoDoProduto = (p:any)=>{ const arr = p.precos && p.precos.length ? p.precos : [{ unidade:'Unidade', preco: p.preco }]; return arr; };
@@ -193,7 +196,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
       for(const it of itens){
         await supabase.from('encomendas').insert([{ loja_id: lojaId, loja_nome: loja?.nomeLoja||it.lojaNome, cliente_nome: (profile as any)?.nome||'Cliente', cliente_telefone: (profile as any)?.telefone||'', cliente_email: (profile as any)?.email||'', produto_nome: it.nomeProduto+' ('+it.unidade+')', quantidade: it.qtd, preco_unitario: it.preco, preco_base: it.preco, tipo_entrega: 'levantamento', distancia_km: 0, taxa_entrega: 0, total: it.preco*it.qtd, status: 'NaoPaga', dono_nome: loja?.donoNome||'', dono_telefone: loja?.donoTelefone||'' }]);
       }
-      const nc = { ...cestos }; delete nc[lojaId]; guardarCestos(nc); setCestoAberto(null); setPassoProdutos(3); await carregarReaisV62?.(); setMsgProdutos('Cesto da loja '+(loja?.nomeLoja||'')+' enviado como encomenda! Cada loja paga separado.');
+      const nc = { ...cestos }; delete nc[lojaId]; guardarCestos(nc); setCestoAberto(null); setPassoProdutos(3); try{ await carregarReaisV62(); }catch(e){} setMsgProdutos('Cesto da loja '+(loja?.nomeLoja||'')+' enviado como encomenda! Cada loja paga separado.');
     }catch(err:any){ setMsgProdutos('Erro ao enviar cesto: '+(err?.message||'')); }
   };
 
@@ -572,7 +575,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
             <p style={{fontSize:13, color:'#555', margin:0}}>A mostrar {produtosFiltradosV69.length} produto(s). Cada cartão diz a loja — o cesto é por loja.</p>
             {produtosFiltradosV69.length===0 && <p style={{color:'#666'}}>Ainda não há produtos com estes filtros. Se és dono de loja, regista a tua loja e adiciona produtos.</p>}
             <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))', gap:12}}>
-              {produtosFiltradosV69.map((p:any, i:number)=>{ const tiers = precoDoProduto(p); const [tierSel, setTierSel] = [tiers[0], null] as any; return (<div key={p.lojaId+'-'+i} style={{border:'1px solid #ddd', borderRadius:12, padding:10, background:'#fff'}}>
+              {produtosFiltradosV69.map((p:any, i:number)=>{ const tiers = precoDoProduto(p); return (<div key={p.lojaId+'-'+i} style={{border:'1px solid #ddd', borderRadius:12, padding:10, background:'#fff'}}>
                 {((p.fotos && p.fotos[0]) || p.foto) ? <img src={(p.fotos && p.fotos[0]) || p.foto} style={{width:'100%', height:140, objectFit:'cover', borderRadius:8}} /> : <div style={{height:140, background:'#f0f0f0', borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', fontSize:40}}>🛍️</div>}
                 <b style={{display:'block', marginTop:8}}>{p.nomeProduto}</b><span style={{fontSize:12, color:'#555'}}>🏪 {p.lojaNome} • {p.lojaProvincia} / {p.lojaDistrito} • Origem: {p.paisOrigem||'Moçambique'}</span>
                 <div style={{fontSize:13, marginTop:6}}>{tiers.map((t:any, ti:number)=>(<div key={ti}><b>{t.preco} MT</b> / {t.unidade}</div>))}</div>
