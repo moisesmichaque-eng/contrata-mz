@@ -62,6 +62,15 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   const [categoriaV66, setCategoriaV66] = useState('tudo');
   const [filtroEncomenda, setFiltroEncomenda] = useState<'Todas'|'Paga'|'NaoPaga'|'Reserva'>('Todas');
   const [encomendasV61, setEncomendasV61] = useState<EncomendaV61[]>([]);
+  // V68 - VIATURAS ASSOCIADAS AO ENCONTRAR: o transportador associa em VIAJAR > Minhas Viaturas.
+  // So aparecem aqui as APROVADAS com mostrar_encontrar=true.
+  const [viaturasEncontrar, setViaturasEncontrar] = useState<any[]>([]);
+  const carregarViaturasEncontrar = async () => {
+    try{
+      const { data } = await supabase.from('viagens_viaturas').select('*').eq('mostrar_encontrar', true).order('created_at', { ascending: false });
+      setViaturasEncontrar((data||[]).filter((v:any)=> String(v.status||v.estado||'').toUpperCase().indexOf('APROV')!==-1));
+    }catch(e){ setViaturasEncontrar([]); }
+  };
   // ===== V64 - CADA TELA SOZINHA IGUAL AO PROTOTIPO | V62 mantida =====
 // ===== V62 - SEM MOCKS - Só Supabase real =====
   const [carregandoEncomendas, setCarregandoEncomendas] = useState(false);
@@ -102,7 +111,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   };
   // Carregar reais quando abre Produtos
   // eslint-disable-next-line react-hooks/rules-of-hooks
-  useEffect(()=>{ if(aba==='produtos') carregarReaisV62(); }, [aba]);
+  useEffect(()=>{ if(aba==='produtos'){ carregarReaisV62(); carregarViaturasEncontrar(); } }, [aba]);
   const guardarEncomendasV61 = (lista: EncomendaV61[]) => { setEncomendasV61(lista); }; // V62: não usa localStorage, só Supabase
   const recalcularEncomendaV61 = async (id: string, campo: 'distanciaKm'|'tipoEntrega', valor: any) => {
     const atual = encomendasV61.find((e:any)=>e.id===id); if(!atual) return;
@@ -527,6 +536,24 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
               <b style={{fontSize:16}}>{filtroLocalV66==='mais_pesquisados' ? '🔥 Mais pesquisados agora' : filtroLocalV66==='perto' ? '📍 Lojas próximas de ti' : '🛍️ Produtos em destaque'}</b>
               <span style={{fontSize:12, color:'#666'}}>{lojasV60.reduce((a:any,l:any)=>a+(l.produtos?.length||0),0)} produtos • {lojasV60.length} lojas</span>
             </div>
+            {/* V68 - VIATURAS ASSOCIADAS AO ENCONTRAR (do VIAJAR) - so APROVADAS, em grelha */}
+            <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:4}}>
+              <b style={{fontSize:16}}>🚐 Viaturas no ENCONTRAR</b>
+              <button type="button" onClick={carregarViaturasEncontrar} style={{padding:'6px 12px', borderRadius:999, background:'#eee', border:'none', fontWeight:700, fontSize:11}}>Recarregar</button>
+            </div>
+            {viaturasEncontrar.length===0 ? (<p style={{fontSize:12, color:'#777'}}>Nenhuma viatura associada ainda. O transportador associa em VIAJAR → 2. Minhas Viaturas → 🔗 Associar ao ENCONTRAR.</p>) : (
+            <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(150px, 1fr))', gap:10}}>
+              {viaturasEncontrar.map((v:any, i:number)=>(
+                <div key={v.id||v.matricula||i} style={{border:'1px solid #eee', borderRadius:14, padding:10, background:'#fff', display:'grid', gap:4}}>
+                  {v.foto||v.foto_frente ? (<img src={v.foto||v.foto_frente} alt={v.matricula} style={{width:'100%', height:150, objectFit:'cover', borderRadius:10}} />) : (<div style={{height:150, background:'#f2f7f2', borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', fontSize:32}}>🚐</div>)}
+                  <b style={{fontSize:13, lineHeight:1.2}}>{v.marca||''} {v.modelo||''} - {v.matricula||''}</b>
+                  <span style={{fontSize:11, color:'#666'}}>{v.ramo==='privada' ? '🚗 Viatura Privada' : v.ramo==='carga' ? '📦 Transporte de cargas' : '🚌 Transporte de passageiros'} • {v.cor||''} • {v.lugares||''} lugares</span>
+                  <b style={{color:'#0a7a2f', fontSize:15}}>{v.preco_servico ? v.preco_servico+' MT '+(v.preco_servico_modo||'') : 'Preço a combinar'}</b>
+                  <span style={{fontSize:11, color:'#0a7a2f'}}>✅ APROVADA</span>
+                  <button type="button" onClick={()=>{ const num=String(v.tel_dono||v.telDono||v.tel||'').replace(/[^0-9]/g,''); const wa=num ? 'https://wa.me/'+(num.startsWith('258')?num:'258'+num)+'?text='+encodeURIComponent('Olá, vi a tua viatura '+(v.marca||'')+' '+(v.modelo||'')+' - '+(v.matricula||'')+' na montra do ENCONTRAR e quero reservar.') : null; if(wa) window.open(wa,'_blank'); else alert('Transportador sem telefone.'); }} style={{padding:'8px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, fontSize:12}}>Reservar no WhatsApp</button>
+                </div>
+              ))}
+            </div>)}
             {/* GRELHA DE PRODUTOS - cartões curtos, cabem no telefone */}
             <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(150px, 1fr))', gap:10}}>
               {lojasV60.flatMap((l:any)=> (l.produtos||[]).map((p:any)=>({ ...p, loja: l }))).filter((p:any)=>{

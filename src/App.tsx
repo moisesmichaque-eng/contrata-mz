@@ -1,3 +1,5 @@
+// App.tsx - V70 = V69 + CORRECAO PAINEL DONO: o painel do dono so abre com 3 cliques no logo da pagina INICIO (antes abria com o ENCONTRAR / CONTRATOS aberto).
+// App.tsx - V69 = V68 + barra flutuante 'Bem-vindo' removida + botao ENTRAR substituido por nome + SAIR.
 // App.tsx - V56 = V55 + conta telefone abre formulario Loja/Transportador com dados transportados (conta unica)
 // App.tsx - V55 = V52 so com botao verde (sem botao azul, sem mostrar codigo) + V53 sem email falso
 // App.tsx - V53 = V52 sem email falso para quem nao poe email (telefone fica so em registos_pendentes)
@@ -15,10 +17,10 @@
 // CORRECAO: o painel NAO tem chave propria. Reutiliza a ligacao do VenderReal (a mesma que os colaboradores ja usam e funciona).
 // Antes: supabase=null para sempre -> painel nunca lia o Supabase. Agora: getSupabasePainel() resolve a ligacao do Vender.
 // Tabelas: Encontrar le 'tecnicos' (antes 'profissionais'); Reservas juntam 'viagens_passageiros'.
-// Mantido: colaboradores, transportadores<-viagens_transportadores (o Aprovar grava ai), margens, 3 cliques no logo com Contratos aberto.
+// Mantido: colaboradores, transportadores<-viagens_transportadores (o Aprovar grava ai), margens, 3 cliques no logo SO com a pagina INICIO aberta.
 // @ts-nocheck
 // App.tsx - FASE 10 - 3 CLIQUES NO LOGO WEZHA = PAINEL DONO - TUDO DAS 4 PARTES, BEM DETALHADO!
-// Como funciona: WEZHA WEZHA (em menos de 1.5s) -> Abre Login Dono -> Painel Dono com TUDO!
+// Como funciona: na pagina INICIO, 3 cliques no logo WEZHA-TOTSHE (em menos de 3s) -> Abre Login Dono -> Painel Dono com TUDO! Fora da pagina INICIO, os 3 cliques nao fazem nada.
 import React, { useState, useEffect } from 'react';
 import { normalizarTelefoneAuth, supabase as supabaseClient, type UserProfile } from './supabase';
 import EncontrarReal from './EncontrarReal';
@@ -561,7 +563,7 @@ export default function App(){function TelaNovaPassword(){
   useEffect(()=>{ const t=setTimeout(()=> setMostrarSplash(false), 2500); return ()=> clearTimeout(t); },[]);
   // 3 CLIQUES NO LOGO - reseta apos 3s (cliques lentos tambem contam)
   useEffect(()=>{ if(cliquesLogo===0) return; const t=setTimeout(()=> setCliquesLogo(0), 3000); return ()=> clearTimeout(t); },[cliquesLogo]);
-  const clicarLogo = ()=>{ if(tab!=='contratos' && tab!=='contratos-form') return; const n=cliquesLogo+1; setCliquesLogo(n); if(n>=3){ setCliquesLogo(0); if(donoLogado) setAbaDono('resumo'); else setMostrarLoginDono(true); } };
+  const clicarLogo = ()=>{ if(tab!=='home') return; const n=cliquesLogo+1; setCliquesLogo(n); if(n>=3){ setCliquesLogo(0); if(donoLogado) setAbaDono('resumo'); else setMostrarLoginDono(true); } };
 
   const carregarDadosDono = async ()=>{
     setCarregandoDono(true);
