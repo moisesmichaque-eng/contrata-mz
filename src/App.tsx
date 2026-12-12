@@ -395,7 +395,7 @@ export default function App(){function TelaNovaPassword(){
           setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
           setConfirmacaoEmailPendente(false);
           setMostrarTelaVerificarEmail(false);
-          setAuthNotice(`Conta criada com sucesso · Bem-vindo, ${nomeConta}`);
+          setAuthNotice(''); // sem barra Bem-vindo - só troca do botão
           if(tabPendente){setTab(tabPendente);setTabPendente(null);}
         }else if(email){
           setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
@@ -443,7 +443,7 @@ export default function App(){function TelaNovaPassword(){
             setAuthModalOpen(false);
             setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
             setConfirmacaoEmailPendente(false); setMostrarTelaVerificarEmail(false);
-            setAuthNotice(`Bem-vindo, ${regPendente.nome||''}`.trim());
+            setAuthNotice(''); // sem barra Bem-vindo - só troca do botão
             if(tabPendente){setTab(tabPendente);setTabPendente(null);}
             setAuthLoading(false); return;
           }
@@ -515,7 +515,7 @@ export default function App(){function TelaNovaPassword(){
       setAuthForm({nome:'',email:'',telefone:'',identificador:'',password:''});
       setConfirmacaoEmailPendente(false);
       setMostrarTelaVerificarEmail(false);
-      setAuthNotice(`Bem-vindo, ${utilizadorAutenticado?.user_metadata?.nome||profile?.nome||utilizadorAutenticado?.email||utilizadorAutenticado?.phone||''}`.trim());
+      setAuthNotice(''); // sem barra Bem-vindo - só troca do botão
       if(tabPendente){setTab(tabPendente);setTabPendente(null);}
     }catch(error:any){
       const detalhe=String(error?.message||'');
@@ -801,9 +801,9 @@ export default function App(){function TelaNovaPassword(){
               <div><h1 className="text-xl font-black text-[#0B3D91] sm:text-2xl">WEZHA-TOTSHE</h1><p className="text-[11px] font-semibold text-[#475569]">CONTRATA-MZ</p></div>
             </div>
             <div className="ml-auto flex items-center gap-2">
-              {authUser ? (
+              {authUserParaModulos ? (
                 <>
-                  <span className="max-w-24 truncate text-[10px] font-bold text-[#0B3D91] sm:max-w-none sm:text-[12px]">Olá, {profile?.nome||authUser.user_metadata?.nome||authUser.email||authUser.phone}</span>
+                  <span className="max-w-24 truncate text-[10px] font-bold text-[#0B3D91] sm:max-w-none sm:text-[12px]">{profileParaModulos?.nome||authUserParaModulos.user_metadata?.nome||authUserParaModulos.email||authUserParaModulos.phone}</span>
                   <button onClick={sairDaConta} className="min-h-11 rounded-xl bg-[#facc15] px-4 py-2 text-[11px] font-black text-[#0B3D91]">SAIR</button>
                 </>
               ) : (
@@ -871,9 +871,9 @@ export default function App(){function TelaNovaPassword(){
           <div style={{display:'flex', gap:6, flexWrap:'wrap'}}><button onClick={()=>setTab('home')} className="btn-tab" style={{padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background:'white', color:'#0B3D91'}}>INÍCIO</button>{tabs.map((t:any)=> <button key={t.id} onClick={()=>abrirModulo(t.id)} className={`btn-tab ${tab===t.id?'ativo':''}`} style={{display:'flex',alignItems:'center',gap:6,padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background: tab===t.id ? t.cor : 'white', color: tab===t.id ? 'white' : '#0B3D91'}}>{t.id==='viajar'?<CoasterIcon size={36}/>:<span aria-hidden="true">{t.icon}</span>}{t.label}</button>)}</div>
           <div style={{marginLeft:'auto', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', justifyContent:'flex-end'}}>
             <div style={{color:'white', fontSize:11, fontWeight:700}}>🇲🇿 Moçambique • Maputo • Matola • Xai-Xai</div>
-            {authUser ? (
+            {authUserParaModulos ? (
               <>
-                <span style={{color:'white', fontSize:11, fontWeight:800}}>Olá, {profile?.nome||authUser.user_metadata?.nome||authUser.email||authUser.phone}</span>
+                <span style={{color:'white', fontSize:11, fontWeight:800}}>{profileParaModulos?.nome||authUserParaModulos.user_metadata?.nome||authUserParaModulos.email||authUserParaModulos.phone}</span>
                 <button onClick={sairDaConta} style={{background:'#F5B81D', color:'#0B3D91', border:'none', borderRadius:999, padding:'7px 12px', fontSize:10, fontWeight:900, cursor:'pointer'}}>SAIR</button>
               </>
             ) : (
@@ -896,12 +896,7 @@ export default function App(){function TelaNovaPassword(){
         </>
       )}
 
-      {authNotice && (
-        <div role="status" style={{position:'fixed',top:12,right:12,zIndex:200,width:'auto',maxWidth:280,display:'flex',alignItems:'center',gap:12,background:'#dcfce7',border:'1px solid #86efac',color:'#166534',padding:'8px 10px',borderRadius:12,boxShadow:'0 8px 24px rgba(0,0,0,.18)',fontSize:12,fontWeight:800}}>
-          <span style={{flex:1}}>{authNotice}</span>
-          <button type="button" onClick={()=>setAuthNotice('')} aria-label="Fechar aviso" style={{border:0,background:'transparent',color:'#166534',fontWeight:900,fontSize:18,cursor:'pointer'}}>×</button>
-        </div>
-      )}
+      {/* Barra Bem-vindo apagada para sempre - depois do login só troca o botão: ENTRAR -> Nome + SAIR */}
       {authModalOpen && (
         <div onClick={fecharAutenticacao} style={{position:'fixed', inset:0, background:'rgba(0,0,0,.62)', zIndex:150, display:'flex', alignItems:'center', justifyContent:'center', padding:16}}>
           <form onSubmit={submeterAutenticacao} onClick={e=>e.stopPropagation()} style={{background:'white', borderRadius:20, padding:22, width:'100%', maxWidth:420, maxHeight:'90vh', overflowY:'auto', boxShadow:'0 20px 60px rgba(0,0,0,.3)'}}>
