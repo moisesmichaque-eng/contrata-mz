@@ -629,7 +629,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
             </>)}
             <div style={{display:'flex', gap:8}}><button type="submit" style={{padding:'12px 16px', background:'#0a7a2f', color:'#fff', border:'none', borderRadius:8, fontWeight:800}}>{passoProdutos===1 ? 'Guardar Loja e Ir para Produtos →' : 'Guardar Produtos → Vitrine'}</button><button type="button" onClick={()=>setMostrarFormProdutos(false)} style={{padding:'12px 16px', borderRadius:8}}>Cancelar</button></div>
           </form>)}
-        </div>
+        </div>)}
       </div>
     </div>
   );
