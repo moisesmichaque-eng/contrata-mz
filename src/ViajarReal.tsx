@@ -533,8 +533,11 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
         <div className="flex gap-1.5 sm:gap-2 mt-3 sm:mt-4 flex-nowrap overflow-x-auto whitespace-nowrap pb-1 -mx-1 px-1">
           <button onClick={()=>{ setPapel('passageiro'); setAba('passageiro'); }} className={`px-3 sm:px-5 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-[13px] font-bold shrink-0 ${papel==='passageiro'?'bg-green-600 text-white':'bg-green-100 text-green-800'}`}>Viajante</button>
           <button onClick={abrirTransportador} className={`px-3 sm:px-5 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-[13px] font-bold shrink-0 ${papel==='transportador'?'bg-[#0a66c2] text-white':'bg-blue-100 text-blue-800'}`}>Transportador</button>
+          {/* V77 - os 2 circulados somem dentro do Transportador; fora dele ficam sempre visiveis */}
+          {papel!=='transportador' && (<>
           <button onClick={()=>{ setPapel('privada'); setAba('privada'); void carregarMontraViaturas(); }} className={`px-3 sm:px-5 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-[13px] font-bold shrink-0 ${papel==='privada'?'bg-yellow-500 text-black':'bg-yellow-100 text-yellow-800'}`}>🚗 Viatura Privada</button>
           <button onClick={()=>{ setPapel('carga'); setAba('carga'); void carregarMontraViaturas(); }} className={`px-3 sm:px-5 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-[13px] font-bold shrink-0 ${papel==='carga'?'bg-orange-600 text-white':'bg-orange-100 text-orange-800'}`}>📦 Carga</button>
+          </>)}
           {(papel||passLogado||transLogado) && (<button onClick={()=>setPapel(null)} className="bg-gray-100 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-[10px] sm:text-[11px] shrink-0">Voltar</button>)}
           <button onClick={carregarReais} className="bg-gray-100 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-[10px] sm:text-[11px] shrink-0">Recarregar</button>
         </div>
