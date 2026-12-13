@@ -1,4 +1,4 @@
-// VenderReal.tsx - V71 = V56.5 + FIX grande problema: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
+// VenderReal.tsx - V72 = V71 + FIX permission denied for function minha_loja: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
 // VenderReal.tsx - V51 = V50 + envia email ao criar/reparar conta (a tabela 'lojas' exige email).
 
 import React, { useState, useEffect } from 'react';
@@ -400,10 +400,13 @@ const hojeISO = new Date().toISOString().slice(0,10);
     setLojaLogada(null);
     setStockProdutos([]);
     setFaturas([]);
-    supabase.rpc('minha_loja').then(({data,error}:any)=>{
+    // V72 FIX - NUNCA mais usa rpc('minha_loja'): essa funcao nao tem permissao para o utilizador logado
+    // e bloqueava a entrada com 'permission denied'. Le direto da tabela lojas (RLS) — sem funcao, sem permissao.
+    // Se ainda nao houver loja, NAO mostra erro: mostra o formulario de criar loja (e offline funciona na mesma).
+    supabase.from('lojas').select('*').eq('conta_id', authUser.id).maybeSingle().then(({data,error}:any)=>{
       if(!active) return;
-      if(error){ alert('Erro ao carregar a loja associada à conta Supabase: '+error.message); return; }
-      const loja=Array.isArray(data)?data[0]:data;
+      if(error){ console.log('V72: sem loja ainda / erro ao ler lojas:', error.message); setLojaLogada(null); setStockProdutos([]); setFaturas([]); return; }
+      const loja=data;
       if(!loja){ setLojaLogada(null); setStockProdutos([]); setFaturas([]); return; }
       setLojaLogada(loja);
       setPerfilEdit({nomeLoja:loja.nome_loja||'', nuit:loja.nuit||'', endereco:loja.endereco||'', provincia:loja.provincia||'', distrito:loja.cidade||'', ramo:loja.ramo||'', tel:profile?.telefone||'', password:'', novaPassword:'', logoData:loja.logoData||'', funcionarios:loja.funcionarios||[]});
