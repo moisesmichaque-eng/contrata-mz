@@ -1,4 +1,4 @@
-// V78-CORRIGIDO = V78 + botao Atualizar produtos do Vender | TAMANHO NORMAL: Encontrar tem ~72KB porque e um modulo mais pequeno que o Vender (~184KB) - nao falta codigo-CORRIGIDO - Minha Loja sem duplicar perfilAberto
+// V79-CORRIGIDO = V78 + (1) vitrine 2 colunas no telefone, imagens sem corte, zoom ao clicar | (2) viaturas privadas/carga associadas voltam a Empresas, sem exigir status APROV nem loja/categoria | TAMANHO NORMAL: Encontrar tem ~72KB porque e um modulo mais pequeno que o Vender (~184KB) - nao falta codigo-CORRIGIDO - Minha Loja sem duplicar perfilAberto
 
 import React, { useState, useEffect } from 'react';
 import { supabase, type UserProfile } from './supabase';
@@ -53,6 +53,8 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   const [perfilAberto, setPerfilAberto] = useState<TecnicoRealDB | null>(null);
   // ===== V60 - Estado Produtos =====
   const [aba, setAba] = useState<'todos'|'produtos'>('todos');
+  const [produtoZoom, setProdutoZoom] = useState<any>(null);
+  const [viaturaZoom, setViaturaZoom] = useState<any>(null);
   const [lojasV60, setLojasV60] = useState<LojaV60[]>(()=>{ try{ return JSON.parse(localStorage.getItem('wezha_produtos')||'[]'); }catch(e){ return []; } });
   const [mostrarFormProdutos, setMostrarFormProdutos] = useState(false);
   // V78-CORRIGIDO - PRODUTOS ASSOCIADOS DO VENDER (chave partilhada wezha_encontrar_produtos).
@@ -73,11 +75,18 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   // V68 - VIATURAS ASSOCIADAS AO ENCONTRAR: o transportador associa em VIAJAR > Minhas Viaturas.
   // So aparecem aqui as APROVADAS com mostrar_encontrar=true.
   const [viaturasEncontrar, setViaturasEncontrar] = useState<any[]>([]);
+  // ===== V79 - VIATURAS EM EMPRESAS: normalizar ramo, NAO exigir status APROV nem loja/categoria =====
+  const normTextoV79 = (s:any)=> String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+  const ramoViaturaV79 = (v:any)=>{ const r = normTextoV79(v.ramo||v.tipo_viatura||v.tipo||v.categoria||v.ramo_viatura||''); if(r.includes('passageiro')||r.includes('passageiros')) return 'passageiros'; if(r.includes('carga')||r.includes('cargas')||r.includes('camiao')||r.includes('caminhao')) return 'carga'; if(r.includes('privad')||r.includes('aluguer')||r.includes('aluguel')) return 'privada'; return ''; };
+  const viaturaVisivelEmpresasV79 = (v:any)=>{ if(!v) return false; if(v.mostrar_encontrar===false) return false; const st = normTextoV79(v.status||v.estado||v.situacao||''); if(st.includes('remov')||st.includes('rejeit')||st.includes('recus')||st.includes('inativ')||st.includes('bloque')||st.includes('suspens')) return false; const ramo = ramoViaturaV79(v); if(ramo==='passageiros') return false; if(ramo==='privada'||ramo==='carga') return true; const assoc = v.mostrar_encontrar===true || v.associado_encontrar===true || v.encontrar===true || v.associar_encontrar===true; if(assoc) return true; return false; };
   const carregarViaturasEncontrar = async () => {
     try{
-      const { data } = await supabase.from('viagens_viaturas').select('*').eq('mostrar_encontrar', true).order('created_at', { ascending: false });
-      setViaturasEncontrar((data||[]).filter((v:any)=> String(v.status||v.estado||'').toUpperCase().indexOf('APROV')!==-1));
-    }catch(e){ setViaturasEncontrar([]); }
+      let data:any = null; let err:any = null;
+      const q1 = await supabase.from('viagens_viaturas').select('*').order('created_at', { ascending: false });
+      data = q1.data; err = q1.error;
+      if(err) throw err;
+      setViaturasEncontrar((data||[]).filter((v:any)=> viaturaVisivelEmpresasV79(v)));
+    }catch(e){ try{ const q2 = await supabase.from('viagens_viaturas').select('*').eq('mostrar_encontrar', true); setViaturasEncontrar(((q2.data)||[]).filter((v:any)=> viaturaVisivelEmpresasV79(v))); }catch(e2){ setViaturasEncontrar([]); } }
   };
   // ===== V64 - CADA TELA SOZINHA IGUAL AO PROTOTIPO | V62 mantida =====
 // ===== V62 - SEM MOCKS - Só Supabase real =====
@@ -361,6 +370,8 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
     setCarregando(false);
   };
 
+  // V79 - Empresas = tecnicos/empresas + viaturas privadas/carga associadas (sem duplicar, sem exigir loja/categoria)
+  const viaturasComoEmpresasV79 = (viaturasEncontrar||[]).map((v:any)=>({ id: 'viatura-'+String(v.id||v.matricula||Math.random()), __viatura: true, nome: String(v.nome_transportador||v.transportador||v.dono_nome||v.empresa||v.nome||'Transportador'), profissao: ramoViaturaV79(v)==='carga' ? 'Carga' : 'Privada / Aluguer', empresa: String(v.nome_transportador||v.transportador||v.empresa||v.dono_nome||''), telefone: String(v.telefone||v.contacto||v.dono_telefone||v.whatsapp||''), whatsapp: String(v.whatsapp||v.telefone||v.contacto||''), email: String(v.email||''), zona: String(v.zona||v.localidade||v.endereco||''), provincia: String(v.provincia||''), distrito: String(v.distrito||''), pais: String(v.pais||'Moçambique'), tipo: 'EMPRESA', descricao: String(v.descricao||((v.marca||'')+' '+(v.modelo||'')+' • '+(v.matricula||''))).trim(), avaliacao: 5, trabalhos: 0, arquivos: [], fotoViatura: v.foto||v.imagem||v.foto_viatura||(Array.isArray(v.fotos)?v.fotos[0]:'')||'', matricula: v.matricula||'', marca: v.marca||'', modelo: v.modelo||'', _orig: v }));
   const listaFiltrada = lista.filter((p:any)=> {
     // Tipo: Profissional / Empresa / Todos
     if(filtroTipo!=='TODOS'){
@@ -374,6 +385,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
     if(filtroDistrito && !String(p.distrito||p.zona||'').toLowerCase().includes(filtroDistrito.toLowerCase())) return false;
     return true;
   });
+  const listaEmpresasV79 = (()=>{ const base = [...listaFiltrada]; const b = String(busca||'').toLowerCase().trim(); for(const v of viaturasComoEmpresasV79){ if(base.some((x:any)=> String(x.id)===String(v.id))) continue; if(filtroTipo==='PROFISSIONAL') continue; if(b && !(String(v.nome+' '+v.profissao+' '+v.zona+' '+v.provincia+' '+v.empresa).toLowerCase().includes(b))) continue; if(filtroPais && String(v.pais||'').toLowerCase()!==filtroPais.toLowerCase()) continue; if(filtroProvincia && String(v.provincia||'').toLowerCase()!==filtroProvincia.toLowerCase()) continue; if(filtroDistrito && !String(v.distrito||v.zona||'').toLowerCase().includes(filtroDistrito.toLowerCase())) continue; base.push(v); } return base; })();
 
   // ===== V70 - FILTROS EM LISTA (select) =====
   const opcoesUnicas = (campoLoja:string, campoProd?:string) => { const s = new Set<string>(); (lojasV60||[]).forEach((l:any)=>{ if(l && l[campoLoja]) s.add(String(l[campoLoja])); }); (todosProdutosV69||[]).forEach((p:any)=>{ if(campoProd && p && p[campoProd]) s.add(String(p[campoProd])); }); return Array.from(s).sort(); };
@@ -393,6 +405,32 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
 
   return (
     <div className="min-h-screen bg-[#f8f9fb] text-black p-2 sm:p-4 font-sans overflow-x-hidden w-full">
+      <style>{`
+        .enc-vitrine *{box-sizing:border-box;max-width:100%}
+        .enc-filtros{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        .enc-filtros input,.enc-filtros select{min-width:0;width:100%}
+        .enc-prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+        .enc-prod-card{border:1px solid #ddd;border-radius:12px;padding:10px;background:#fff;min-width:0;overflow:hidden}
+        .enc-prod-img{width:100%;aspect-ratio:4/3;background:#f4f4f4;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+        .enc-prod-img img{width:100%;height:100%;object-fit:contain;display:block}
+        .enc-prod-nome{display:block;margin-top:8px;font-weight:800;overflow-wrap:anywhere}
+        .enc-emp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+        .enc-emp-img{width:100%;aspect-ratio:4/3;background:#f4f4f4;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+        .enc-emp-img img{width:100%;height:100%;object-fit:contain;display:block}
+        @media (max-width:639px){
+          .enc-filtros{grid-template-columns:1fr 1fr;gap:6px}
+          .enc-filtros input,.enc-filtros select{padding:9px 10px!important;font-size:12px!important}
+          .enc-prod-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+          .enc-prod-card{padding:8px!important;border-radius:10px}
+          .enc-prod-nome{font-size:13px!important;line-height:1.25}
+          .enc-prod-meta{font-size:11px!important}
+          .enc-prod-preco{font-size:14px!important}
+          .enc-prod-btn{height:36px!important;font-size:12px!important;padding:6px 8px!important}
+          .enc-prod-nota{font-size:10px!important}
+          .enc-emp-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+        }
+        @media (min-width:640px) and (max-width:1023px){ .enc-prod-grid{grid-template-columns:repeat(3,minmax(0,1fr))} }
+      `}</style>
       <div className="max-w-6xl mx-auto">
         {/* V60 - Abas ENCONTRAR: Todos / Produtos - NAO altera os botoes de baixo */}
         <div style={{display:'flex', gap:8, flexWrap:'wrap', marginBottom:12}}>
@@ -464,16 +502,17 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
           </div>
         </div>
 
-        {carregando ? <div className="text-center py-20">Carregando reais...</div> : listaFiltrada.length === 0 ? (
+        {carregando ? <div className="text-center py-20">Carregando reais...</div> : listaEmpresasV79.length === 0 ? (
           <div className="bg-white rounded-xl border p-6 sm:p-12 text-center">
             <div className="text-5xl mb-4">🔍</div>
             <h3 className="font-bold">Nenhum profissional real</h3>
             <p className="text-[12px] text-gray-500 mt-2">ZERO MOCK confirmado - Clica REGISTAR-ME para criar primeiro perfil real</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 w-full min-w-0">
-            {listaFiltrada.map(p => (
+          <div className="enc-emp-grid w-full min-w-0">
+            {listaEmpresasV79.map(p => (
               <div key={p.id} className="bg-white rounded-xl border p-3 sm:p-5 hover:shadow-md w-full min-w-0 overflow-hidden">
+                {p.__viatura && ((p as any).fotoViatura ? <div className="enc-emp-img" style={{marginBottom:8}} onClick={()=>setViaturaZoom(p)}><img src={(p as any).fotoViatura} alt={p.nome} /></div> : <div className="enc-emp-img" style={{marginBottom:8,fontSize:40}} onClick={()=>setViaturaZoom(p)}>🚐</div>)}
                 <div className="flex gap-3">
                   <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-full bg-[#0a66c2] text-white flex items-center justify-center font-bold text-[14px] sm:text-base">{p.nome?.charAt(0)?.toUpperCase()}</div>
                   <div className="flex-1">
@@ -490,7 +529,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
                   {p.arquivos && Array.isArray(p.arquivos) && p.arquivos.length > 0 && <span>• 📎 {p.arquivos.length}</span>}
                 </div>
                 <div className="flex gap-2 mt-4">
-                  <button onClick={() => setPerfilAberto(p)} className="flex-1 bg-black text-white py-2 rounded-full text-[12px] font-bold">VER PERFIL</button>
+                  <button onClick={() => (p as any).__viatura ? setViaturaZoom(p) : setPerfilAberto(p)} className="flex-1 bg-black text-white py-2 rounded-full text-[12px] font-bold">VER PERFIL</button>
                   <button className="flex-1 border py-2 rounded-full text-[12px]">💬 {p.whatsapp || p.telefone}</button>
                 </div>
               </div>
@@ -606,7 +645,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
           
           {/* ===== V69 - VITRINE + PESQUISA ===== */}
           {passoProdutos===0 && telaProdutos==='vitrine' && (<div style={{display:'grid', gap:12}}>
-            <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8}}>
+            <div className="enc-filtros">
               <input value={filtroProdTexto} onChange={e=>setFiltroProdTexto(e.target.value)} placeholder="🔍 Pesquisar produto… ex: Arroz, Cimento" style={{padding:'12px 14px', borderRadius:999, border:'2px solid #0a7a2f', fontSize:14}} />
               <select value={filtroProdZona} onChange={e=>setFiltroProdZona (e.target.value)} style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}}><option value="">Zona… — selecionar</option>{opcoesZona.map((o:string)=>(<option key={o} value={o}>{o}</option>))}</select>
               <select value={filtroProdProvincia} onChange={e=>setFiltroProdProvincia (e.target.value)} style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}}><option value="">Província… — selecionar</option>{opcoesProvincia.map((o:string)=>(<option key={o} value={o}>{o}</option>))}</select>
@@ -614,17 +653,17 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
               <select value={filtroProdLocalidade} onChange={e=>setFiltroProdLocalidade (e.target.value)} style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}}><option value="">Localidade… — selecionar</option>{opcoesLocalidade.map((o:string)=>(<option key={o} value={o}>{o}</option>))}</select>
               <select value={filtroProdPais} onChange={e=>setFiltroProdPais (e.target.value)} style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}}><option value="">País de origem… — selecionar</option>{opcoesPais.map((o:string)=>(<option key={o} value={o}>{o}</option>))}</select>
             </div>
-            <div style={{display:'flex', gap:8, alignItems:'center'}}><button onClick={()=>{ lerProdutosVender(); try{ carregarReaisV62(); }catch(e){} }} style={{padding:'9px 14px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>🔄 Atualizar produtos do Vender</button><span style={{fontSize:12, color:'#555'}}>Se associaste agora no Vender, carrega aqui.</span></div>
+            <div style={{display:'flex', gap:8, alignItems:'center', flexWrap:'wrap'}}><button onClick={()=>{ lerProdutosVender(); try{ carregarReaisV62(); }catch(e){} }} style={{padding:'9px 14px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>🔄 Atualizar produtos do Vender</button><span style={{fontSize:12, color:'#555'}}>Se associaste agora no Vender, carrega aqui.</span></div>
             <p style={{fontSize:13, color:'#555', margin:0}}>{minhaLojaV69 ? <>A mostrar {produtosFiltradosV69.length} produto(s) de todas as lojas, {produtosVender.length} associado(s) do Vender. Cada cartão diz a loja — o cesto é por loja.</> : <>A mostrar {produtosFiltradosV69.length} produto(s), {produtosVender.length} associado(s) do Vender. Cada cartão diz a loja — o cesto é por loja.</>}</p>
             {produtosFiltradosV69.length===0 && <p style={{color:'#666'}}>{minhaLojaV69 ? 'Ainda não há produtos na tua loja com estes filtros. Usa “+ Adicionar Produtos” para pôr os teus.' : 'Ainda não há produtos com estes filtros. Se és dono de loja, regista a tua loja e adiciona produtos.'}</p>}
-            <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))', gap:12}}>
-              {produtosFiltradosV69.map((p:any, i:number)=>{ const tiers = precoDoProduto(p); return (<div key={p.lojaId+'-'+i} style={{border:'1px solid #ddd', borderRadius:12, padding:10, background:'#fff'}}>
-                {((p.fotos && p.fotos[0]) || p.foto) ? <img src={(p.fotos && p.fotos[0]) || p.foto} style={{width:'100%', height:140, objectFit:'cover', borderRadius:8}} /> : <div style={{height:140, background:'#f0f0f0', borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', fontSize:40}}>🛍️</div>}
-                <b style={{display:'block', marginTop:8}}>{p.nomeProduto}</b>{p.origem==='vender' && <span style={{fontSize:10, background:'#eafff0', border:'1px solid #0a7a2f', color:'#0a7a2f', padding:'2px 8px', borderRadius:999, fontWeight:800}}>🔗 Do Vender — Associado a Encontrar</span>}<span style={{fontSize:12, color:'#555', display:'block'}}>🏪 {p.lojaNome} • {p.lojaProvincia} / {p.lojaDistrito} • Origem: {p.paisOrigem||'Moçambique'}</span>{p.localEntrega ? <span style={{fontSize:12, display:'block', marginTop:4}}>🚚 Entrega: {p.localEntrega}</span> : null}{p.formasPagamento && p.formasPagamento.length ? <span style={{fontSize:12, display:'block'}}>💳 Pagamento: {p.formasPagamento.join(' • ')}</span> : null}
-                <div style={{fontSize:13, marginTop:6}}>{tiers.map((t:any, ti:number)=>(<div key={ti}><b>{t.preco} MT</b> / {t.unidade}</div>))}</div>
-                <span style={{fontSize:12}}>Stock: {p.stock} • Contacto do produto: {p.contactoProduto||p.lojaContacto}</span>
-                <div style={{display:'flex', gap:6, marginTop:8}}><button onClick={()=>adicionarAoCesto(p, tiers[0], 1)} style={{flex:1, padding:'10px 8px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800}}>🧺 + Cesto desta loja</button></div>
-                <p style={{fontSize:11, color:'#777', margin:'6px 0 0'}}>Pagamento separado por loja — este produto não mistura com outras lojas.</p>
+            <div className="enc-prod-grid">
+              {produtosFiltradosV69.map((p:any, i:number)=>{ const tiers = precoDoProduto(p); return (<div key={p.lojaId+'-'+i} className="enc-prod-card">
+                {((p.fotos && p.fotos[0]) || p.foto) ? <div className="enc-prod-img" onClick={()=>setProdutoZoom(p)}><img src={(p.fotos && p.fotos[0]) || p.foto} alt={p.nomeProduto} /></div> : <div className="enc-prod-img" style={{fontSize:40}} onClick={()=>setProdutoZoom(p)}>🛍️</div>}
+                <b className="enc-prod-nome">{p.nomeProduto}</b>{p.origem==='vender' && <span style={{fontSize:10, background:'#eafff0', border:'1px solid #0a7a2f', color:'#0a7a2f', padding:'2px 8px', borderRadius:999, fontWeight:800}}>🔗 Do Vender — Associado a Encontrar</span>}<span style={{fontSize:12, color:'#555', display:'block'}}>🏪 {p.lojaNome} • {p.lojaProvincia} / {p.lojaDistrito} • Origem: {p.paisOrigem||'Moçambique'}</span>{p.localEntrega ? <span style={{fontSize:12, display:'block', marginTop:4}}>🚚 Entrega: {p.localEntrega}</span> : null}{p.formasPagamento && p.formasPagamento.length ? <span style={{fontSize:12, display:'block'}}>💳 Pagamento: {p.formasPagamento.join(' • ')}</span> : null}
+                <div className="enc-prod-preco" style={{fontSize:13, marginTop:6}}>{tiers.map((t:any, ti:number)=>(<div key={ti}><b>{t.preco} MT</b> / {t.unidade}</div>))}</div>
+                <span className="enc-prod-meta" style={{fontSize:12, overflowWrap:'anywhere', display:'block'}}>Stock: {p.stock} • Contacto do produto: {p.contactoProduto||p.lojaContacto}</span>
+                <div style={{display:'flex', gap:6, marginTop:8}}><button className="enc-prod-btn" onClick={(e)=>{ e.stopPropagation(); adicionarAoCesto(p, tiers[0], 1); }} style={{flex:1, padding:'10px 8px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800}}>🧺 + Cesto desta loja</button></div>
+                <p className="enc-prod-nota" style={{fontSize:11, color:'#777', margin:'6px 0 0', overflowWrap:'anywhere'}}>Pagamento separado por loja — este produto não mistura com outras lojas.</p>
               </div>); })}
             </div>
           </div>)}
@@ -674,6 +713,9 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
             <div style={{display:'flex', gap:8, flexWrap:'wrap'}}><button type="button" onClick={()=>{ setMostrarFormProdutos(false); setPassoProdutos(minhaLojaV69?0:0); setTelaProdutos(minhaLojaV69?'minhaLoja':'vitrine'); }} style={{padding:'12px 16px', borderRadius:8, border:'1px solid #0a66c2', background:'#fff', color:'#0a66c2', fontWeight:800}}>← Voltar</button><button type="submit" style={{padding:'12px 16px', background:'#0a7a2f', color:'#fff', border:'none', borderRadius:8, fontWeight:800}}>{passoProdutos===1 ? 'Guardar Loja e Ir para Produtos →' : 'Guardar Produtos → Vitrine'}</button><button type="button" onClick={()=>setMostrarFormProdutos(false)} style={{padding:'12px 16px', borderRadius:8}}>Cancelar</button></div>
           </form>)}
         </div>)}
+        {/* ===== V79 - ZOOM do produto / da viatura: clicar na foto amplia, sem cortes ===== */}
+        {produtoZoom && (<div onClick={()=>setProdutoZoom(null)} style={{position:'fixed', inset:0, background:'rgba(0,0,0,.85)', zIndex:9999, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:12}}><button onClick={()=>setProdutoZoom(null)} style={{alignSelf:'flex-end', background:'#fff', border:'none', borderRadius:999, width:40, height:40, fontSize:22, fontWeight:800, cursor:'pointer'}}>×</button><img src={(produtoZoom.fotos && produtoZoom.fotos[0]) || produtoZoom.foto} alt={produtoZoom.nomeProduto} style={{maxWidth:'100%', maxHeight:'70vh', objectFit:'contain', borderRadius:10, background:'#fff'}} /><div style={{background:'#fff', borderRadius:10, padding:12, marginTop:10, width:'100%', maxWidth:520, textAlign:'center'}}><b style={{overflowWrap:'anywhere'}}>{produtoZoom.nomeProduto}</b><div>{produtoZoom.preco} MT • Stock: {produtoZoom.stock} • {produtoZoom.lojaNome}</div><button onClick={(e)=>{ e.stopPropagation(); const tiers = precoDoProduto(produtoZoom); adicionarAoCesto(produtoZoom, tiers[0], 1); setProdutoZoom(null); }} style={{marginTop:8, padding:'10px 16px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>🧺 + Cesto desta loja</button></div></div>)}
+        {viaturaZoom && (<div onClick={()=>setViaturaZoom(null)} style={{position:'fixed', inset:0, background:'rgba(0,0,0,.85)', zIndex:9999, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:12}}><button onClick={()=>setViaturaZoom(null)} style={{alignSelf:'flex-end', background:'#fff', border:'none', borderRadius:999, width:40, height:40, fontSize:22, fontWeight:800, cursor:'pointer'}}>×</button>{(viaturaZoom as any).fotoViatura ? <img src={(viaturaZoom as any).fotoViatura} alt={viaturaZoom.nome} style={{maxWidth:'100%', maxHeight:'70vh', objectFit:'contain', borderRadius:10, background:'#fff'}} /> : <div style={{fontSize:80}}>🚐</div>}<div style={{background:'#fff', borderRadius:10, padding:12, marginTop:10, width:'100%', maxWidth:520, textAlign:'center'}}><b>{viaturaZoom.nome}</b><div>{viaturaZoom.profissao} • {viaturaZoom.marca} {viaturaZoom.modelo} • {viaturaZoom.matricula}</div><div>{viaturaZoom.provincia} • {viaturaZoom.zona} • {viaturaZoom.telefone}</div></div></div>)}
       </div>
     </div>
   );
