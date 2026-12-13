@@ -1,4 +1,4 @@
-// V77-CORRIGIDO - Minha Loja sem duplicar perfilAberto
+// V78-CORRIGIDO = V78 + botao Atualizar produtos do Vender | TAMANHO NORMAL: Encontrar tem ~72KB porque e um modulo mais pequeno que o Vender (~184KB) - nao falta codigo-CORRIGIDO - Minha Loja sem duplicar perfilAberto
 
 import React, { useState, useEffect } from 'react';
 import { supabase, type UserProfile } from './supabase';
@@ -55,6 +55,12 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   const [aba, setAba] = useState<'todos'|'produtos'>('todos');
   const [lojasV60, setLojasV60] = useState<LojaV60[]>(()=>{ try{ return JSON.parse(localStorage.getItem('wezha_produtos')||'[]'); }catch(e){ return []; } });
   const [mostrarFormProdutos, setMostrarFormProdutos] = useState(false);
+  // V78-CORRIGIDO - PRODUTOS ASSOCIADOS DO VENDER (chave partilhada wezha_encontrar_produtos).
+  // O Vender so expoe: loja, produto, valor, stock, entrega, pagamento. Nada mais.
+  const [produtosVender, setProdutosVender] = useState<any[]>([]);
+  const lerProdutosVender = () => { try{ const raw = localStorage.getItem('wezha_encontrar_produtos')||'[]'; const arr = JSON.parse(raw); setProdutosVender(Array.isArray(arr) ? arr.filter((x:any)=>x && x.visivel!==false) : []); }catch(e){ setProdutosVender([]); } };
+  useEffect(()=>{ if(aba==='produtos') lerProdutosVender(); }, [aba]);
+  useEffect(()=>{ const h = ()=>lerProdutosVender(); window.addEventListener('storage', h); window.addEventListener('focus', h); return ()=>{ window.removeEventListener('storage', h); window.removeEventListener('focus', h); }; },[]);
   // ===== V64 - CADA TELA SOZINHA IGUAL AO PROTOTIPO | V62 mantida =====
 // ===== V62 - SEM MOCKS, SÓ SUPABASE | V61 mantida =====
 // ===== V61 - 3 TELAS: 1 Criar Loja | 2 Adicionar Produtos | 3 Encomendas - mesmo layout do prototipo aprovado =====
@@ -167,6 +173,8 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   const minhaLojaV69 = lojasV60.find((l:any)=> String(l.donoTelefone||'')===String((profile as any)?.telefone||'') && (profile as any)?.telefone) || lojasV60.find((l:any)=> String(l.donoNome||'')===String((profile as any)?.nome||'') && (profile as any)?.nome) || null;
   const todosProdutosV69: any[] = [];
   lojasV60.forEach((l:any)=>{ (l.produtos||[]).forEach((p:any, idx:number)=>{ todosProdutosV69.push({ lojaId: l.id, lojaNome: l.nomeLoja, lojaTipo: l.tipoLoja, lojaProvincia: l.provincia, lojaDistrito: l.distrito, lojaEndereco: l.endereco, lojaContacto: l.contactoLoja, idx: idx, nomeProduto: p.nomeProduto, marca: p.marca, modelo: p.modelo, preco: p.preco, stock: p.stock, contactoProduto: p.contactoProduto, formasPagamento: p.formasPagamento, localEntrega: p.localEntrega, descricao: p.descricao, foto: p.foto, fotos: p.fotos, precos: p.precos, paisOrigem: p.paisOrigem }); }); });
+  // V78-CORRIGIDO - junta os associados do Vender, sem duplicar o que ja vem do Supabase (mesma loja + mesmo produto)
+  produtosVender.forEach((v:any, vi:number)=>{ const ja = todosProdutosV69.some((p:any)=> String(p.lojaNome||'').toLowerCase()===String(v.loja||'').toLowerCase() && String(p.nomeProduto||'').toLowerCase()===String(v.nome||'').toLowerCase()); if(ja) return; todosProdutosV69.push({ lojaId: 'vender-'+String(v.loja_id||v.loja||vi), lojaNome: v.loja, lojaTipo: 'online', lojaProvincia: v.provincia||'', lojaDistrito: '', lojaEndereco: v.cidade||'', lojaContacto: v.telefone||'', idx: 1000+vi, nomeProduto: v.nome, marca: '', modelo: '', preco: String(v.valor ?? ''), stock: String(v.stock ?? ''), contactoProduto: v.telefone||'', formasPagamento: Array.isArray(v.pagamento)?v.pagamento:[], localEntrega: Array.isArray(v.entrega)?v.entrega.join(' • '):(v.entrega||''), descricao: '', foto: '', fotos: [], precos: [{ unidade:'Unidade', preco: String(v.valor ?? '') }], paisOrigem: 'Moçambique', origem: 'vender', categoria: v.categoria||'' }); });
   const produtosFiltradosV69 = todosProdutosV69.filter((p:any)=>{
     // V71 - COM LOJA: na tua conta só vês os produtos DA TUA LOJA. SEM LOJA: vês todas as lojas.
     if(telaProdutos==='minhaLoja' && minhaLojaV69 && String(p.lojaId)!==String(minhaLojaV69.id)) return false;
@@ -183,7 +191,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   const precoDoProduto = (p:any)=>{ const arr = p.precos && p.precos.length ? p.precos : [{ unidade:'Unidade', preco: p.preco }]; return arr; };
   const adicionarAoCesto = (p:any, tier:any, qtd:number)=>{
     if(!authUser){ requireAuth?.(); return; }
-    const chave = String(p.lojaId); const item = { lojaId: p.lojaId, lojaNome: p.lojaNome, nomeProduto: p.nomeProduto, unidade: tier.unidade, preco: Number(tier.preco||0), qtd, foto: (p.fotos && p.fotos[0]) || p.foto || '' };
+    const chave = String(p.lojaId); const item = { lojaId: p.lojaId, lojaNome: p.lojaNome, lojaContacto: p.lojaContacto||p.contactoProduto||'', nomeProduto: p.nomeProduto, unidade: tier.unidade, preco: Number(tier.preco||0), qtd, foto: (p.fotos && p.fotos[0]) || p.foto || '' };
     const atual = [...(cestos[chave]||[])]; const i = atual.findIndex((x:any)=> x.nomeProduto===item.nomeProduto && x.unidade===item.unidade);
     if(i>=0) atual[i] = { ...atual[i], qtd: atual[i].qtd + qtd }; else atual.push(item);
     guardarCestos({ ...cestos, [chave]: atual }); setCestoAberto(chave); setMsgProdutos('Adicionado ao cesto da loja '+p.lojaNome+' — cada loja tem o seu cesto e o seu pagamento separado.');
@@ -193,7 +201,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
   const qtdCestosGeral = Object.keys(cestos).reduce((s:number,k:string)=> s + (cestos[k]||[]).reduce((a:any,x:any)=> a+Number(x.qtd||0),0), 0);
   const pagarCestoLoja = async (lojaId:string)=>{
     const itens = cestos[lojaId]||[]; if(!itens.length) return;
-    const loja = lojasV60.find((l:any)=> String(l.id)===String(lojaId));
+    const loja = lojasV60.find((l:any)=> String(l.id)===String(lojaId)) || { nomeLoja: itens[0]?.lojaNome||'', donoNome: '', donoTelefone: itens[0]?.lojaContacto||'' };
     if(!authUser){ requireAuth?.(); return; }
     if(!confirm('Pagar o cesto da loja '+(loja?.nomeLoja||'')+' — '+totalCesto(lojaId)+' MT? Este pagamento e SO desta loja, nao mistura com outras lojas.')) return;
     try{
@@ -378,7 +386,7 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
         
   // ===== V72 - DONO: EDITAR + PRE-VISUALIZAR COMO O CLIENTE VAI VER =====
   const [modoDono, setModoDono] = useState<'editar'|'previsualizar'>('previsualizar');
-  const [perfilLojaAberto, setPerfilLojaAberto] = useState(false); // V77 - perfil da LOJA, nome diferente do perfil do tecnico
+  const [perfilLojaAberto, setPerfilLojaAberto] = useState(false); // V78-CORRIGIDO - perfil da LOJA, nome diferente do perfil do tecnico
   const atualizarProdutoDono = (idx:number, campo:string, valor:any)=>{ if(!minhaLojaV69) return; setLojasV60((prev:any)=>{ const next = prev.map((l:any)=>{ if(String(l.id)!==String(minhaLojaV69.id)) return l; const prods = (l.produtos||[]).map((pr:any, i:number)=> i===idx ? {...pr, [campo]: valor} : pr); return {...l, produtos: prods}; }); try{ localStorage.setItem('wezha_produtos', JSON.stringify(next)); }catch(e){} return next; }); };
   const atualizarLojaDono = (campo:string, valor:any)=>{ if(!minhaLojaV69) return; setLojasV60((prev:any)=>{ const next = prev.map((l:any)=>{ if(String(l.id)!==String(minhaLojaV69.id)) return l; return {...l, [campo]: valor}; }); try{ localStorage.setItem('wezha_produtos', JSON.stringify(next)); }catch(e){} return next; }); };
   const removerProdutoDono = (idx:number)=>{ if(!minhaLojaV69 || !confirm('Remover este produto da tua loja?')) return; setLojasV60((prev:any)=>{ const next = prev.map((l:any)=>{ if(String(l.id)!==String(minhaLojaV69.id)) return l; return {...l, produtos: (l.produtos||[]).filter((_:any, i:number)=> i!==idx)}; }); try{ localStorage.setItem('wezha_produtos', JSON.stringify(next)); }catch(e){} return next; }); };
@@ -606,12 +614,13 @@ export default function EncontrarReal({ authUser, profile, requireAuth }: { auth
               <select value={filtroProdLocalidade} onChange={e=>setFiltroProdLocalidade (e.target.value)} style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}}><option value="">Localidade… — selecionar</option>{opcoesLocalidade.map((o:string)=>(<option key={o} value={o}>{o}</option>))}</select>
               <select value={filtroProdPais} onChange={e=>setFiltroProdPais (e.target.value)} style={{padding:'12px 14px', borderRadius:999, border:'1px solid #ddd', fontSize:14}}><option value="">País de origem… — selecionar</option>{opcoesPais.map((o:string)=>(<option key={o} value={o}>{o}</option>))}</select>
             </div>
-            <p style={{fontSize:13, color:'#555', margin:0}}>{minhaLojaV69 ? <>A mostrar {produtosFiltradosV69.length} produto(s) de todas as lojas. Cada cartão diz a loja — o cesto é por loja.</> : <>A mostrar {produtosFiltradosV69.length} produto(s). Cada cartão diz a loja — o cesto é por loja.</>}</p>
+            <div style={{display:'flex', gap:8, alignItems:'center'}}><button onClick={()=>{ lerProdutosVender(); try{ carregarReaisV62(); }catch(e){} }} style={{padding:'9px 14px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800, cursor:'pointer'}}>🔄 Atualizar produtos do Vender</button><span style={{fontSize:12, color:'#555'}}>Se associaste agora no Vender, carrega aqui.</span></div>
+            <p style={{fontSize:13, color:'#555', margin:0}}>{minhaLojaV69 ? <>A mostrar {produtosFiltradosV69.length} produto(s) de todas as lojas, {produtosVender.length} associado(s) do Vender. Cada cartão diz a loja — o cesto é por loja.</> : <>A mostrar {produtosFiltradosV69.length} produto(s), {produtosVender.length} associado(s) do Vender. Cada cartão diz a loja — o cesto é por loja.</>}</p>
             {produtosFiltradosV69.length===0 && <p style={{color:'#666'}}>{minhaLojaV69 ? 'Ainda não há produtos na tua loja com estes filtros. Usa “+ Adicionar Produtos” para pôr os teus.' : 'Ainda não há produtos com estes filtros. Se és dono de loja, regista a tua loja e adiciona produtos.'}</p>}
             <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))', gap:12}}>
               {produtosFiltradosV69.map((p:any, i:number)=>{ const tiers = precoDoProduto(p); return (<div key={p.lojaId+'-'+i} style={{border:'1px solid #ddd', borderRadius:12, padding:10, background:'#fff'}}>
                 {((p.fotos && p.fotos[0]) || p.foto) ? <img src={(p.fotos && p.fotos[0]) || p.foto} style={{width:'100%', height:140, objectFit:'cover', borderRadius:8}} /> : <div style={{height:140, background:'#f0f0f0', borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', fontSize:40}}>🛍️</div>}
-                <b style={{display:'block', marginTop:8}}>{p.nomeProduto}</b><span style={{fontSize:12, color:'#555'}}>🏪 {p.lojaNome} • {p.lojaProvincia} / {p.lojaDistrito} • Origem: {p.paisOrigem||'Moçambique'}</span>
+                <b style={{display:'block', marginTop:8}}>{p.nomeProduto}</b>{p.origem==='vender' && <span style={{fontSize:10, background:'#eafff0', border:'1px solid #0a7a2f', color:'#0a7a2f', padding:'2px 8px', borderRadius:999, fontWeight:800}}>🔗 Do Vender — Associado a Encontrar</span>}<span style={{fontSize:12, color:'#555', display:'block'}}>🏪 {p.lojaNome} • {p.lojaProvincia} / {p.lojaDistrito} • Origem: {p.paisOrigem||'Moçambique'}</span>{p.localEntrega ? <span style={{fontSize:12, display:'block', marginTop:4}}>🚚 Entrega: {p.localEntrega}</span> : null}{p.formasPagamento && p.formasPagamento.length ? <span style={{fontSize:12, display:'block'}}>💳 Pagamento: {p.formasPagamento.join(' • ')}</span> : null}
                 <div style={{fontSize:13, marginTop:6}}>{tiers.map((t:any, ti:number)=>(<div key={ti}><b>{t.preco} MT</b> / {t.unidade}</div>))}</div>
                 <span style={{fontSize:12}}>Stock: {p.stock} • Contacto do produto: {p.contactoProduto||p.lojaContacto}</span>
                 <div style={{display:'flex', gap:6, marginTop:8}}><button onClick={()=>adicionarAoCesto(p, tiers[0], 1)} style={{flex:1, padding:'10px 8px', borderRadius:999, background:'#0a7a2f', color:'#fff', border:'none', fontWeight:800}}>🧺 + Cesto desta loja</button></div>
