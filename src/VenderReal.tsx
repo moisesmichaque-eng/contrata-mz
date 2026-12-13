@@ -1,4 +1,4 @@
-// VenderReal.tsx - V56.5 = V56.4 + FIX formulario cadastro: 1 coluna, etiqueta em cima do campo, cabe numa pagina (antes 2 colunas desalinhadas) + FIX cadastro: telefone ja com conta manda fazer LOGIN (antes vinha 'duplicate key' com mensagem a confundir) + mensagem de erro verdadeira (build): setActivacao com um so objecto, tel dentro do objecto para o WhatsApp continuar a funcionar: sem resto de codigo de 6, sem frase ESSE, sem texto Dono visivel. So LINK. V56 = V55 + SEM texto visivel do Dono (acesso escondido 3 cliques no N) + activacao SO por LINK (sem codigo de 6) + link tambem via WhatsApp. V55 = V54 + link so activa (nao entra sem password) + linhas ESSE no ecra. V54 = V53 + ecra de activacao fala do link ou codigo (o Supabase sem SMTP proprio so manda link). V53 = V52 + correccao: codigo aceite nos 3 tipos + link do email activa a conta. V52 = V51 + FASE 1: campo Email real, activacao por codigo, login por telefone OU email.
+// VenderReal.tsx - V71 = V56.5 + FIX grande problema: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
 // VenderReal.tsx - V51 = V50 + envia email ao criar/reparar conta (a tabela 'lojas' exige email).
 
 import React, { useState, useEffect } from 'react';
@@ -84,8 +84,16 @@ const hojeISO = new Date().toISOString().slice(0,10);
       logoData:formLojaLogin.logoData,
       estado:'activa'
     };
-    const {data,error}=await supabase.from('lojas').insert([novaLoja]).select().single();
-    if(error){ alert('Não foi possível guardar a loja no Supabase: '+error.message); return; }
+    // V71 FIX - schema cache: se a tabela 'lojas' ainda nao tiver telefone/username/logoData/estado, o 1o insert falha.
+    // Nesse caso volta a tentar SO com as colunas base que ja existem em qualquer versao da tabela.
+    let {data,error}=await supabase.from('lojas').insert([novaLoja]).select().single();
+    if(error && /could not find.*column|schema cache/i.test(error.message||'')){
+      const lojaBase:any = { conta_id:novaLoja.conta_id, nome_loja:novaLoja.nome_loja, email:novaLoja.email, nuit:novaLoja.nuit, endereco:novaLoja.endereco, provincia:novaLoja.provincia, cidade:novaLoja.cidade, ramo:novaLoja.ramo };
+      const r2:any = await supabase.from('lojas').insert([lojaBase]).select().single();
+      data = r2.data; error = r2.error;
+      if(!error) alert('Loja guardada. Corre o SQL-V71 no Supabase para criar as colunas telefone/username/logoData/estado e o telefone passar a ficar guardado tambem.');
+    }
+    if(error){ alert('Não foi possível guardar a loja no Supabase: '+error.message+' — Corre o SQL-V71 no Supabase (cria a coluna telefone em lojas).'); return; }
     const loja=data||novaLoja;
     setLojaLogada(loja);
     setPerfilEdit({nomeLoja:loja.nome_loja||'', nuit:loja.nuit||'', endereco:loja.endereco||'', provincia:loja.provincia||'', distrito:loja.cidade||'', ramo:loja.ramo||'', tel:profile.telefone||'', password:'', novaPassword:'', logoData:loja.logoData||'', funcionarios: []});
@@ -865,8 +873,8 @@ const hojeISO = new Date().toISOString().slice(0,10);
           ) : mostrarLogin==='cadastro' ? (
             <div className="mt-4 space-y-2">
               <div><label className="block text-[10px] font-bold text-white">NOME DA LOJA / EMPRESA *</label><input value={formLojaLogin.nomeLoja} onChange={e=>setFormLojaLogin({...formLojaLogin, nomeLoja:e.target.value})} placeholder="Ex: Ferragem Central Matola" className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
-              <div><label className="block text-[10px] font-bold text-white">TELEFONE / WHATSAPP — já vem da tua conta principal</label><input value={profile?.telefone||''} readOnly className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-gray-100" /></div>
-              <div><label className="block text-[10px] font-bold text-white">EMAIL — já vem da tua conta principal</label><input value={profile?.email||''} readOnly className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-gray-100" /></div>
+              <div><label className="block text-[10px] font-bold text-white">TELEFONE / WHATSAPP</label><input value={profile?.telefone||''} readOnly className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-gray-100" /></div>
+              <div><label className="block text-[10px] font-bold text-white">EMAIL</label><input value={profile?.email||''} readOnly className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-gray-100" /></div>
               <div><label className="block text-[10px] font-bold text-white">NUIT</label><input value={formLojaLogin.nuit} onChange={e=>setFormLojaLogin({...formLojaLogin, nuit:e.target.value})} placeholder="NUIT da loja" className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
               <div><label className="block text-[10px] font-bold text-white">ENDERECO COMPLETO</label><input value={formLojaLogin.endereco} onChange={e=>setFormLojaLogin({...formLojaLogin, endereco:e.target.value})} placeholder="Av. Guerra Popular, Matola" className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
               <div className="grid grid-cols-2 gap-2">
@@ -879,8 +887,10 @@ const hojeISO = new Date().toISOString().slice(0,10);
             </div>
           ) : (
             <div className="mt-6 space-y-3">
-              <div className="bg-white/10 rounded-[12px] p-3 text-center text-white"><div className="text-[12px] font-black">Já estás dentro com a tua conta principal</div><div className="text-[11px] text-white/80 mt-1">Não precisas de outra password para a loja.<br/>Nome: <b>{profile?.nome||''}</b><br/>Telefone: <b>{profile?.telefone||''}</b><br/>Email: <b>{profile?.email||''}</b><br/>Estes dados já vão transportados para a tua loja.</div></div>
-              <button onClick={()=>setMostrarLogin('cadastro')} className="w-full mt-2 bg-[#facc15] text-black py-3 rounded-full text-[11px] font-black">Criar / Registar a minha Loja</button>
+              <div><label className="text-[8px] font-bold text-white">TELEFONE OU EMAIL *</label><input value={formLojaLogin.tel} onChange={e=>setFormLojaLogin({...formLojaLogin, tel:e.target.value})} className="w-full mt-1 h-10 border rounded px-3 text-[12px] bg-white" placeholder="+258 ... ou exemplo@gmail.com" /></div>
+              <div><label className="text-[8px] font-bold text-white">PASSWORD *</label><input type="password" value={formLojaLogin.password} onChange={e=>setFormLojaLogin({...formLojaLogin, password:e.target.value})} className="w-full mt-1 h-10 border rounded px-3 text-[12px] bg-white" placeholder="****" /></div>
+              <button onClick={fazerLoginLoja} className="w-full mt-4 bg-[#facc15] text-black py-3 rounded-full text-[11px] font-black">Entrar - Login</button>
+              <button onClick={()=>setMostrarLogin('cadastro')} className="w-full mt-2 bg-white/10 text-white py-2 rounded-full text-[10px]">Ainda não tem conta? Criar conta</button>
             </div>
           )}
           <div className="mt-4 text-center text-[9px] text-white/60">Dúvidas? vendas@wezha-totshe.com</div>
