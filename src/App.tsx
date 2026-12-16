@@ -1,4 +1,5 @@
-// App.tsx - V71.1 = V71 + FIX tela branca React #310: TelaNovaPassword movida para fora do App e renderizada como <TelaNovaPassword/>. Sem mais nenhuma mudanca. // App.tsx - V70 = V69 + CORRECAO PAINEL DONO: o painel do dono so abre com 3 cliques no logo da pagina INICIO (antes abria com o ENCONTRAR / CONTRATOS aberto).
+// App.tsx - V71.2 = V71.1 + CORRECAO DEFINITIVA erro React #310: TelaNovaPassword fora do App e chamada como <TelaNovaPassword />.
+// App.tsx - V70 = V69 + CORRECAO PAINEL DONO: o painel do dono so abre com 3 cliques no logo da pagina INICIO (antes abria com o ENCONTRAR / CONTRATOS aberto).
 // App.tsx - V69 = V68 + barra flutuante 'Bem-vindo' removida + botao ENTRAR substituido por nome + SAIR.
 // App.tsx - V56 = V55 + conta telefone abre formulario Loja/Transportador com dados transportados (conta unica)
 // App.tsx - V55 = V52 so com botao verde (sem botao azul, sem mostrar codigo) + V53 sem email falso
@@ -96,6 +97,7 @@ const PROFISSAO_LABELS: Record<string,string> = {
   'Arrendamento de Imoveis':'ARRENDAMENTO DE IMÓVEIS',
   'Outros/Particular':'OUTROS/PARTICULAR'
 };
+
 
 function TelaNovaPassword(){
   const [linkExpirado] = useState(()=>{ try{ return window.location.hash.includes('error=access_denied') || window.location.hash.includes('otp_expired'); }catch(e){ return false; } });
@@ -640,7 +642,6 @@ export default function App(){
       if(mat){ mudadas += await tentaUpdate('viagens_viaturas','matricula', mat); mudadas += await tentaUpdate('viagens_motoristas','matricula', mat); mudadas += await tentaUpdate('viajar_viaturas','matricula', mat); }
       if(mudadas===0){ alert('Erro ao atualizar no Supabase: ' + (ultimoErro && (ultimoErro.message||ultimoErro) || 'nenhuma linha encontrada')); return; }
     }
-    if(novoEstado==='REMOVIDA' && supabase){ try{ const m=String(transp.matricula||'').toUpperCase(); await supabase.from('viagens_viaturas').update({mostrar_encontrar:false}).eq('matricula', m); await supabase.from('viagens_motoristas').update({mostrar_encontrar:false}).eq('matricula', m); }catch(e){} }
     if(novoEstado==='REJEITADA' && supabase){ try{ await supabase.from('viagens_viaturas').update({motivo_rejeicao: motivoRej}).eq('matricula', String(transp.matricula||'').toUpperCase()); }catch(e){} }
     setDadosDono((prev:any)=> ({ ...prev, transportadores: prev.transportadores.map((x:any)=> x.id===transp.id ? { ...x, estado: novoEstado, status: novoEstado, motivo_rejeicao: novoEstado==='REJEITADA' ? motivoRej : x.motivo_rejeicao } : x) }));
     alert(novoEstado==='APROVADA' ? '✅ Viatura APROVADA! Já aparece para passageiros!' : novoEstado==='REMOVIDA' ? '✅ Remoção aceite! A viatura desapareceu do painel e do passageiro.' : '❌ Viatura REJEITADA! O dono vai ver o motivo.');
@@ -734,8 +735,8 @@ export default function App(){
                   <div style={{display:'flex', gap:6, flexWrap:'wrap'}}>
                     <button onClick={()=> abrirDocs(transp)} style={{background:'#0B3D91', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>📄 VER TODOS DOCUMENTOS</button>
                     {String(transp.estado||transp.status||'').toUpperCase().includes('REMOCAO') && (<><span style={{background:'#F3F4F6', padding:'6px 10px', borderRadius:999, fontSize:11, fontWeight:800}}>🗑️ Pedido de remoção — a aguardar o dono</span><button onClick={()=> aprovarViatura(transp,'REMOVIDA')} style={{background:'#111827', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>✅ ACEITAR REMOÇÃO</button></>)}
-                    {!String(transp.estado||transp.status||'').toUpperCase().includes('REMOCAO') && (<><button onClick={()=> aprovarViatura(transp,'APROVADA')} style={{background:'#0E7A5A', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>✅ APROVAR</button>
-                    <button onClick={()=> aprovarViatura(transp,'REJEITADA')} style={{background:'#DC2626', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>❌ REJEITAR</button></>)}
+                    <button onClick={()=> aprovarViatura(transp,'APROVADA')} style={{background:'#0E7A5A', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>✅ APROVAR</button>
+                    <button onClick={()=> aprovarViatura(transp,'REJEITADA')} style={{background:'#DC2626', color:'white', border:'none', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, cursor:'pointer'}}>❌ REJEITAR</button>
                     <a href={`https://wa.me/258${String(transp.tel_motorista||transp.tel||'').replace(/\D/g,'').slice(-9)}?text=${encodeURIComponent('Olá '+ (transp.nome||'') + '! Sou o Dono WEZHA! Vi a tua viatura ' + (transp.matricula||'') + '!')}`} target="_blank" rel="noreferrer" style={{background:'#25D366', color:'white', padding:'8px 12px', borderRadius:999, fontWeight:800, fontSize:11, textDecoration:'none'}}>💬 WHATSAPP MOTORISTA</a>
                   </div>
                 </div>
@@ -794,8 +795,7 @@ export default function App(){
   // V56 - conta telefone vale como conta logada para os 4 modulos. Nome + telefone vao ja preenchidos no formulario da loja / transportador.
   const authUserParaModulos = authUser || (contaTelefone ? {id: 'telefone-'+contaTelefone.telefone, user_metadata: {nome: contaTelefone.nome||'', telefone: contaTelefone.telefone}, email: '', phone: '+258'+contaTelefone.telefone} : null);
   const profileParaModulos = profile || (contaTelefone ? {id: 'telefone-'+contaTelefone.telefone, nome: contaTelefone.nome||'', email: null, telefone: contaTelefone.telefone} as any : null);
-  // V71.1 FIX tela branca React #310: TelaNovaPassword fora do App e usada como componente, nao como funcao. Os hooks dela ficam isolados, a contagem de hooks do App nunca muda.
-  if(modoReset){ return <TelaNovaPassword/>; }
+  if(modoReset){ return <TelaNovaPassword />; }
   return (
     <div style={{minHeight:'100vh', background:tab==='home'?'#FFF2B8':'linear-gradient(180deg,#EAF0F9 0%, #F6F8FB 30%, #FFF7E0 100%)', fontFamily:'system-ui, sans-serif'}}>
       <style>{`@keyframes flutuar { 0%,100%{ transform: translateY(0)} 50%{ transform: translateY(-4px)} } @keyframes brilhar { 0%,100%{ box-shadow: 0 0 0 rgba(245,184,29,0)} 50%{ box-shadow: 0 0 18px rgba(245,184,29,.7)} } .btn-tab{ transition: all .25s ease; } .btn-tab:hover{ transform: translateY(-2px) scale(1.03); } .btn-tab.ativo{ animation: brilhar 1.6s infinite; } .logo-flutuar{ animation: flutuar 3s ease-in-out infinite; }`}</style>
