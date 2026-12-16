@@ -1,4 +1,4 @@
-// VenderReal.tsx - V78.1 = V78 + forcar novo deploy (so o cabecalho mudou, nenhuma funcao mexeu). // VenderReal.tsx - V78 = V77 + CORRECAO do botao Gravar (a linha 1283 tinha uma chaveta dentro do texto e partia o build). Sem mais nenhuma mudanca. // VenderReal.tsx - V77 = V76 + DOCUMENTOS VIATURAS GRAVADOS NO SUPABASE (nada de mock). Tabela documentos_viaturas, por conta_id da loja, com historico, reabrir e reimprimir. Sem a tabela, o botao nao imprime e mostra o SQL exato. // VenderReal.tsx - V76 = V75 (Menu lateral + Associar a Encontrar + Mudar Preco + Forma Automatica, tudo intacto) + 4 DOCUMENTOS VIATURAS (FACTURA / COTACAO / RECIBO / GUIA DE ENTREGA) no Vender, depois de Caixa & Turnos, quando o ramo e Venda de Viaturas e Acessorios. Mesmo formulario Cliente + Viatura, muda so o tipo de documento. Imprime / guarda PDF por janela de impressao, sem mexer em Painel, Faturar, Stock, Caixa ou Relatorios. = V74 + CORRIGIDO Mudar Preco: conta de telefone ja nao bloqueia | botao desbloquear como dono (1) tira palavra IA -> Forma Automática | (2) Vendas Offline ja nao estica os botoes em barras | (3) Menu lateral esquerdo com todos os botoes for function minha_loja: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
+// VenderReal.tsx - V78.2 = V78.1 + CORRECAO loja duplicada: criarContaLoja usa upsert por username (se a conta ja tem loja, atualiza, nao duplica) + perfil preenche email/telefone da conta de entrada. Sem mais nenhuma mudanca. // VenderReal.tsx - V78 = V77 + CORRECAO do botao Gravar (a linha 1283 tinha uma chaveta dentro do texto e partia o build). Sem mais nenhuma mudanca. // VenderReal.tsx - V77 = V76 + DOCUMENTOS VIATURAS GRAVADOS NO SUPABASE (nada de mock). Tabela documentos_viaturas, por conta_id da loja, com historico, reabrir e reimprimir. Sem a tabela, o botao nao imprime e mostra o SQL exato. // VenderReal.tsx - V76 = V75 (Menu lateral + Associar a Encontrar + Mudar Preco + Forma Automatica, tudo intacto) + 4 DOCUMENTOS VIATURAS (FACTURA / COTACAO / RECIBO / GUIA DE ENTREGA) no Vender, depois de Caixa & Turnos, quando o ramo e Venda de Viaturas e Acessorios. Mesmo formulario Cliente + Viatura, muda so o tipo de documento. Imprime / guarda PDF por janela de impressao, sem mexer em Painel, Faturar, Stock, Caixa ou Relatorios. = V74 + CORRIGIDO Mudar Preco: conta de telefone ja nao bloqueia | botao desbloquear como dono (1) tira palavra IA -> Forma Automática | (2) Vendas Offline ja nao estica os botoes em barras | (3) Menu lateral esquerdo com todos os botoes for function minha_loja: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
 // VenderReal.tsx - V51 = V50 + envia email ao criar/reparar conta (a tabela 'lojas' exige email).
 
 import React, { useState, useEffect } from 'react';
@@ -91,6 +91,9 @@ const hojeISO = new Date().toISOString().slice(0,10);
   const [cliquesDono, setCliquesDono] = useState(0);
   const tocarLogoDono = () => { const n = cliquesDono + 1; setCliquesDono(n); if (n >= 3) { setCliquesDono(0); setMostrarAdmin(true); } setTimeout(()=>setCliquesDono(0), 2000); }; // REAL: loja nova comeca vazia, sem dados da loja anterior
 
+  // V78.2 - Perfil: email e numero vêm automaticamente da conta de entrada (nao se escrevem de novo).
+  // O nome da loja pode ser novo e os outros campos o utilizador preenche.
+  useEffect(()=>{ if(!profile) return; setFormLojaLogin((prev:any)=>({ ...prev, tel: prev.tel || (profile as any).telefone || '', email: prev.email || (profile as any).email || '' })); }, [ (profile as any)?.telefone, (profile as any)?.email ]);
   const criarContaLoja = async () => {
     if(!authUser){ requireAuth?.(); return; }
     if(!profile){ alert('O perfil Supabase ainda não está disponível. Volta a entrar antes de criar a loja.'); return; }
@@ -111,14 +114,15 @@ const hojeISO = new Date().toISOString().slice(0,10);
     };
     // V71 FIX - schema cache: se a tabela 'lojas' ainda nao tiver telefone/username/logoData/estado, o 1o insert falha.
     // Nesse caso volta a tentar SO com as colunas base que ja existem em qualquer versao da tabela.
-    let {data,error}=await supabase.from('lojas').insert([novaLoja]).select().single();
+    // V78.2 - upsert por username: conta que ja tem loja atualiza a mesma linha (nome_loja pode ser novo), conta nova cria. Nunca duplica.
+    let {data,error}=await supabase.from('lojas').upsert([novaLoja], { onConflict: 'username' }).select().single();
     if(error && /could not find.*column|schema cache/i.test(error.message||'')){
       const lojaBase:any = { conta_id:novaLoja.conta_id, nome_loja:novaLoja.nome_loja, email:novaLoja.email, nuit:novaLoja.nuit, endereco:novaLoja.endereco, provincia:novaLoja.provincia, cidade:novaLoja.cidade, ramo:novaLoja.ramo };
-      const r2:any = await supabase.from('lojas').insert([lojaBase]).select().single();
+      const r2:any = await supabase.from('lojas').upsert([{ ...lojaBase, username: novaLoja.username }], { onConflict: 'username' }).select().single();
       data = r2.data; error = r2.error;
       if(!error) alert('Loja guardada. Corre o SQL-V71 no Supabase para criar as colunas telefone/username/logoData/estado e o telefone passar a ficar guardado tambem.');
     }
-    if(error){ alert('Não foi possível guardar a loja no Supabase: '+error.message+' — Corre o SQL-V71 no Supabase (cria a coluna telefone em lojas).'); return; }
+    if(error){ alert('Não foi possível guardar a loja no Supabase: '+error.message); return; }
     const loja=data||novaLoja;
     setLojaLogada(loja);
     setPerfilEdit({nomeLoja:loja.nome_loja||'', nuit:loja.nuit||'', endereco:loja.endereco||'', provincia:loja.provincia||'', distrito:loja.cidade||'', ramo:loja.ramo||'', tel:profile.telefone||'', password:'', novaPassword:'', logoData:loja.logoData||'', funcionarios: []});
