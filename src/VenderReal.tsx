@@ -1,4 +1,4 @@
-// VenderReal.tsx - V75 = V74 + CORRIGIDO Mudar Preco: conta de telefone ja nao bloqueia | botao desbloquear como dono (1) tira palavra IA -> Forma Automática | (2) Vendas Offline ja nao estica os botoes em barras | (3) Menu lateral esquerdo com todos os botoes for function minha_loja: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
+// VenderReal.tsx - V78 = V77 + CORRECAO do botao Gravar (a linha 1283 tinha uma chaveta dentro do texto e partia o build). Sem mais nenhuma mudanca. // VenderReal.tsx - V77 = V76 + DOCUMENTOS VIATURAS GRAVADOS NO SUPABASE (nada de mock). Tabela documentos_viaturas, por conta_id da loja, com historico, reabrir e reimprimir. Sem a tabela, o botao nao imprime e mostra o SQL exato. // VenderReal.tsx - V76 = V75 (Menu lateral + Associar a Encontrar + Mudar Preco + Forma Automatica, tudo intacto) + 4 DOCUMENTOS VIATURAS (FACTURA / COTACAO / RECIBO / GUIA DE ENTREGA) no Vender, depois de Caixa & Turnos, quando o ramo e Venda de Viaturas e Acessorios. Mesmo formulario Cliente + Viatura, muda so o tipo de documento. Imprime / guarda PDF por janela de impressao, sem mexer em Painel, Faturar, Stock, Caixa ou Relatorios. = V74 + CORRIGIDO Mudar Preco: conta de telefone ja nao bloqueia | botao desbloquear como dono (1) tira palavra IA -> Forma Automática | (2) Vendas Offline ja nao estica os botoes em barras | (3) Menu lateral esquerdo com todos os botoes for function minha_loja: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
 // VenderReal.tsx - V51 = V50 + envia email ao criar/reparar conta (a tabela 'lojas' exige email).
 
 import React, { useState, useEffect } from 'react';
@@ -6,7 +6,7 @@ import { supabase, type UserProfile } from './supabase';
 
 export default function VenderFixIVATabs({ authUser, profile, requireAuth, onSignOut }: { authUser?: any; profile?: UserProfile | null; requireAuth?: () => boolean; onSignOut?: () => void } = {}){
   const [lojaLogada, setLojaLogada] = useState<any>(null);
-  const [negocioTab, setNegocioTab] = useState<'painel'|'faturar'|'vender'|'vendas'|'stock'|'clientes'|'fornecedores'|'caixa'|'relatorios'|'fechar'>('painel');
+  const [negocioTab, setNegocioTab] = useState<'painel'|'faturar'|'vender'|'vendas'|'stock'|'clientes'|'fornecedores'|'caixa'|'relatorios'|'fechar'|'factura'|'cotacao'|'recibo'|'guia'>('painel');
   const [mostrarMenu, setMostrarMenu] = useState(false); // V73 - Menu lateral esquerdo
   // V74 - ASSOCIAR A ENCONTRAR: o que fica exposto em Encontrar > Produtos
   const [associarAberto, setAssociarAberto] = useState(false);
@@ -130,7 +130,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
   const [novoFunc, setNovoFunc] = useState({nome:'', tel:'', password:'', cargo:'Vendedor Caixa'});
 
   // V31 - RAMOS COMPLETOS + FORMA AUTOMÁTICA CRIAR PRODUTOS COM REVISAO: nada entra com stock inventado.
-  const RAMOS_ATIVIDADE = ['Ferragem e Material de Construcao','Mercearia e Mini Mercado','Boutique e Vestuario','Farmacia','Restaurante e Take Away','Padaria e Pastelaria','Talhao e Bebidas','Papelaria e Livraria','Cosmetica e Beleza','Eletronica e Telemoveis','Informatica e Acessorios','Eletrodomesticos','Auto Pecas e Oficina','Lubrificantes e Baterias','Agropecuaria e Racoes','Sementes e Fertilizantes','Material Escolar','Brinquedos','Moveis e Decoracao','Material Eletrico','Canalizacao e Hidraulica','Tintas e Vernizes','Vidros e Aluminio','Carpintaria e Marcenaria','Serralharia','Grafica e Impressao','Foto e Video','Florista e Presentes','Ourivesaria e Bijuteria','Otica','Clinica e Saude','Ginasio e Desporto','Pet Shop','Lava Jato e Car Wash','Salao de Beleza e Barbeiro','Cabeleireiro','Confeitaria','Cafe e Bar','Lanchonete','Acougue e Talho','Peixaria','Frutaria e Legumes','Armazem e Atacado','Distribuidora','Ferragem e Ferramentas','Construcao Civil','Outro'];
+  const RAMOS_ATIVIDADE = ['Ferragem e Material de Construcao','Mercearia e Mini Mercado','Boutique e Vestuario','Farmacia','Restaurante e Take Away','Padaria e Pastelaria','Talhao e Bebidas','Papelaria e Livraria','Cosmetica e Beleza','Eletronica e Telemoveis','Informatica e Acessorios','Eletrodomesticos','Venda de Viaturas e Acessorios','Auto Pecas e Oficina','Lubrificantes e Baterias','Agropecuaria e Racoes','Sementes e Fertilizantes','Material Escolar','Brinquedos','Moveis e Decoracao','Material Eletrico','Canalizacao e Hidraulica','Tintas e Vernizes','Vidros e Aluminio','Carpintaria e Marcenaria','Serralharia','Grafica e Impressao','Foto e Video','Florista e Presentes','Ourivesaria e Bijuteria','Otica','Clinica e Saude','Ginasio e Desporto','Pet Shop','Lava Jato e Car Wash','Salao de Beleza e Barbeiro','Cabeleireiro','Confeitaria','Cafe e Bar','Lanchonete','Acougue e Talho','Peixaria','Frutaria e Legumes','Armazem e Atacado','Distribuidora','Ferragem e Ferramentas','Construcao Civil','Outro'];
   const CATALOGO_IA:any = {
     'Ferragem e Material de Construcao': ['Cimento 50kg','Cimento 25kg','Varao 6mm 6m','Varao 8mm 6m','Varao 10mm 6m','Varao 12mm 6m','Varao 16mm 6m','Arame Recozido 1kg','Arame Farpado 500m','Prego 2 polegadas 1kg','Prego 3 polegadas 1kg','Prego 4 polegadas 1kg','Chapa Zinco 2m','Chapa Zinco 3m','Chapa Ondulada 2m','Tubo PVC 50mm','Tubo PVC 75mm','Tubo PVC 110mm','Tubo Galvanizado 1/2','Tubo Galvanizado 3/4','Bloco 15cm','Bloco 20cm','Tijolo 15cm','Areia 1m3','Brita 1m3','Cal Hidratada 20kg','Tinta Branca 5L','Tinta Branca 20L','Tinta Cor 5L','Massa Corrida 20kg','Lixa 80','Lixa 120','Fechadura Porta','Dobradica 3 polegadas','Cadeado 40mm','Cadeado 50mm','Parafuso 4x40 100un','Bucha 8mm 100un','Serra Manual','Martelo','Chave de Fenda','Alicate Universal','Trena 5m','Balde 20L','Pa','Enxada','Carro de Mao','Escada 6m','Mangueira 20m'],
     'Mercearia e Mini Mercado': ['Arroz 10kg','Arroz 25kg','Arroz 5kg','Feijao 1kg','Feijao 5kg','Acuar 1kg','Acuar 5kg','Farinha 1kg','Farinha 5kg','Oleo 1L','Oleo 5L','Sal 1kg','Massa Espaguete 500g','Massa Macarrao 500g','Leite em Po 400g','Leite UHT 1L','Cha 100g','Cafe 250g','Bolacha Maria','Bolacha Agua e Sal','Chocolate 100g','Sumo 1L','Refrigerante 500ml','Refrigerante 1L','Agua 500ml','Agua 5L','Cerveja 330ml','Vinho 750ml','Conserva Atum','Conserva Sardinha','Milho 1kg','Ervilha 400g','Tomate Pelado 400g','Ketchup 500g','Maionese 500g','Mostarda 300g','Vinagre 750ml','Pimenta 100g','Alho 500g','Cebola 1kg','Batata 1kg','Sabao em Po 1kg','Sabao em Barra','Detergente 1L','Lixivia 1L','Papel Higienico 4 rolos','Fralda M 20un','Fralda G 20un','Pasta de Dentes','Sabonete','Shampoo 400ml'],
@@ -433,7 +433,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
     if(!authUser){
       setLojaLogada(null);
       setStockProdutos([]);
-      setFaturas([]);
+      setFaturas([]); setDocsViaturas([]);
       return ()=>{active=false;};
     }
     setLojaLogada(null);
@@ -449,7 +449,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
       if(!loja){ setLojaLogada(null); setStockProdutos([]); setFaturas([]); return; }
       setLojaLogada(loja);
       setPerfilEdit({nomeLoja:loja.nome_loja||'', nuit:loja.nuit||'', endereco:loja.endereco||'', provincia:loja.provincia||'', distrito:loja.cidade||'', ramo:loja.ramo||'', tel:profile?.telefone||'', password:'', novaPassword:'', logoData:loja.logoData||'', funcionarios:loja.funcionarios||[]});
-      void carregarTudo(loja.conta_id||authUser.id,()=>active);
+      void carregarTudo(loja.conta_id||authUser.id,()=>active); void carregarDocsViaturas(loja.conta_id||authUser.id);
     });
     return ()=>{active=false;};
   },[authUser?.id,profile?.telefone]);
@@ -944,6 +944,73 @@ const hojeISO = new Date().toISOString().slice(0,10);
   }
 
 
+
+  // ===== V76 - 4 DOCUMENTOS VIATURAS =====
+  const ramoViaturas = String(lojaLogada?.ramo||perfilEdit.ramo||'').toLowerCase().includes('viatura');
+  const [docCliente, setDocCliente] = useState({nome:'', morada:'', email:'', nuit:'', tel:'', fax:''});
+  const [docViatura, setDocViatura] = useState({marca:'', chaci:'', motor:'', modelo:'', cor:'', combustivel:'Diesel', cilindrada:'', capacidade:'', origem:''});
+  const [docExtra, setDocExtra] = useState({preco:'', subTotal:'', validade:'30', prazo:'15 dias uteis', pagamento:'50% Adiantamento / 50% na Entrega', quantia:'', proveniente:'', formaPago:'Em numerario', cheque:'', conta:'', nib:'', guia:'', requisicao:'', extenso:''});
+  const [docEntrega, setDocEntrega] = useState({viatura:true, motorizada:false, matriculaViatura:'', matriculaMoto:'', livrete:false, titulo:false, compraVenda:false, chaves:false, capacete:false, chaveRoda:false, roda:false, triangulo:false, outros:''});
+  // V77 - DOCUMENTOS REAIS NO SUPABASE: nada fica so no telefone. Sem localStorage, sem mock.
+  const [docsViaturas, setDocsViaturas] = useState<any[]>([]);
+  const [docsViaturasErro, setDocsViaturasErro] = useState('');
+  const [aGravarDoc, setAGravarDoc] = useState(false);
+  const carregarDocsViaturas = async (contaId?:string) => {
+    const cid = contaId || lojaLogada?.conta_id || authUser?.id;
+    if(!cid) return;
+    const { data, error } = await supabase.from('documentos_viaturas').select('*').eq('conta_id', cid).order('created_at',{ascending:false});
+    if(error){ setDocsViaturas([]); setDocsViaturasErro(error.message); return; }
+    setDocsViaturasErro(''); setDocsViaturas(data||[]);
+  };
+  const abrirDocGuardado = (d:any) => {
+    const x = d.dados || {};
+    setNegocioTab(d.tipo==='FACTURA'?'factura':d.tipo==='COTAÇÃO'?'cotacao':d.tipo==='RECIBO'?'recibo':'guia');
+    setDocCliente(x.cliente||{nome:d.cliente_nome||'', morada:'', email:'', nuit:d.cliente_nuit||'', tel:d.cliente_tel||'', fax:''});
+    setDocViatura(x.viatura||{marca:'', chaci:'', motor:'', modelo:'', cor:'', combustivel:'Diesel', cilindrada:'', capacidade:'', origem:''});
+    setDocExtra(x.extra||{preco:String(d.total||''), validade:'30', prazo:'15 dias uteis', pagamento:'50% Adiantamento / 50% na Entrega', quantia:'', proveniente:'', formaPago:'Em numerario', cheque:'', conta:'', nib:'', guia:'', requisicao:'', extenso:''});
+    setDocEntrega(x.entrega||{viatura:true, motorizada:false, matriculaViatura:'', matriculaMoto:'', livrete:false, titulo:false, compraVenda:false, chaves:false, capacete:false, chaveRoda:false, roda:false, triangulo:false, outros:''});
+  };
+  const docSub = Number(docExtra.preco||0);
+  const docIva = docSub * 0.16;
+  const docTotal = docSub + docIva;
+  const docNum = (pref:string)=> pref+'-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'-'+String(Date.now()).slice(-4);
+  const imprimirDocViatura = async (tipo:'FACTURA'|'COTAÇÃO'|'RECIBO'|'GUIA DE ENTREGA', jaGuardado?:any) => {
+    const fonteCliente = jaGuardado?.dados?.cliente || docCliente;
+    const fonteViatura = jaGuardado?.dados?.viatura || docViatura;
+    const fonteExtra = jaGuardado?.dados?.extra || docExtra;
+    const fonteEntrega = jaGuardado?.dados?.entrega || docEntrega;
+    const fonteSub = jaGuardado ? Number(jaGuardado.dados?.extra?.preco||0) : docSub;
+    const fonteIva = fonteSub * 0.16;
+    const fonteTotal = fonteSub + fonteIva;
+    const numeroDoc = jaGuardado?.numero || docNum(tipo==='COTAÇÃO'?'COT':tipo==='RECIBO'?'REC':tipo==='GUIA DE ENTREGA'?'GUIA':'FAC');
+    if(!jaGuardado){
+      if(!lojaLogada?.conta_id){ alert('Cria / entra na tua loja primeiro. Sem loja nao ha onde gravar o documento.'); return; }
+      if(!docCliente.nome){ alert('Preenche o Nome do cliente antes de gravar.'); return; }
+      if(!confirm(`Gravar ${tipo} no Supabase e depois imprimir?`)) return;
+      setAGravarDoc(true);
+      const payload:any = { conta_id: lojaLogada.conta_id, tipo, numero: numeroDoc, cliente_nome: docCliente.nome, cliente_tel: docCliente.tel||null, cliente_nuit: docCliente.nuit||null, total: tipo==='RECIBO' ? (Number(fonteExtra.quantia)||0) : docTotal, dados: { cliente: docCliente, viatura: docViatura, extra: docExtra, entrega: docEntrega } };
+      const { data, error } = await supabase.from('documentos_viaturas').insert([payload]).select().single();
+      setAGravarDoc(false);
+      if(error){ setDocsViaturasErro(error.message); alert('NAO GRAVOU NO SUPABASE: '+error.message+'\n\nSe a tabela ainda nao existe, corre este SQL no Supabase (SQL Editor):\n\ncreate table public.documentos_viaturas (id bigint generated always as identity primary key, conta_id text not null, tipo text not null, numero text not null, cliente_nome text, cliente_tel text, cliente_nuit text, total numeric default 0, dados jsonb default \'{}\'::jsonb, created_at timestamptz default now());\nalter table public.documentos_viaturas enable row level security;\ncreate policy \"loja le os seus documentos\" on public.documentos_viaturas for select using (conta_id = auth.uid()::text);\ncreate policy \"loja grava os seus documentos\" on public.documentos_viaturas for insert with check (conta_id = auth.uid()::text);\n\nDepois volta e carrega outra vez no botao.'); return; }
+      setDocsViaturasErro(''); setDocsViaturas([data, ...docsViaturas]);
+    }
+    const loja = lojaLogada||{};
+    const L = (v:any)=> String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    const linha = (k:string,v:string)=> `<tr><td style="padding:6px;border:1px solid #999"><b>${k}</b></td><td style="padding:6px;border:1px solid #999">${L(v)||'&nbsp;'}</td></tr>`;
+    let meio = '';
+    if(tipo==='RECIBO'){
+      meio = `<p>Recebemos de <b>${L(docCliente.nome)}</b> a quantia de <b>${L(fonteExtra.quantia)} MT</b></p><p>Proveniente de: ${L(fonteExtra.proveniente)}</p><p>Forma: ${L(fonteExtra.formaPago)} ${fonteExtra.cheque?('Cheque Nº '+L(fonteExtra.cheque)):''}</p><p>De que passamos o presente recibo.</p>`;
+    } else if(tipo==='GUIA DE ENTREGA'){
+      const chk = (b:boolean)=> b?'☑':'☐';
+      meio = `<p>Entregar o material abaixo descriminado que ficará na sua conta.</p><h3 style="background:#1e3a8a;color:#fff;padding:8px">VIATURA / MOTORIZADA</h3><table style="width:100%;border-collapse:collapse">${linha('Viatura',chk(fonteEntrega.viatura)+' '+L(fonteViatura.marca)+' '+L(fonteViatura.modelo))}${linha('Matrícula Viatura',fonteEntrega.matriculaViatura)}${linha('Motorizada',chk(fonteEntrega.motorizada))}${linha('Matrícula Motorizada',fonteEntrega.matriculaMoto)}${linha('Livrete',chk(fonteEntrega.livrete))}${linha('Título de Propriedade',chk(fonteEntrega.titulo))}${linha('Compra e Venda',chk(fonteEntrega.compraVenda))}${linha('Chaves',chk(fonteEntrega.chaves))}${linha('Capacete',chk(fonteEntrega.capacete))}${linha('Chave de Roda',chk(fonteEntrega.chaveRoda))}${linha('Roda Subsalente',chk(fonteEntrega.roda))}${linha('Triângulo',chk(fonteEntrega.triangulo))}${linha('Outros',fonteEntrega.outros)}</table><p style="margin-top:18px">Entregue por: ____________________ &nbsp; Lançado em: ${new Date().toLocaleDateString('pt-MZ')} &nbsp; Recebido por: ____________________</p>`;
+    } else {
+      meio = `<h3 style="background:#1e3a8a;color:#fff;padding:8px">VIATURA</h3><table style="width:100%;border-collapse:collapse">${linha('Marca',fonteViatura.marca)}${linha('Chacim',fonteViatura.chaci)}${linha('N do Motor',fonteViatura.motor)}${linha('Modelo',fonteViatura.modelo)}${linha('Cor',fonteViatura.cor)}${linha('Combustível',fonteViatura.combustivel)}${linha('Cilindrada',fonteViatura.cilindrada)}${linha('Capacidade',fonteViatura.capacidade)}${linha('Origem',fonteViatura.origem)}</table><h3>PREÇO</h3><table style="width:100%;border-collapse:collapse">${linha('Sub-Total',fonteSub.toFixed(0)+' MT')}${linha('IVA 16%',fonteIva.toFixed(0)+' MT')}${linha('Total',fonteTotal.toFixed(0)+' MT')}</table>${tipo==='COTAÇÃO'?`<p>Validade da Cotação: ${L(fonteExtra.validade)} dias &nbsp; Prazo de Entrega: ${L(fonteExtra.prazo)} &nbsp; Condições de Pagamento: ${L(fonteExtra.pagamento)}</p>`:''}<p>Conta: ${L(fonteExtra.conta)} &nbsp; NIB: ${L(fonteExtra.nib)} &nbsp; Guia de Remessa Nº: ${L(fonteExtra.guia)} &nbsp; Requisição Nº: ${L(fonteExtra.requisicao)}</p><p>Extenso: ${L(fonteExtra.extenso)}</p><p style="margin-top:18px">Assinatura e Carimbo: ____________________</p>`;
+    }
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${tipo}</title><style>body{font-family:Arial;padding:20px;max-width:720px;margin:auto;font-size:12px}h1{color:#1e3a8a}</style></head><body><h1>${tipo}</h1><p><b>${L(loja.nome_loja||'Loja')}</b> — NUIT ${L(loja.nuit||'')} — ${L(loja.endereco||'')} — ${L(loja.cidade||'')} — Tel ${L(loja.username||loja.tel||'')}</p><p>Data: ${new Date().toLocaleDateString('pt-MZ')} — Nº ${numeroDoc}</p><h3>CLIENTE</h3><table style="width:100%;border-collapse:collapse">${linha('Nome',fonteCliente.nome)}${linha('Morada',fonteCliente.morada)}${linha('E-mail',fonteCliente.email)}${linha('NUIT',fonteCliente.nuit)}${linha('Tel.',fonteCliente.tel)}${linha('Fax',fonteCliente.fax)}</table>${meio}</body></html>`;
+    const w = window.open('','_blank'); if(!w){ alert('Permite janelas pop-up para imprimir.'); return; } w.document.write(html); w.document.close(); setTimeout(()=>w.print(), 400);
+  };
+  const campoDoc = (label:string, key:string, obj:any, set:any, ph='') => (<div><div className="text-[8px] font-bold">{label}</div><input value={obj[key]||''} onChange={e=>set({...obj,[key]:e.target.value})} placeholder={ph} className="w-full mt-1 h-8 border rounded px-2 text-[10px] bg-white" /></div>);
+
   const filtrados = stockProdutos.filter(p=>{ if(filtroRapidoStock && !(`${p.codigo} ${p.nome}`.toLowerCase().includes(filtroRapidoStock.toLowerCase()))) return false; if(armazemAtivo!=='Todos' && p.armazem!==armazemAtivo) return false; if(filtroEstadoStock==='Vermelho' && !(Number(p.stockFinalLoja||0)<10)) return false; if(filtroEstadoStock==='Amarelo' && !(Number(p.stockFinalLoja||0)>=10 && Number(p.stockFinalLoja||0)<50)) return false; if(filtroEstadoStock==='Verde' && !(Number(p.stockFinalLoja||0)>=50)) return false; return true; });
 
   const subtotalFat = produtosFat.reduce((s,p)=>s+p.preco*p.qtd,0);
@@ -972,6 +1039,11 @@ const hojeISO = new Date().toISOString().slice(0,10);
           <button onClick={()=>setNegocioTab('clientes')} className={`px-3 py-1.5 rounded-full text-[8px] font-bold ${negocioTab==='clientes'?'bg-[#1e2f4a] text-white':'bg-gray-100'}`}>👥 Clientes</button>
           <button onClick={()=>setNegocioTab('fornecedores')} className={`px-3 py-1.5 rounded-full text-[8px] font-bold ${negocioTab==='fornecedores'?'bg-[#1e2f4a] text-white':'bg-gray-100'}`}>🚚 Fornecedores</button>
           <button onClick={()=>setNegocioTab('caixa')} className={`px-3 py-1.5 rounded-full text-[8px] font-bold ${negocioTab==='caixa'?'bg-[#1e2f4a] text-white':'bg-gray-100'}`}>💰 Caixa & Turnos</button>
+          {/* V76 - 4 documentos viaturas, no lugar dos quadradinhos */}
+          <button onClick={()=>setNegocioTab('factura')} className={`px-3 py-1.5 rounded-full text-[8px] font-bold ${negocioTab==='factura'?'bg-[#1e3a8a] text-white':'bg-blue-100 text-[#1e3a8a] border border-[#1e3a8a]'}`}>🧾 FACTURA</button>
+          <button onClick={()=>setNegocioTab('cotacao')} className={`px-3 py-1.5 rounded-full text-[8px] font-bold ${negocioTab==='cotacao'?'bg-[#1e3a8a] text-white':'bg-blue-100 text-[#1e3a8a] border border-[#1e3a8a]'}`}>📋 COTAÇÃO</button>
+          <button onClick={()=>setNegocioTab('recibo')} className={`px-3 py-1.5 rounded-full text-[8px] font-bold ${negocioTab==='recibo'?'bg-[#1e3a8a] text-white':'bg-blue-100 text-[#1e3a8a] border border-[#1e3a8a]'}`}>🧾 RECIBO</button>
+          <button onClick={()=>setNegocioTab('guia')} className={`px-3 py-1.5 rounded-full text-[8px] font-bold ${negocioTab==='guia'?'bg-[#1e3a8a] text-white':'bg-blue-100 text-[#1e3a8a] border border-[#1e3a8a]'}`}>🚚 GUIA DE ENTREGA</button>
         </div>  {/* V73 FIX - fecha a barra de botoes AQUI: o conteudo de Vendas Offline ja nao fica dentro do flex, por isso os botoes deixam de esticar em barras */}
         {negocioTab==='vendas' && (
           <div className="mt-3 space-y-3">
@@ -1189,6 +1261,31 @@ const hojeISO = new Date().toISOString().slice(0,10);
               </div>
             </div>
           </div>
+        )}
+                {(['factura','cotacao','recibo','guia'] as any[]).includes(negocioTab) && (
+          <div className="mt-3"><div className="bg-white border rounded-[12px] p-4">
+            <div className="font-black text-[14px]">{negocioTab==='factura'?'🧾 FACTURA':negocioTab==='cotacao'?'📋 COTAÇÃO':negocioTab==='recibo'?'🧾 RECIBO':'🚚 GUIA DE ENTREGA'} — Venda de Viaturas e Acessórios</div>
+            {!ramoViaturas && <div className="text-[9px] text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mt-2">Estes documentos aparecem quando o Ramo da loja é <b>Venda de Viaturas e Acessórios</b>. Muda o ramo no Painel da Loja para os teres sempre à mão.</div>}
+            <div className="text-[8px] text-[#64748b] mt-1">Mesmo formulário para os 4 — preenche uma vez, escolhe o documento no botão em cima.</div>
+            <div className="mt-4"><div className="font-bold text-[11px]">CLIENTE</div><div className="grid grid-cols-2 gap-2 mt-2">{campoDoc('Nome','nome',docCliente,setDocCliente,'Nome do cliente')}{campoDoc('Morada','morada',docCliente,setDocCliente)}{campoDoc('E-mail','email',docCliente,setDocCliente)}{campoDoc('NUIT','nuit',docCliente,setDocCliente)}{campoDoc('Tel.','tel',docCliente,setDocCliente)}{campoDoc('Fax','fax',docCliente,setDocCliente)}</div></div>
+            {negocioTab==='recibo' ? (
+              <div className="mt-4"><div className="font-bold text-[11px]">RECIBO</div><div className="grid grid-cols-2 gap-2 mt-2">{campoDoc('A quantia de (MT)','quantia',docExtra,setDocExtra)}{campoDoc('Proveniente de','proveniente',docExtra,setDocExtra)}{campoDoc('Cheque Nº','cheque',docExtra,setDocExtra)}</div><div className="mt-2 flex gap-2 flex-wrap">{['Em numerário','Cheque','Banco','M-Pesa','e-Mola'].map(f=>(<button key={f} type="button" onClick={()=>setDocExtra({...docExtra,formaPago:f})} className={`px-3 py-1.5 rounded-full text-[9px] font-bold ${docExtra.formaPago===f?'bg-[#1e3a8a] text-white':'bg-gray-100'}`}>{f}</button>))}</div><p className="text-[9px] text-gray-500 mt-2">Texto: Recebemos de {docCliente.nome||'___'} a quantia de {docExtra.quantia||'___'} MT — de que passamos o presente recibo.</p></div>
+            ) : negocioTab==='guia' ? (
+              <div className="mt-4"><div className="font-bold text-[11px]">VIATURA / MOTORIZADA — Entregar o material abaixo descriminado que ficará na sua conta</div><div className="grid grid-cols-3 gap-2 mt-2">{(['livrete','titulo','compraVenda','chaves','capacete','chaveRoda','roda','triangulo'] as any[]).map((k:any)=>{ const rot:any={livrete:'Livrete',titulo:'Título de Propriedade',compraVenda:'Compra e Venda',chaves:'Chaves',capacete:'Capacete',chaveRoda:'Chave de Roda',roda:'Roda Subsalente',triangulo:'Triângulo'}; return (<label key={k} className="flex items-center gap-2 border rounded px-2 py-2 text-[10px]"><input type="checkbox" checked={!!docEntrega[k]} onChange={e=>setDocEntrega({...docEntrega,[k]:e.target.checked})} />{rot[k]}</label>); })}</div><div className="grid grid-cols-2 gap-2 mt-2">{campoDoc('Matrícula Viatura','matriculaViatura',docEntrega,setDocEntrega)}{campoDoc('Matrícula Motorizada','matriculaMoto',docEntrega,setDocEntrega)}{campoDoc('Outros — especificar','outros',docEntrega,setDocEntrega)}</div></div>
+            ) : (
+              <div className="mt-4"><div className="font-bold text-[11px]">VIATURA</div><div className="grid grid-cols-3 gap-2 mt-2">{campoDoc('Marca','marca',docViatura,setDocViatura)}{campoDoc('Chacim','chaci',docViatura,setDocViatura)}{campoDoc('N do Motor','motor',docViatura,setDocViatura)}{campoDoc('Modelo','modelo',docViatura,setDocViatura)}{campoDoc('Cor','cor',docViatura,setDocViatura)}{campoDoc('Combustível','combustivel',docViatura,setDocViatura,'Diesel / Gasolina')}{campoDoc('Cilindrada','cilindrada',docViatura,setDocViatura)}{campoDoc('Capacidade','capacidade',docViatura,setDocViatura)}{campoDoc('Origem','origem',docViatura,setDocViatura)}</div></div>
+            )}
+            {(negocioTab==='factura'||negocioTab==='cotacao') && (
+              <div className="mt-4"><div className="font-bold text-[11px]">PREÇO</div><div className="grid grid-cols-2 gap-2 mt-2">{campoDoc('Preço da viatura (MT) — Sub-Total','preco',docExtra,setDocExtra)}{campoDoc('Conta Bancária','conta',docExtra,setDocExtra)}{campoDoc('NIB','nib',docExtra,setDocExtra)}{campoDoc('Guia de Remessa Nº','guia',docExtra,setDocExtra)}{campoDoc('Requisição Nº','requisicao',docExtra,setDocExtra)}{campoDoc('Extenso','extenso',docExtra,setDocExtra)}</div><div className="text-[10px] mt-2">Sub-Total: <b>{docSub.toFixed(0)} MT</b> &nbsp; IVA 16%: <b>{docIva.toFixed(0)} MT</b> &nbsp; Total: <b className="text-[13px]">{docTotal.toFixed(0)} MT</b></div>
+              {negocioTab==='cotacao' && <div className="grid grid-cols-3 gap-2 mt-2">{campoDoc('Validade da Cotação (dias)','validade',docExtra,setDocExtra)}{campoDoc('Prazo de Entrega','prazo',docExtra,setDocExtra)}{campoDoc('Condições de Pagamento (%)','pagamento',docExtra,setDocExtra)}</div>}
+              </div>
+            )}
+            <div className="mt-4 flex gap-2 flex-wrap"><button onClick={()=>imprimirDocViatura(negocioTab==='factura'?'FACTURA':negocioTab==='cotacao'?'COTAÇÃO':negocioTab==='recibo'?'RECIBO':'GUIA DE ENTREGA')} disabled={aGravarDoc} className="flex-1 bg-[#1e3a8a] text-white py-3 rounded-full text-[11px] font-black disabled:opacity-60">{aGravarDoc?'A gravar no Supabase... espera':('🖨️ Gravar no Supabase + Imprimir / Guardar PDF — ' + (negocioTab==='factura'?'FACTURA':negocioTab==='cotacao'?'COTAÇÃO':negocioTab==='recibo'?'RECIBO':'GUIA DE ENTREGA'))}</button><button onClick={()=>{ setDocCliente({nome:'',morada:'',email:'',nuit:'',tel:'',fax:''}); setDocViatura({marca:'',chaci:'',motor:'',modelo:'',cor:'',combustivel:'Diesel',cilindrada:'',capacidade:'',origem:''}); setDocExtra({...docExtra,preco:''}); }} className="px-4 py-3 bg-gray-100 rounded-full text-[10px] font-bold">Limpar</button></div>
+            <div className="mt-5 border-t pt-3"><div className="flex justify-between items-center"><div className="font-bold text-[11px]">📂 DOCUMENTOS GRAVADOS NO SUPABASE — desta loja</div><button onClick={()=>carregarDocsViaturas()} className="px-3 py-1 bg-gray-100 rounded-full text-[9px] font-bold">↻ Atualizar</button></div>
+            {docsViaturasErro && <div className="text-[9px] text-red-700 bg-red-50 border border-red-200 rounded p-2 mt-2">Sem ligação à tabela <b>documentos_viaturas</b>: {docsViaturasErro}. Cria a tabela com o SQL que o botão mostra quando tentas gravar.</div>}
+            {docsViaturas.length===0 && !docsViaturasErro && <div className="text-[10px] text-gray-500 mt-2">Ainda nenhum documento gravado nesta loja. Preenche e carrega em Gravar no Supabase.</div>}
+            <div className="mt-2 space-y-1">{docsViaturas.map((d:any)=>(<div key={d.id} className="flex justify-between items-center gap-2 border rounded px-2 py-1.5 text-[10px]"><span><b>{d.tipo}</b> — {d.numero} — {d.cliente_nome||'—'} — {Number(d.total||0).toFixed(0)} MT — {d.created_at?new Date(d.created_at).toLocaleDateString('pt-MZ'):''}</span><span className="flex gap-1"><button onClick={()=>abrirDocGuardado(d)} className="px-2 py-1 bg-gray-100 rounded-full text-[9px] font-bold">Reabrir</button><button onClick={()=>imprimirDocViatura(d.tipo as any, d)} className="px-2 py-1 bg-[#1e3a8a] text-white rounded-full text-[9px] font-bold">Reimprimir</button></span></div>))}</div></div>
+          </div></div>
         )}
                 {negocioTab==='relatorios' && (() => {
           // RELATORIO REAL - construído de Faturas + Stock (não mock)
