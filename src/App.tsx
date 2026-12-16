@@ -1,4 +1,4 @@
-// App.tsx - V70 = V69 + CORRECAO PAINEL DONO: o painel do dono so abre com 3 cliques no logo da pagina INICIO (antes abria com o ENCONTRAR / CONTRATOS aberto).
+// App.tsx - V71.1 = V71 + FIX tela branca React #310: TelaNovaPassword movida para fora do App e renderizada como <TelaNovaPassword/>. Sem mais nenhuma mudanca. // App.tsx - V70 = V69 + CORRECAO PAINEL DONO: o painel do dono so abre com 3 cliques no logo da pagina INICIO (antes abria com o ENCONTRAR / CONTRATOS aberto).
 // App.tsx - V69 = V68 + barra flutuante 'Bem-vindo' removida + botao ENTRAR substituido por nome + SAIR.
 // App.tsx - V56 = V55 + conta telefone abre formulario Loja/Transportador com dados transportados (conta unica)
 // App.tsx - V55 = V52 so com botao verde (sem botao azul, sem mostrar codigo) + V53 sem email falso
@@ -97,7 +97,7 @@ const PROFISSAO_LABELS: Record<string,string> = {
   'Outros/Particular':'OUTROS/PARTICULAR'
 };
 
-export default function App(){function TelaNovaPassword(){
+function TelaNovaPassword(){
   const [linkExpirado] = useState(()=>{ try{ return window.location.hash.includes('error=access_denied') || window.location.hash.includes('otp_expired'); }catch(e){ return false; } });
   const [nova, setNova] = useState('');
   const [confirmar, setConfirmar] = useState('');
@@ -133,6 +133,8 @@ export default function App(){function TelaNovaPassword(){
     </div>
   );
 }
+
+export default function App(){
   const [mostrarSplash, setMostrarSplash] = useState(false);
   // CORRECAO2-V47: detetar link de reset (type=recovery) - mostra SO a tela de nova palavra-passe
   const [modoReset] = useState(()=>{ try{ return window.location.hash.includes('type=recovery') || window.location.hash.includes('error=access_denied') || window.location.search.includes('type=recovery') || window.location.pathname.includes('reset-password'); }catch(e){ return false; } });
@@ -792,7 +794,8 @@ export default function App(){function TelaNovaPassword(){
   // V56 - conta telefone vale como conta logada para os 4 modulos. Nome + telefone vao ja preenchidos no formulario da loja / transportador.
   const authUserParaModulos = authUser || (contaTelefone ? {id: 'telefone-'+contaTelefone.telefone, user_metadata: {nome: contaTelefone.nome||'', telefone: contaTelefone.telefone}, email: '', phone: '+258'+contaTelefone.telefone} : null);
   const profileParaModulos = profile || (contaTelefone ? {id: 'telefone-'+contaTelefone.telefone, nome: contaTelefone.nome||'', email: null, telefone: contaTelefone.telefone} as any : null);
-  if(modoReset){ return TelaNovaPassword(); }
+  // V71.1 FIX tela branca React #310: TelaNovaPassword fora do App e usada como componente, nao como funcao. Os hooks dela ficam isolados, a contagem de hooks do App nunca muda.
+  if(modoReset){ return <TelaNovaPassword/>; }
   return (
     <div style={{minHeight:'100vh', background:tab==='home'?'#FFF2B8':'linear-gradient(180deg,#EAF0F9 0%, #F6F8FB 30%, #FFF7E0 100%)', fontFamily:'system-ui, sans-serif'}}>
       <style>{`@keyframes flutuar { 0%,100%{ transform: translateY(0)} 50%{ transform: translateY(-4px)} } @keyframes brilhar { 0%,100%{ box-shadow: 0 0 0 rgba(245,184,29,0)} 50%{ box-shadow: 0 0 18px rgba(245,184,29,.7)} } .btn-tab{ transition: all .25s ease; } .btn-tab:hover{ transform: translateY(-2px) scale(1.03); } .btn-tab.ativo{ animation: brilhar 1.6s infinite; } .logo-flutuar{ animation: flutuar 3s ease-in-out infinite; }`}</style>
