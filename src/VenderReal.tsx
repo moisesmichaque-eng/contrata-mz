@@ -1,4 +1,4 @@
-// VenderReal.tsx - V75 = V74 + CORRIGIDO Mudar Preco: conta de telefone ja nao bloqueia | botao desbloquear como dono (1) tira palavra IA -> Forma Automática | (2) Vendas Offline ja nao estica os botoes em barras | (3) Menu lateral esquerdo com todos os botoes for function minha_loja: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
+// VenderReal.tsx - V75.1 = V75 + COTAÇÃO + RECIBO (sem mexer no resto): conta de telefone ja nao bloqueia | botao desbloquear como dono (1) tira palavra IA -> Forma Automática | (2) Vendas Offline ja nao estica os botoes em barras | (3) Menu lateral esquerdo com todos os botoes for function minha_loja: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
 // VenderReal.tsx - V51 = V50 + envia email ao criar/reparar conta (a tabela 'lojas' exige email).
 
 import React, { useState, useEffect } from 'react';
@@ -546,6 +546,37 @@ const hojeISO = new Date().toISOString().slice(0,10);
     const seq = String(count+1).padStart(2,'0');
     return `${seq}${codTurno}${dataCurta}`;
   };
+  // V75.1 - COTAÇÃO + RECIBO: usam o mesmo carrinho do Faturar (produtosFat, cliente, totais). NAO baixam stock, NAO gravam no Supabase. So geram PDF para baixar / WhatsApp.
+  const gerarDocCotacaoRecibo = (tipo:'COTAÇÃO'|'RECIBO') => {
+    if(produtosFat.length===0){ alert('Adicione produtos primeiro'); return; }
+    const nomeCli = (nomeFat||telFat||'Cliente Balcao').trim();
+    const numeroDoc = gerarNumeroFatura(caixaTurno);
+    const dataHoje = new Date().toLocaleDateString('pt-MZ');
+    const linhas:string[] = [];
+    linhas.push((lojaLogada?.nome_loja||'') + ' - NUIT: ' + (lojaLogada?.nuit||'-') + ' - Tel: +' + (lojaLogada?.username||''));
+    linhas.push((lojaLogada?.endereco||'Maputo') + ' - ' + (lojaLogada?.cidade||''));
+    linhas.push('');
+    linhas.push(tipo + ' No: ' + numeroDoc + ' - Data: ' + dataHoje);
+    linhas.push('Cliente: ' + nomeCli + ' - Tel: ' + (telFat||'-') + ' - NUIT: ' + (nuitFat||'-'));
+    linhas.push('');
+    if(tipo==='COTAÇÃO'){ linhas.push('Validade: 7 dias. Precos validos ate ' + new Date(Date.now()+7*24*3600*1000).toLocaleDateString('pt-MZ') + '.'); linhas.push('Esta cotacao NAO e fatura e NAO baixa stock.'); }
+    if(tipo==='RECIBO'){ linhas.push('Recebemos de ' + nomeCli + ' o valor abaixo, referente aos itens listados.'); }
+    linhas.push('');
+    produtosFat.forEach((p:any)=>{ linhas.push(p.nome + ' - ' + p.qtd + ' x ' + Number(p.preco).toFixed(0) + 'MT - Desc ' + Number(p.desc||0) + '% = ' + (Number(p.preco)*Number(p.qtd)*(1-Number(p.desc||0)/100)).toFixed(0) + 'MT'); });
+    linhas.push('');
+    linhas.push('Subtotal: ' + subtotalFat.toFixed(0) + 'MT');
+    linhas.push('Desconto: -' + descFat.toFixed(0) + 'MT');
+    linhas.push('Subtotal liquido: ' + liqFat.toFixed(0) + 'MT');
+    linhas.push('IVA (' + ivaTipo + '%): ' + ivaVal.toFixed(0) + 'MT');
+    linhas.push('TOTAL: ' + totalFat.toFixed(0) + 'MT');
+    if(tipo==='RECIBO'){ linhas.push(''); linhas.push('Assinatura da loja: ______________________'); }
+    const b = criarPdfBlob(tipo + ' ' + numeroDoc + ' - ' + nomeCli, linhas);
+    const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href=u; a.download = tipo + ' ' + numeroDoc + ' - ' + nomeCli + '.pdf'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(u), 2000);
+    const numBruto = String(telFat||'').replace(/\D/g,''); const num = numBruto.length===9 ? '258'+numBruto : numBruto;
+    if(num){ window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(linhas.join('\n')), '_blank'); }
+    alert(tipo + ' ' + numeroDoc + ' gerada! PDF baixado' + (num ? ' + WhatsApp aberto' : '') + '. Stock NAO foi alterado.');
+  };
+
   // PDF VERDADEIRO - sem biblioteca, gera PDF real .pdf (nao HTML)
   const criarPdfBlob = (titulo:string, linhas:string[]) => {
     const esc = (s:string)=> s.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)').replace(/[^\x20-\x7E\u00C0-\u00FF]/g,' ');
@@ -1108,6 +1139,10 @@ const hojeISO = new Date().toISOString().slice(0,10);
                   <div className="mt-3 flex gap-2">
                     <button disabled={salvandoPago} onClick={()=>salvarFaturaDuplaFuncao(false)} className="flex-1 h-10 bg-[#16a34a] text-white rounded-[8px] text-[9px] font-black disabled:opacity-60">{salvandoPago?'A gerar fatura... espera':(isMobile?`WhatsApp - PAGO - TOTAL ${totalFat.toFixed(0)} MT`:`Enviar via WhatsApp para ${telFat||'+258 84 123 4567'} - ${produtosFat.length} itens - Baixa Stock Auto - PAGO - TOTAL ${totalFat.toFixed(0)} MT IVA ${ivaTipo}%`)}</button>
                     <button disabled={salvandoDivida} onClick={()=>salvarFaturaDuplaFuncao(true)} className="px-4 h-10 bg-[#facc15] border-2 border-black text-black rounded-[8px] text-[8px] font-black disabled:opacity-60">{salvandoDivida?'A gerar...':'DIVIDAS - FIADO - '+produtosFat.length+' itens'}</button>
+                  </div>
+                  <div className="mt-2 flex gap-2">
+                    <button onClick={()=>gerarDocCotacaoRecibo('COTAÇÃO')} className="flex-1 h-10 bg-[#1e3a8a] text-white rounded-[8px] text-[9px] font-black">COTAÇÃO - PDF - {produtosFat.length} itens - TOTAL {totalFat.toFixed(0)} MT</button>
+                    <button onClick={()=>gerarDocCotacaoRecibo('RECIBO')} className="flex-1 h-10 bg-white border-2 border-black text-black rounded-[8px] text-[9px] font-black">RECIBO - PDF - {produtosFat.length} itens - TOTAL {totalFat.toFixed(0)} MT</button>
                   </div>
                   <div className="mt-2 text-[6px] text-gray-500">{isMobile?'PDF baixa automatico + WhatsApp direto':'Dupla funcao: PDF baixa automatico com nome Fatura DD-MM-AAAA - Nome - PAGO/DIVIDA + WhatsApp direto - Numero fatura por data dia de hoje'}</div>
                 </div>
