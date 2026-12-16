@@ -1,4 +1,4 @@
-// VenderReal.tsx - V75.1 = V75 + COTAÇÃO + RECIBO (sem mexer no resto): conta de telefone ja nao bloqueia | botao desbloquear como dono (1) tira palavra IA -> Forma Automática | (2) Vendas Offline ja nao estica os botoes em barras | (3) Menu lateral esquerdo com todos os botoes for function minha_loja: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
+// VenderReal.tsx - V75.2 = V75 + COTAÇÃO VIATURA + RECIBO VIATURA (folhas de papel) quando o ramo e Venda de Viaturas e Acessorios; outros ramos ficam com COTAÇÃO + RECIBO genericos (sem mexer no resto): conta de telefone ja nao bloqueia | botao desbloquear como dono (1) tira palavra IA -> Forma Automática | (2) Vendas Offline ja nao estica os botoes em barras | (3) Menu lateral esquerdo com todos os botoes for function minha_loja: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
 // VenderReal.tsx - V51 = V50 + envia email ao criar/reparar conta (a tabela 'lojas' exige email).
 
 import React, { useState, useEffect } from 'react';
@@ -546,6 +546,12 @@ const hojeISO = new Date().toISOString().slice(0,10);
     const seq = String(count+1).padStart(2,'0');
     return `${seq}${codTurno}${dataCurta}`;
   };
+
+  // V75.2 - Documentos de VIATURAS (folhas de papel): so aparecem quando o ramo e Venda de Viaturas e Acessorios.
+  const ramoViaturas = String((lojaLogada as any)?.ramo||'').toLowerCase().includes('viatura');
+  const [docVCliente, setDocVCliente] = useState({nome:'', morada:'', email:'', nuit:'', tel:'', fax:''});
+  const [docVViatura, setDocVViatura] = useState({marca:'', chacim:'', motor:'', modelo:'', cor:'', combustivel:'', cilindrada:'', capacidade:'', origem:''});
+  const [docVExtra, setDocVExtra] = useState({validadeDias:'7', prazoEntrega:'', condPagamento:'', guiaRemessa:'', requisicao:'', extenso:'', proveniente:'', formaPagamento:'Em numerario', chequeNum:'', contaBanco:'', nib:''});
   // V75.1 - COTAÇÃO + RECIBO: usam o mesmo carrinho do Faturar (produtosFat, cliente, totais). NAO baixam stock, NAO gravam no Supabase. So geram PDF para baixar / WhatsApp.
   const gerarDocCotacaoRecibo = (tipo:'COTAÇÃO'|'RECIBO') => {
     if(produtosFat.length===0){ alert('Adicione produtos primeiro'); return; }
@@ -575,6 +581,52 @@ const hojeISO = new Date().toISOString().slice(0,10);
     const numBruto = String(telFat||'').replace(/\D/g,''); const num = numBruto.length===9 ? '258'+numBruto : numBruto;
     if(num){ window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(linhas.join('\n')), '_blank'); }
     alert(tipo + ' ' + numeroDoc + ' gerada! PDF baixado' + (num ? ' + WhatsApp aberto' : '') + '. Stock NAO foi alterado.');
+  };
+
+
+  // V75.2 - COTAÇÃO VIATURA / RECIBO VIATURA, iguais as folhas de papel. NAO baixam stock, NAO gravam no Supabase.
+  const gerarDocViatura = (tipo:'COTAÇÃO'|'RECIBO') => {
+    if(produtosFat.length===0){ alert('Adicione a viatura / produto primeiro'); return; }
+    const numeroDoc = gerarNumeroFatura(caixaTurno);
+    const dataHoje = new Date().toLocaleDateString('pt-MZ');
+    const cli = {...docVCliente, nome: docVCliente.nome||nomeFat||'Cliente', nuit: docVCliente.nuit||nuitFat||'', tel: docVCliente.tel||telFat||''};
+    const sub = subtotalFat; const iva = ivaVal; const tot = totalFat;
+    const linhas:string[] = [];
+    linhas.push(String((lojaLogada as any)?.nome_loja||(lojaLogada as any)?.nomeLoja||'') + ' - NUIT: ' + String((lojaLogada as any)?.nuit||'-') + ' - Tel: ' + String((lojaLogada as any)?.username||''));
+    linhas.push(String((lojaLogada as any)?.endereco||'') + ' - ' + String((lojaLogada as any)?.cidade||''));
+    linhas.push('');
+    linhas.push(tipo + ' No: ' + numeroDoc + ' - Data: ' + dataHoje);
+    linhas.push('CLIENTE');
+    linhas.push('Nome: ' + cli.nome); linhas.push('Morada: ' + (cli.morada||'-')); linhas.push('E-mail: ' + (cli.email||'-'));
+    linhas.push('NUIT: ' + (cli.nuit||'-')); linhas.push('Tel.: ' + (cli.tel||'-')); linhas.push('Fax: ' + (cli.fax||'-'));
+    linhas.push('');
+    linhas.push('VIATURA');
+    linhas.push('Marca: ' + (docVViatura.marca||'-')); linhas.push('Chacim: ' + (docVViatura.chacim||'-')); linhas.push('N do Motor: ' + (docVViatura.motor||'-'));
+    linhas.push('Modelo: ' + (docVViatura.modelo||'-')); linhas.push('Cor: ' + (docVViatura.cor||'-')); linhas.push('Combustivel: ' + (docVViatura.combustivel||'-'));
+    linhas.push('Cilindrada: ' + (docVViatura.cilindrada||'-')); linhas.push('Capacidade: ' + (docVViatura.capacidade||'-')); linhas.push('Origem: ' + (docVViatura.origem||'-'));
+    linhas.push('');
+    if(tipo==='COTAÇÃO'){
+      linhas.push('PRECO');
+      linhas.push('Sub - Total: ' + sub.toFixed(0) + ' MT');
+      linhas.push('IVA 16%: ' + iva.toFixed(0) + ' MT');
+      linhas.push('Total: ' + tot.toFixed(0) + ' MT');
+      linhas.push('Validade da Cotacao: ' + (docVExtra.validadeDias||'7') + ' dias');
+      linhas.push('Prazo de Entrega: ' + (docVExtra.prazoEntrega||'-'));
+      linhas.push('Condicoes de pagamento: ' + (docVExtra.condPagamento||'-') + ' %');
+      linhas.push('GUIA DE REMESSA No: ' + (docVExtra.guiaRemessa||'-') + ' - REQUISICAO No: ' + (docVExtra.requisicao||'-'));
+      linhas.push('Extenso: ' + (docVExtra.extenso||'-'));
+    } else {
+      linhas.push('Recebemos de ' + cli.nome + ' a quantia de ' + tot.toFixed(0) + ' MT');
+      linhas.push('Extenso: ' + (docVExtra.extenso||'-'));
+      linhas.push('Proveniente de: ' + (docVExtra.proveniente||'-'));
+      linhas.push('Forma de pagamento: ' + docVExtra.formaPagamento + (docVExtra.formaPagamento==='Cheque' ? ' - Cheque n.: ' + docVExtra.chequeNum : ''));
+      linhas.push('Conta Bancaria: ' + (docVExtra.contaBanco||'-') + ' - NIB: ' + (docVExtra.nib||'-'));
+      linhas.push('de que passamos o presente recibo.');
+    }
+    linhas.push(''); linhas.push('(Assinatura e Carimbo) ______________________');
+    const b = criarPdfBlob(tipo + ' VIATURA ' + numeroDoc + ' - ' + cli.nome, linhas);
+    const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href=u; a.download = tipo + ' VIATURA ' + numeroDoc + ' - ' + cli.nome + '.pdf'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(u), 2000);
+    alert(tipo + ' VIATURA ' + numeroDoc + ' gerada! PDF baixado. Stock NAO foi alterado.');
   };
 
   // PDF VERDADEIRO - sem biblioteca, gera PDF real .pdf (nao HTML)
@@ -1140,9 +1192,56 @@ const hojeISO = new Date().toISOString().slice(0,10);
                     <button disabled={salvandoPago} onClick={()=>salvarFaturaDuplaFuncao(false)} className="flex-1 h-10 bg-[#16a34a] text-white rounded-[8px] text-[9px] font-black disabled:opacity-60">{salvandoPago?'A gerar fatura... espera':(isMobile?`WhatsApp - PAGO - TOTAL ${totalFat.toFixed(0)} MT`:`Enviar via WhatsApp para ${telFat||'+258 84 123 4567'} - ${produtosFat.length} itens - Baixa Stock Auto - PAGO - TOTAL ${totalFat.toFixed(0)} MT IVA ${ivaTipo}%`)}</button>
                     <button disabled={salvandoDivida} onClick={()=>salvarFaturaDuplaFuncao(true)} className="px-4 h-10 bg-[#facc15] border-2 border-black text-black rounded-[8px] text-[8px] font-black disabled:opacity-60">{salvandoDivida?'A gerar...':'DIVIDAS - FIADO - '+produtosFat.length+' itens'}</button>
                   </div>
+                  {ramoViaturas && (
+                    <div className="mt-3 border-2 border-[#1e3a8a] rounded-[10px] p-3 bg-blue-50">
+                      <div className="font-black text-[11px] text-[#1e3a8a]">COTAÇÃO / RECIBO DE VIATURA - preencher como na folha de papel</div>
+                      <div className="mt-2 font-bold text-[10px]">CLIENTE</div>
+                      <div className="grid grid-cols-2 gap-2 mt-1">
+                        <input value={docVCliente.nome} onChange={e=>setDocVCliente({...docVCliente, nome:e.target.value})} placeholder="Nome do cliente" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVCliente.nuit} onChange={e=>setDocVCliente({...docVCliente, nuit:e.target.value})} placeholder="NUIT do cliente" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVCliente.morada} onChange={e=>setDocVCliente({...docVCliente, morada:e.target.value})} placeholder="Morada" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVCliente.tel} onChange={e=>setDocVCliente({...docVCliente, tel:e.target.value})} placeholder="Tel." className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVCliente.email} onChange={e=>setDocVCliente({...docVCliente, email:e.target.value})} placeholder="E-mail" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVCliente.fax} onChange={e=>setDocVCliente({...docVCliente, fax:e.target.value})} placeholder="Fax" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                      </div>
+                      <div className="mt-3 font-bold text-[10px]">VIATURA</div>
+                      <div className="grid grid-cols-2 gap-2 mt-1">
+                        <input value={docVViatura.marca} onChange={e=>setDocVViatura({...docVViatura, marca:e.target.value})} placeholder="Marca" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVViatura.chacim} onChange={e=>setDocVViatura({...docVViatura, chacim:e.target.value})} placeholder="Chacim" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVViatura.motor} onChange={e=>setDocVViatura({...docVViatura, motor:e.target.value})} placeholder="N do Motor" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVViatura.modelo} onChange={e=>setDocVViatura({...docVViatura, modelo:e.target.value})} placeholder="Modelo" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVViatura.cor} onChange={e=>setDocVViatura({...docVViatura, cor:e.target.value})} placeholder="Cor" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVViatura.combustivel} onChange={e=>setDocVViatura({...docVViatura, combustivel:e.target.value})} placeholder="Combustivel" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVViatura.cilindrada} onChange={e=>setDocVViatura({...docVViatura, cilindrada:e.target.value})} placeholder="Cilindrada" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVViatura.capacidade} onChange={e=>setDocVViatura({...docVViatura, capacidade:e.target.value})} placeholder="Capacidade" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVViatura.origem} onChange={e=>setDocVViatura({...docVViatura, origem:e.target.value})} placeholder="Origem" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                      </div>
+                      <button onClick={()=>{ const p:any = produtosFat[0]; if(p) setDocVViatura({...docVViatura, marca: docVViatura.marca||String(p.nome||'').split(' ')[0], modelo: docVViatura.modelo||String(p.nome||'')}); }} className="mt-2 w-full bg-white border border-[#1e3a8a] text-[#1e3a8a] rounded-full py-1 text-[9px] font-bold">Usar nome do 1o produto do carrinho como Marca / Modelo</button>
+                      <div className="mt-3 font-bold text-[10px]">PREÇO / PAGAMENTO</div>
+                      <div className="grid grid-cols-2 gap-2 mt-1">
+                        <input value={docVExtra.validadeDias} onChange={e=>setDocVExtra({...docVExtra, validadeDias:e.target.value})} placeholder="Validade da Cotacao (dias)" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVExtra.prazoEntrega} onChange={e=>setDocVExtra({...docVExtra, prazoEntrega:e.target.value})} placeholder="Prazo de Entrega" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVExtra.condPagamento} onChange={e=>setDocVExtra({...docVExtra, condPagamento:e.target.value})} placeholder="Condicoes de pagamento %" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVExtra.extenso} onChange={e=>setDocVExtra({...docVExtra, extenso:e.target.value})} placeholder="Valor por extenso" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVExtra.guiaRemessa} onChange={e=>setDocVExtra({...docVExtra, guiaRemessa:e.target.value})} placeholder="Guia de Remessa No" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVExtra.requisicao} onChange={e=>setDocVExtra({...docVExtra, requisicao:e.target.value})} placeholder="Requisicao No" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVExtra.proveniente} onChange={e=>setDocVExtra({...docVExtra, proveniente:e.target.value})} placeholder="Recibo - Proveniente de" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <select value={docVExtra.formaPagamento} onChange={e=>setDocVExtra({...docVExtra, formaPagamento:e.target.value})} className="border rounded px-2 py-1 text-[10px] bg-white"><option>Em numerario</option><option>Cheque</option><option>Banco</option></select>
+                        <input value={docVExtra.chequeNum} onChange={e=>setDocVExtra({...docVExtra, chequeNum:e.target.value})} placeholder="Cheque n." className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVExtra.contaBanco} onChange={e=>setDocVExtra({...docVExtra, contaBanco:e.target.value})} placeholder="Conta Bancaria" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVExtra.nib} onChange={e=>setDocVExtra({...docVExtra, nib:e.target.value})} placeholder="NIB" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                      </div>
+                      <div className="mt-2 text-[9px] font-bold">Sub-Total: {subtotalFat.toFixed(0)} MT - IVA: {ivaVal.toFixed(0)} MT - Total: {totalFat.toFixed(0)} MT (vem do carrinho)</div>
+                    </div>
+                  )}
                   <div className="mt-2 flex gap-2">
-                    <button onClick={()=>gerarDocCotacaoRecibo('COTAÇÃO')} className="flex-1 h-10 bg-[#1e3a8a] text-white rounded-[8px] text-[9px] font-black">COTAÇÃO - PDF - {produtosFat.length} itens - TOTAL {totalFat.toFixed(0)} MT</button>
-                    <button onClick={()=>gerarDocCotacaoRecibo('RECIBO')} className="flex-1 h-10 bg-white border-2 border-black text-black rounded-[8px] text-[9px] font-black">RECIBO - PDF - {produtosFat.length} itens - TOTAL {totalFat.toFixed(0)} MT</button>
+                    {ramoViaturas ? (<>
+                      <button onClick={()=>gerarDocViatura('COTAÇÃO')} className="flex-1 h-10 bg-[#1e3a8a] text-white rounded-[8px] text-[9px] font-black">COTAÇÃO VIATURA - PDF - TOTAL {totalFat.toFixed(0)} MT</button>
+                      <button onClick={()=>gerarDocViatura('RECIBO')} className="flex-1 h-10 bg-white border-2 border-black text-black rounded-[8px] text-[9px] font-black">RECIBO VIATURA - PDF - TOTAL {totalFat.toFixed(0)} MT</button>
+                    </>) : (<>
+                      <button onClick={()=>gerarDocCotacaoRecibo('COTAÇÃO')} className="flex-1 h-10 bg-[#1e3a8a] text-white rounded-[8px] text-[9px] font-black">COTAÇÃO - PDF - {produtosFat.length} itens - TOTAL {totalFat.toFixed(0)} MT</button>
+                      <button onClick={()=>gerarDocCotacaoRecibo('RECIBO')} className="flex-1 h-10 bg-white border-2 border-black text-black rounded-[8px] text-[9px] font-black">RECIBO - PDF - {produtosFat.length} itens - TOTAL {totalFat.toFixed(0)} MT</button>
+                    </>)}
                   </div>
                   <div className="mt-2 text-[6px] text-gray-500">{isMobile?'PDF baixa automatico + WhatsApp direto':'Dupla funcao: PDF baixa automatico com nome Fatura DD-MM-AAAA - Nome - PAGO/DIVIDA + WhatsApp direto - Numero fatura por data dia de hoje'}</div>
                 </div>
