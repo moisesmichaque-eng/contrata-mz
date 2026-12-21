@@ -1,3 +1,4 @@
+// VenderReal.tsx - V82 = V81 + botao Preenchimento automatico a serio: vai ao Supabase buscar a viatura toda (produto_id, codigo, marca+modelo) e preenche todos os campos; se nao existir registo, avisa em vez de fingir.
 // VenderReal.tsx - V81 = V80 + preenchimento automatico ao SELECIONAR produto outra vez a funcionar: cada produto novo no carrinho preenche de novo (antes so preenchia se marca estivesse vazia), busca viatura_loja por produto_id directo no Supabase se nao estiver na lista.
 // VenderReal.tsx - V80 = V79 + correcao parenteses a mais na condicao do gerarDocViatura que fazia falhar o build.
 // VenderReal.tsx - V79 = V78 + CORRECAO botoes documentos viatura (fv/dv referenciavam-se a si proprios, erro silencioso) + try/catch com alerta + PDF baixa e WhatsApp directo do cliente igual a factura.
@@ -588,6 +589,26 @@ const hojeISO = new Date().toISOString().slice(0,10);
     setDocVViatura({marca:v.marca||'', chacim:v.chacim||'', motor:v.motor||'', modelo:[v.modelo,v.ano].filter(Boolean).join(' '), cor:v.cor||'', combustivel:v.combustivel||'', cilindrada:v.cilindrada||'', capacidade:v.capacidade||'', origem:v.origem||''});
     setDocVExtra((x:any)=>({...x, proveniente:x.proveniente||('Venda de '+(v.tipo||'viatura')+' '+[v.marca,v.modelo,v.ano,v.matricula].filter(Boolean).join(' '))}));
   };
+  // Busca a viatura TODA no Supabase a partir do produto selecionado e preenche o documento
+  const buscarPreencherViaturaCompleta = async (p:any, avisar:boolean) => {
+    setDocVCliente((cli:any)=>({...cli, nome:nomeFat||cli.nome||'', tel:telFat||cli.tel||'', nuit:nuitFat||cli.nuit||''}));
+    if(!p){ if(avisar) alert('Seleciona primeiro a viatura no Faturar, depois clica neste botao.'); return false; }
+    const partes = String(p.nome||'').trim().split(/\s+/).filter(Boolean);
+    const tipoConhecido = ['carro','mota','motocicleta','camioneta','autocarro','viatura'].includes((partes[0]||'').toLowerCase());
+    const marcaNome = tipoConhecido?partes[1]||'':partes[0]||'';
+    const modeloNome = partes.slice(tipoConhecido?2:1).join(' ');
+    let v:any = null;
+    try{
+      let q:any = await supabase.from('viaturas_loja').select('*').eq('produto_id', String(p.id)).maybeSingle();
+      v = q.data || null;
+      if(!v && p.codigo){ q = await supabase.from('viaturas_loja').select('*').eq('codigo', String(p.codigo)).maybeSingle(); v = q.data || null; }
+      if(!v && marcaNome){ q = await supabase.from('viaturas_loja').select('*').ilike('marca', marcaNome); const lista:any[] = q.data||[]; v = lista.find((x:any)=> String(p.nome||'').toLowerCase().includes(String(x.modelo||'').toLowerCase()) && x.modelo) || (lista.length===1?lista[0]:null); }
+    }catch(e){}
+    if(v){ preencherDocViaturaAutomatico(v); if(avisar) alert('Preenchido automaticamente: '+[v.tipo,v.marca,v.modelo,v.ano,v.matricula].filter(Boolean).join(' ')+' — chassi, motor, cor, combustivel, cilindrada, capacidade e origem vieram do registo da viatura.'); return true; }
+    setDocVViatura({marca:marcaNome, chacim:'', motor:'', modelo:modeloNome, cor:'', combustivel:'', cilindrada:'', capacidade:'', origem:''});
+    if(avisar) alert('Esta viatura ainda NAO esta registada em viaturas_loja. So existe como produto com o nome "'+String(p.nome||'')+'", por isso so consigo preencher marca e modelo.\n\nPara preencher tudo automaticamente, regista a viatura uma vez em Produtos, no formulario da viatura (marca, modelo, ano, matricula, chassi, motor, cor, combustivel, cilindrada, capacidade, origem, localizacao e 6 fotos), guarda, seleciona esse produto no Faturar e clica outra vez neste botao.');
+    return false;
+  };
   const [ultimoProdutoDoc, setUltimoProdutoDoc] = useState('');
   // AUTOMATICO: ao SELECIONAR o produto, preenche logo o documento. Produto novo = preenche de novo.
   useEffect(()=>{
@@ -610,7 +631,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
     if(match){ preencherDocViaturaAutomatico(match); return; }
     preencherDoNome();
     // Se a viatura guardada nao estava na lista (conta_id diferente), busca directo pelo produto
-    (async()=>{ try{ const q:any = await supabase.from('viaturas_loja').select('*').eq('produto_id', String(p.id)).maybeSingle(); if(q.data) preencherDocViaturaAutomatico(q.data); }catch(e){} })();
+    buscarPreencherViaturaCompleta(p, false);
   },[ramoViaturas, produtosFat, viaturasLoja, nomeFat, telFat, nuitFat, ultimoProdutoDoc]);
   // AUTOMATICO: valor por extenso segue o total do carrinho/preco
   useEffect(()=>{
@@ -1411,7 +1432,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
                         <input value={docVViatura.capacidade} onChange={e=>setDocVViatura({...docVViatura, capacidade:e.target.value})} placeholder="Capacidade" className="border rounded px-2 py-1 text-[10px] bg-white" />
                         <input value={docVViatura.origem} onChange={e=>setDocVViatura({...docVViatura, origem:e.target.value})} placeholder="Origem" className="border rounded px-2 py-1 text-[10px] bg-white" />
                       </div>
-                      <button onClick={()=>{ const p:any = produtosFat[0]; if(p) setDocVViatura({...docVViatura, marca: docVViatura.marca||String(p.nome||'').split(' ')[0], modelo: docVViatura.modelo||String(p.nome||'')}); }} className="mt-2 w-full bg-white border border-[#1e3a8a] text-[#1e3a8a] rounded-full py-1 text-[9px] font-bold">Preenchimento automatico: viatura e cliente vem do registo e do Faturar</button>
+                      <button onClick={()=>buscarPreencherViaturaCompleta(produtosFat[produtosFat.length-1], true)} className="mt-2 w-full bg-white border border-[#1e3a8a] text-[#1e3a8a] rounded-full py-1 text-[9px] font-bold">Preenchimento automatico: viatura e cliente vem do registo e do Faturar</button>
                       <div className="mt-3 font-bold text-[10px]">PREÇO / PAGAMENTO</div>
                       <div className="grid grid-cols-2 gap-2 mt-1">
                         <input value={docVExtra.validadeDias} onChange={e=>setDocVExtra({...docVExtra, validadeDias:e.target.value})} placeholder="Validade da Cotacao (dias)" className="border rounded px-2 py-1 text-[10px] bg-white" />
