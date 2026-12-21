@@ -1,3 +1,4 @@
+// VenderReal.tsx - V76 = V75.2 + PROTOTIPO VIATURAS APROVADO: ramo Venda de Viaturas e Acessorios abre registo de viatura como produto da loja (stock loja=1, armazem=0, 6 fotos, localizacao) + Cotacao/Factura/Guia de Entrega/Recibo com logo da loja. Outros ramos sem mexer.
 // VenderReal.tsx - V75.2 = V75 + COTAÇÃO VIATURA + RECIBO VIATURA (folhas de papel) quando o ramo e Venda de Viaturas e Acessorios; outros ramos ficam com COTAÇÃO + RECIBO genericos (sem mexer no resto): conta de telefone ja nao bloqueia | botao desbloquear como dono (1) tira palavra IA -> Forma Automática | (2) Vendas Offline ja nao estica os botoes em barras | (3) Menu lateral esquerdo com todos os botoes for function minha_loja: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
 // VenderReal.tsx - V51 = V50 + envia email ao criar/reparar conta (a tabela 'lojas' exige email).
 
@@ -130,7 +131,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
   const [novoFunc, setNovoFunc] = useState({nome:'', tel:'', password:'', cargo:'Vendedor Caixa'});
 
   // V31 - RAMOS COMPLETOS + FORMA AUTOMÁTICA CRIAR PRODUTOS COM REVISAO: nada entra com stock inventado.
-  const RAMOS_ATIVIDADE = ['Ferragem e Material de Construcao','Mercearia e Mini Mercado','Boutique e Vestuario','Farmacia','Restaurante e Take Away','Padaria e Pastelaria','Talhao e Bebidas','Papelaria e Livraria','Cosmetica e Beleza','Eletronica e Telemoveis','Informatica e Acessorios','Eletrodomesticos','Auto Pecas e Oficina','Lubrificantes e Baterias','Agropecuaria e Racoes','Sementes e Fertilizantes','Material Escolar','Brinquedos','Moveis e Decoracao','Material Eletrico','Canalizacao e Hidraulica','Tintas e Vernizes','Vidros e Aluminio','Carpintaria e Marcenaria','Serralharia','Grafica e Impressao','Foto e Video','Florista e Presentes','Ourivesaria e Bijuteria','Otica','Clinica e Saude','Ginasio e Desporto','Pet Shop','Lava Jato e Car Wash','Salao de Beleza e Barbeiro','Cabeleireiro','Confeitaria','Cafe e Bar','Lanchonete','Acougue e Talho','Peixaria','Frutaria e Legumes','Armazem e Atacado','Distribuidora','Ferragem e Ferramentas','Construcao Civil','Outro'];
+  const RAMOS_ATIVIDADE = ['Ferragem e Material de Construcao','Mercearia e Mini Mercado','Boutique e Vestuario','Farmacia','Restaurante e Take Away','Padaria e Pastelaria','Talhao e Bebidas','Papelaria e Livraria','Cosmetica e Beleza','Eletronica e Telemoveis','Informatica e Acessorios','Eletrodomesticos','Auto Pecas e Oficina','Lubrificantes e Baterias','Agropecuaria e Racoes','Sementes e Fertilizantes','Material Escolar','Brinquedos','Moveis e Decoracao','Material Eletrico','Canalizacao e Hidraulica','Tintas e Vernizes','Vidros e Aluminio','Carpintaria e Marcenaria','Serralharia','Grafica e Impressao','Foto e Video','Florista e Presentes','Ourivesaria e Bijuteria','Otica','Clinica e Saude','Ginasio e Desporto','Pet Shop','Lava Jato e Car Wash','Salao de Beleza e Barbeiro','Cabeleireiro','Confeitaria','Cafe e Bar','Lanchonete','Acougue e Talho','Peixaria','Frutaria e Legumes','Armazem e Atacado','Distribuidora','Ferragem e Ferramentas','Construcao Civil','Venda de Viaturas e Acessorios','Outro'];
   const CATALOGO_IA:any = {
     'Ferragem e Material de Construcao': ['Cimento 50kg','Cimento 25kg','Varao 6mm 6m','Varao 8mm 6m','Varao 10mm 6m','Varao 12mm 6m','Varao 16mm 6m','Arame Recozido 1kg','Arame Farpado 500m','Prego 2 polegadas 1kg','Prego 3 polegadas 1kg','Prego 4 polegadas 1kg','Chapa Zinco 2m','Chapa Zinco 3m','Chapa Ondulada 2m','Tubo PVC 50mm','Tubo PVC 75mm','Tubo PVC 110mm','Tubo Galvanizado 1/2','Tubo Galvanizado 3/4','Bloco 15cm','Bloco 20cm','Tijolo 15cm','Areia 1m3','Brita 1m3','Cal Hidratada 20kg','Tinta Branca 5L','Tinta Branca 20L','Tinta Cor 5L','Massa Corrida 20kg','Lixa 80','Lixa 120','Fechadura Porta','Dobradica 3 polegadas','Cadeado 40mm','Cadeado 50mm','Parafuso 4x40 100un','Bucha 8mm 100un','Serra Manual','Martelo','Chave de Fenda','Alicate Universal','Trena 5m','Balde 20L','Pa','Enxada','Carro de Mao','Escada 6m','Mangueira 20m'],
     'Mercearia e Mini Mercado': ['Arroz 10kg','Arroz 25kg','Arroz 5kg','Feijao 1kg','Feijao 5kg','Acuar 1kg','Acuar 5kg','Farinha 1kg','Farinha 5kg','Oleo 1L','Oleo 5L','Sal 1kg','Massa Espaguete 500g','Massa Macarrao 500g','Leite em Po 400g','Leite UHT 1L','Cha 100g','Cafe 250g','Bolacha Maria','Bolacha Agua e Sal','Chocolate 100g','Sumo 1L','Refrigerante 500ml','Refrigerante 1L','Agua 500ml','Agua 5L','Cerveja 330ml','Vinho 750ml','Conserva Atum','Conserva Sardinha','Milho 1kg','Ervilha 400g','Tomate Pelado 400g','Ketchup 500g','Maionese 500g','Mostarda 300g','Vinagre 750ml','Pimenta 100g','Alho 500g','Cebola 1kg','Batata 1kg','Sabao em Po 1kg','Sabao em Barra','Detergente 1L','Lixivia 1L','Papel Higienico 4 rolos','Fralda M 20un','Fralda G 20un','Pasta de Dentes','Sabonete','Shampoo 400ml'],
@@ -552,6 +553,36 @@ const hojeISO = new Date().toISOString().slice(0,10);
   const [docVCliente, setDocVCliente] = useState({nome:'', morada:'', email:'', nuit:'', tel:'', fax:''});
   const [docVViatura, setDocVViatura] = useState({marca:'', chacim:'', motor:'', modelo:'', cor:'', combustivel:'', cilindrada:'', capacidade:'', origem:''});
   const [docVExtra, setDocVExtra] = useState({validadeDias:'7', prazoEntrega:'', condPagamento:'', guiaRemessa:'', requisicao:'', extenso:'', proveniente:'', formaPagamento:'Em numerario', chequeNum:'', contaBanco:'', nib:''});
+  // V76 - Registo de viatura como produto da loja (prototipo aprovado)
+  const FOTOS_VIATURA = ['Frente','Traseira','Lado esquerdo','Lado direito','Interior','Motor / Painel'];
+  const [formViatura, setFormViatura] = useState({tipo:'Carro', marca:'', modelo:'', ano:'', matricula:'', chacim:'', motor:'', cor:'', combustivel:'Gasolina', caixa:'Manual', quilometragem:'', cilindrada:'', capacidade:'', origem:'', estado:'Usado', preco:'', negociavel:'Sim', provincia:'', distrito:'', bairro:'', parque:'', referencia:'', contacto:'', descricao:''});
+  const [fotosViatura, setFotosViatura] = useState<string[]>(['','','','','','']);
+  const [salvandoViatura, setSalvandoViatura] = useState(false);
+  const lerFotoViatura = (idx:number, file:any) => { if(!file) return; const r=new FileReader(); r.onload=()=>{ const img=new Image(); img.onload=()=>{ const cv=document.createElement('canvas'); const max=900; const esc=Math.min(1, max/Math.max(img.naturalWidth||max, img.naturalHeight||max)); cv.width=Math.round((img.naturalWidth||max)*esc); cv.height=Math.round((img.naturalHeight||max)*esc); const ctx=cv.getContext('2d'); if(ctx){ ctx.drawImage(img,0,0,cv.width,cv.height); const url=cv.toDataURL('image/jpeg',0.72); setFotosViatura(prev=>prev.map((f,i)=>i===idx?url:f)); } }; img.src=String(r.result||''); }; r.readAsDataURL(file); };
+  const guardarViaturaProduto = async () => {
+    if(!formViatura.marca.trim() || !formViatura.modelo.trim()){ alert('Escreve Marca e Modelo da viatura.'); return; }
+    if(!(parseFloat(formViatura.preco)>0)){ alert('Escreve o Preco de venda da viatura.'); return; }
+    if(!formViatura.provincia.trim() || !formViatura.distrito.trim() || !formViatura.bairro.trim()){ alert('Escreve a Localizacao da viatura: Provincia, Distrito/Cidade e Bairro.'); return; }
+    const fotos = fotosViatura.filter(Boolean);
+    if(fotos.length<6){ alert('Carrega as 6 fotos da viatura: Frente, Traseira, Lado esquerdo, Lado direito, Interior e Motor/Painel. Faltam '+(6-fotos.length)+'.'); return; }
+    setSalvandoViatura(true);
+    try{
+      const codigo = 'VIA-' + Date.now().toString().slice(-8);
+      const nome = [formViatura.tipo, formViatura.marca, formViatura.modelo, formViatura.ano].filter(Boolean).join(' ');
+      const localizacao = [formViatura.parque, formViatura.bairro, formViatura.distrito, formViatura.provincia, formViatura.referencia].filter(Boolean).join(' - ');
+      const base:any = { conta_id: lojaLogada.conta_id, codigo, nome, cat:'Venda de Viaturas e Acessorios', preco: parseFloat(formViatura.preco)||0, stock_armazem:0, stock_loja:1, stock_inicial_armazem:0, stock_inicial_loja:1, entrada:0, saida:0, recepcao:0, venda_hoje:0, armazem:'Loja - Viaturas', marca: formViatura.marca };
+      let r:any = await supabase.from('produtos_loja').insert([{...base, imagem:fotos[0]}]).select().single();
+      if(r.error && /could not find.*column|schema cache/i.test(r.error.message||'')) r = await supabase.from('produtos_loja').insert([base]).select().single();
+      if(r.error){ alert('Erro a guardar viatura: '+r.error.message); return; }
+      const detalhes = {...formViatura, codigo, localizacao, fotos, stock:1, semArmazem:true, loja:lojaLogada?.nome_loja||'', logo:perfilEdit.logoData||lojaLogada?.logoData||''};
+      try{ const chave='wezha_viaturas_loja_'+(lojaLogada?.conta_id||'geral'); const lista=JSON.parse(localStorage.getItem(chave)||'[]'); localStorage.setItem(chave, JSON.stringify([detalhes, ...lista])); }catch(e){}
+      setDocVViatura({marca:formViatura.marca, chacim:formViatura.chacim, motor:formViatura.motor, modelo:formViatura.modelo, cor:formViatura.cor, combustivel:formViatura.combustivel, cilindrada:formViatura.cilindrada, capacidade:formViatura.capacidade, origem:formViatura.origem});
+      alert('Viatura guardada como produto da loja: '+nome+' - Stock 1 unidade unica, sem armazem. Ja podes Associar a Encontrar e emitir Cotacao, Factura, Guia de Entrega ou Recibo no Faturar.');
+      setFormViatura({tipo:'Carro', marca:'', modelo:'', ano:'', matricula:'', chacim:'', motor:'', cor:'', combustivel:'Gasolina', caixa:'Manual', quilometragem:'', cilindrada:'', capacidade:'', origem:'', estado:'Usado', preco:'', negociavel:'Sim', provincia:'', distrito:'', bairro:'', parque:'', referencia:'', contacto:'', descricao:''});
+      setFotosViatura(['','','','','','']);
+      carregarTudo(lojaLogada.conta_id);
+    } finally { setSalvandoViatura(false); }
+  };
   // V75.1 - COTAÇÃO + RECIBO: usam o mesmo carrinho do Faturar (produtosFat, cliente, totais). NAO baixam stock, NAO gravam no Supabase. So geram PDF para baixar / WhatsApp.
   const gerarDocCotacaoRecibo = (tipo:'COTAÇÃO'|'RECIBO') => {
     if(produtosFat.length===0){ alert('Adicione produtos primeiro'); return; }
@@ -585,12 +616,12 @@ const hojeISO = new Date().toISOString().slice(0,10);
 
 
   // V75.2 - COTAÇÃO VIATURA / RECIBO VIATURA, iguais as folhas de papel. NAO baixam stock, NAO gravam no Supabase.
-  const gerarDocViatura = (tipo:'COTAÇÃO'|'RECIBO') => {
-    if(produtosFat.length===0){ alert('Adicione a viatura / produto primeiro'); return; }
+  const gerarDocViatura = (tipo:'COTAÇÃO'|'RECIBO'|'FACTURA'|'GUIA DE ENTREGA') => {
+    if(produtosFat.length===0 && !(parseFloat(formViatura.preco)>0)){ alert('Adicione a viatura / produto primeiro, ou preenche o preco no registo da viatura.'); return; }
     const numeroDoc = gerarNumeroFatura(caixaTurno);
     const dataHoje = new Date().toLocaleDateString('pt-MZ');
     const cli = {...docVCliente, nome: docVCliente.nome||nomeFat||'Cliente', nuit: docVCliente.nuit||nuitFat||'', tel: docVCliente.tel||telFat||''};
-    const sub = subtotalFat; const iva = ivaVal; const tot = totalFat;
+    const precoViatura = parseFloat(formViatura.preco)||0; const sub = produtosFat.length?subtotalFat:precoViatura; const iva = produtosFat.length?ivaVal:0; const tot = produtosFat.length?totalFat:precoViatura;
     const linhas:string[] = [];
     linhas.push(String((lojaLogada as any)?.nome_loja||(lojaLogada as any)?.nomeLoja||'') + ' - NUIT: ' + String((lojaLogada as any)?.nuit||'-') + ' - Tel: ' + String((lojaLogada as any)?.username||''));
     linhas.push(String((lojaLogada as any)?.endereco||'') + ' - ' + String((lojaLogada as any)?.cidade||''));
@@ -603,9 +634,11 @@ const hojeISO = new Date().toISOString().slice(0,10);
     linhas.push('VIATURA');
     linhas.push('Marca: ' + (docVViatura.marca||'-')); linhas.push('Chacim: ' + (docVViatura.chacim||'-')); linhas.push('N do Motor: ' + (docVViatura.motor||'-'));
     linhas.push('Modelo: ' + (docVViatura.modelo||'-')); linhas.push('Cor: ' + (docVViatura.cor||'-')); linhas.push('Combustivel: ' + (docVViatura.combustivel||'-'));
-    linhas.push('Cilindrada: ' + (docVViatura.cilindrada||'-')); linhas.push('Capacidade: ' + (docVViatura.capacidade||'-')); linhas.push('Origem: ' + (docVViatura.origem||'-'));
+    linhas.push('Cilindrada: ' + (docVViatura.cilindrada||formViatura.cilindrada||'-')); linhas.push('Capacidade: ' + (docVViatura.capacidade||formViatura.capacidade||'-')); linhas.push('Origem: ' + (docVViatura.origem||formViatura.origem||'-'));
+    linhas.push('Tipo: ' + formViatura.tipo + ' - Ano: ' + (formViatura.ano||'-') + ' - Matricula: ' + (formViatura.matricula||'-') + ' - Caixa: ' + formViatura.caixa + ' - Km: ' + (formViatura.quilometragem||'-'));
+    linhas.push('Localizacao da viatura: ' + ([formViatura.parque,formViatura.bairro,formViatura.distrito,formViatura.provincia,formViatura.referencia].filter(Boolean).join(' - ')||'-'));
     linhas.push('');
-    if(tipo==='COTAÇÃO'){
+    if(tipo==='COTAÇÃO' || tipo==='FACTURA' || tipo==='GUIA DE ENTREGA'){
       linhas.push('PRECO');
       linhas.push('Sub - Total: ' + sub.toFixed(0) + ' MT');
       linhas.push('IVA 16%: ' + iva.toFixed(0) + ' MT');
@@ -623,7 +656,8 @@ const hojeISO = new Date().toISOString().slice(0,10);
       linhas.push('Conta Bancaria: ' + (docVExtra.contaBanco||'-') + ' - NIB: ' + (docVExtra.nib||'-'));
       linhas.push('de que passamos o presente recibo.');
     }
-    linhas.push(''); linhas.push('(Assinatura e Carimbo) ______________________');
+    if(tipo==='GUIA DE ENTREGA'){ linhas.push(''); linhas.push('ENTREGA'); linhas.push('Quem entregou: ______________________  Quem recebeu: ' + cli.nome); linhas.push('Estado na entrega: ' + formViatura.estado + ' - Km na entrega: ' + (formViatura.quilometragem||'-')); linhas.push('Chaves entregues: ____  Documentos entregues: Livre-te / Titulo / Seguro'); }
+    linhas.push(''); linhas.push('Assinatura da loja: ______________________   Assinatura do cliente: ______________________'); linhas.push('(Assinatura e Carimbo)');
     const b = criarPdfBlob(tipo + ' VIATURA ' + numeroDoc + ' - ' + cli.nome, linhas);
     const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href=u; a.download = tipo + ' VIATURA ' + numeroDoc + ' - ' + cli.nome + '.pdf'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(u), 2000);
     alert(tipo + ' VIATURA ' + numeroDoc + ' gerada! PDF baixado. Stock NAO foi alterado.');
@@ -944,7 +978,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
   };
 
   const salvarPerfilLoja = async () => {
-    const update:any = { nome_loja: perfilEdit.nomeLoja, nuit: perfilEdit.nuit, provincia: perfilEdit.provincia, cidade: perfilEdit.distrito }; // V30 - dados gravam sempre; logo vai separado abaixo para nao travar se a coluna ainda nao existir
+    const update:any = { nome_loja: perfilEdit.nomeLoja, nuit: perfilEdit.nuit, provincia: perfilEdit.provincia, cidade: perfilEdit.distrito, ramo: perfilEdit.ramo, endereco: (perfilEdit as any).endereco||lojaLogada?.endereco||'' }; // V30 - dados gravam sempre; logo vai separado abaixo para nao travar se a coluna ainda nao existir
     if(perfilEdit.novaPassword){
       if(perfilEdit.novaPassword.length<6){ alert('A nova palavra-passe deve ter pelo menos 6 caracteres.'); return; }
       if(!profile?.email || !perfilEdit.password){ alert('Escreve a palavra-passe atual da conta Supabase.'); return; }
@@ -1194,7 +1228,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
                   </div>
                   {ramoViaturas && (
                     <div className="mt-3 border-2 border-[#1e3a8a] rounded-[10px] p-3 bg-blue-50">
-                      <div className="font-black text-[11px] text-[#1e3a8a]">COTAÇÃO / RECIBO DE VIATURA - preencher como na folha de papel</div>
+                      <div className="flex items-center gap-3">{(perfilEdit.logoData||lojaLogada?.logoData) ? <img src={perfilEdit.logoData||lojaLogada.logoData} className="w-12 h-12 rounded-full object-cover border" /> : <div className="w-12 h-12 rounded-full bg-[#1e3a8a] text-white flex items-center justify-center font-black">{String(lojaLogada?.nome_loja||'L').charAt(0)}</div>}<div><div className="font-black text-[12px]">{lojaLogada?.nome_loja}</div><div className="text-[9px] text-gray-600">NUIT: {lojaLogada?.nuit||'-'} - {lojaLogada?.endereco||''} - {lojaLogada?.cidade||''}</div><div className="font-black text-[11px] text-[#1e3a8a]">COTACAO / FACTURA / GUIA DE ENTREGA / RECIBO DE VIATURA</div></div></div>
                       <div className="mt-2 font-bold text-[10px]">CLIENTE</div>
                       <div className="grid grid-cols-2 gap-2 mt-1">
                         <input value={docVCliente.nome} onChange={e=>setDocVCliente({...docVCliente, nome:e.target.value})} placeholder="Nome do cliente" className="border rounded px-2 py-1 text-[10px] bg-white" />
@@ -1236,8 +1270,12 @@ const hojeISO = new Date().toISOString().slice(0,10);
                   )}
                   <div className="mt-2 flex gap-2">
                     {ramoViaturas ? (<>
-                      <button onClick={()=>gerarDocViatura('COTAÇÃO')} className="flex-1 h-10 bg-[#1e3a8a] text-white rounded-[8px] text-[9px] font-black">COTAÇÃO VIATURA - PDF - TOTAL {totalFat.toFixed(0)} MT</button>
-                      <button onClick={()=>gerarDocViatura('RECIBO')} className="flex-1 h-10 bg-white border-2 border-black text-black rounded-[8px] text-[9px] font-black">RECIBO VIATURA - PDF - TOTAL {totalFat.toFixed(0)} MT</button>
+                      <div className="grid grid-cols-2 gap-2 w-full">
+                        <button onClick={()=>gerarDocViatura('COTAÇÃO')} className="h-10 bg-[#1e3a8a] text-white rounded-[8px] text-[9px] font-black">COTACAO VIATURA - PDF</button>
+                        <button onClick={()=>gerarDocViatura('FACTURA')} className="h-10 bg-[#16a34a] text-white rounded-[8px] text-[9px] font-black">FACTURA VIATURA - PDF</button>
+                        <button onClick={()=>gerarDocViatura('GUIA DE ENTREGA')} className="h-10 bg-[#facc15] border-2 border-black text-black rounded-[8px] text-[9px] font-black">GUIA DE ENTREGA - PDF</button>
+                        <button onClick={()=>gerarDocViatura('RECIBO')} className="h-10 bg-white border-2 border-black text-black rounded-[8px] text-[9px] font-black">RECIBO VIATURA - PDF</button>
+                      </div>
                     </>) : (<>
                       <button onClick={()=>gerarDocCotacaoRecibo('COTAÇÃO')} className="flex-1 h-10 bg-[#1e3a8a] text-white rounded-[8px] text-[9px] font-black">COTAÇÃO - PDF - {produtosFat.length} itens - TOTAL {totalFat.toFixed(0)} MT</button>
                       <button onClick={()=>gerarDocCotacaoRecibo('RECIBO')} className="flex-1 h-10 bg-white border-2 border-black text-black rounded-[8px] text-[9px] font-black">RECIBO - PDF - {produtosFat.length} itens - TOTAL {totalFat.toFixed(0)} MT</button>
@@ -1252,6 +1290,25 @@ const hojeISO = new Date().toISOString().slice(0,10);
 
         {negocioTab==='stock' && (
           <div className="bg-white rounded-[10px] border p-4">
+            {ramoViaturas && (
+              <div className="mb-4 border-2 border-[#1e3a8a] rounded-[12px] p-4 bg-blue-50">
+                <div className="flex items-center gap-3">{(perfilEdit.logoData||lojaLogada?.logoData) ? <img src={perfilEdit.logoData||lojaLogada.logoData} className="w-12 h-12 rounded-full object-cover border" /> : <div className="w-12 h-12 rounded-full bg-[#1e3a8a] text-white flex items-center justify-center font-black">{String(lojaLogada?.nome_loja||'L').charAt(0)}</div>}<div><div className="font-black text-[13px] text-[#1e3a8a]">Registar Viatura como Produto da Loja</div><div className="text-[9px] text-gray-600">{lojaLogada?.nome_loja} - Venda de Viaturas e Acessorios - Stock 1 unidade unica, sem stock de armazem</div></div></div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
+                  {([['tipo','Tipo','select',['Carro','Motor','Motorizada','Camiao','Autocarro','Acessorio']],['marca','Marca'],['modelo','Modelo'],['ano','Ano'],['matricula','Matricula'],['chacim','Chassi / Chacim'],['motor','N do Motor'],['cor','Cor'],['combustivel','Combustivel','select',['Gasolina','Diesel','Hibrido','Electrico']],['caixa','Caixa','select',['Manual','Automatica']],['quilometragem','Quilometragem'],['cilindrada','Cilindrada'],['capacidade','Capacidade / Lugares'],['origem','Origem'],['estado','Estado','select',['Novo','Usado','Importado','Acidentado','Para pecas']],['preco','Preco de venda (MT)'],['negociavel','Negociavel','select',['Sim','Nao']],['contacto','Contacto para ver a viatura']] as any[]).map((c:any)=>(<div key={c[0]}><label className="text-[9px] font-black">{c[1]}</label>{c[2]==='select' ? <select value={(formViatura as any)[c[0]]} onChange={e=>setFormViatura({...formViatura,[c[0]]:e.target.value})} className="w-full border rounded px-2 py-2 text-[11px] bg-white">{c[3].map((o:string)=>(<option key={o}>{o}</option>))}</select> : <input value={(formViatura as any)[c[0]]} onChange={e=>setFormViatura({...formViatura,[c[0]]:e.target.value})} placeholder={c[1]} className="w-full border rounded px-2 py-2 text-[11px] bg-white" />}</div>))}
+                </div>
+                <div className="mt-3 font-black text-[11px] text-[#1e3a8a]">LOCALIZACAO DA VIATURA</div>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mt-1">
+                  {([['provincia','Provincia'],['distrito','Distrito / Cidade'],['bairro','Bairro'],['parque','Parque / Stand'],['referencia','Ponto de referencia']] as any[]).map((c:any)=>(<div key={c[0]}><label className="text-[9px] font-black">{c[1]}</label><input value={(formViatura as any)[c[0]]} onChange={e=>setFormViatura({...formViatura,[c[0]]:e.target.value})} placeholder={c[1]} className="w-full border rounded px-2 py-2 text-[11px] bg-white" /></div>))}
+                </div>
+                <textarea value={formViatura.descricao} onChange={e=>setFormViatura({...formViatura,descricao:e.target.value})} placeholder="Descricao e defeitos, se tiver" className="w-full border rounded px-2 py-2 text-[11px] bg-white mt-2" />
+                <div className="mt-3 font-black text-[11px] text-[#1e3a8a]">6 FOTOS DA VIATURA</div>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mt-1">
+                  {FOTOS_VIATURA.map((nomeFoto:string,idx:number)=>(<label key={nomeFoto} className="border-2 border-dashed border-[#1e3a8a] rounded-[10px] bg-white p-2 text-center cursor-pointer">{fotosViatura[idx] ? <img src={fotosViatura[idx]} className="w-full h-24 object-cover rounded" /> : <div className="h-24 flex items-center justify-center text-[22px]">📷</div>}<div className="text-[9px] font-black mt-1">{idx+1}. {nomeFoto}</div><input type="file" accept="image/*" className="hidden" onChange={e=>lerFotoViatura(idx,e.target.files?.[0])} /></label>))}
+                </div>
+                <button disabled={salvandoViatura} onClick={guardarViaturaProduto} className="w-full mt-3 bg-[#16a34a] text-white py-3 rounded-full text-[11px] font-black disabled:opacity-60">{salvandoViatura?'A guardar viatura...':'GUARDAR VIATURA NA LOJA - STOCK 1'}</button>
+                <div className="text-[8px] text-gray-600 mt-1">Depois de guardar, a viatura entra nos produtos da loja. Usa Associar a Encontrar para aparecer no ENCONTRAR. Cotacao, Factura, Guia de Entrega e Recibo estao no Faturar, com o logotipo da loja.</div>
+              </div>
+            )}
             <div className="font-black text-[11px]">TABELA COMPLETA 11 COLUNAS 06:10 FORCA DIFF - {filtrados.length} itens - Vermelho abaixo de 10 - Amarelo abaixo de 50 - STOCK DIARIO - FIFO - NEGOCIO - FIX</div>
             <div className="flex flex-wrap gap-2 mt-3 items-center"><input type="date" value={dataStockDiario} onChange={e=>setDataStockDiario(e.target.value)} className="border rounded-full px-3 py-1 text-[10px]" /><input value={filtroRapidoStock} onChange={e=>setFiltroRapidoStock(e.target.value)} placeholder="Filtro rápido" className="border rounded-full px-3 py-1 text-[9px] w-56" /><select value={armazemAtivo} onChange={e=>setArmazemAtivo(e.target.value)} className="border rounded-full px-2 py-1 text-[8px]"><option>Todos</option><option>Matola - Principal</option></select><button onClick={()=>setFiltroEstadoStock('Todos')} className={`px-3 py-1 rounded-full text-[8px] font-bold border ${filtroEstadoStock==='Todos'?'bg-black text-white':'bg-white'}`}>Todos</button><button onClick={()=>setFiltroEstadoStock('Vermelho')} className={`px-3 py-1 rounded-full text-[8px] font-bold border ${filtroEstadoStock==='Vermelho'?'bg-red-600 text-white':'bg-red-100 text-red-800'}`}>🔴 Abaixo de 10</button><button onClick={()=>setFiltroEstadoStock('Amarelo')} className={`px-3 py-1 rounded-full text-[8px] font-bold border ${filtroEstadoStock==='Amarelo'?'bg-yellow-400 text-black':'bg-yellow-100 text-yellow-900'}`}>🟡 10 a 49</button><button onClick={()=>setFiltroEstadoStock('Verde')} className={`px-3 py-1 rounded-full text-[8px] font-bold border ${filtroEstadoStock==='Verde'?'bg-green-600 text-white':'bg-green-100 text-green-800'}`}>🟢 50 ou mais</button></div>
             <div className="grid grid-cols-12 gap-3 mt-4">
@@ -1268,7 +1325,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
               <div className="space-y-3">
                 <div><label className="text-[10px] font-bold">NOME DA LOJA</label><input value={perfilEdit.nomeLoja} onChange={e=>setPerfilEdit({...perfilEdit, nomeLoja:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div>
                 <div className="grid grid-cols-2 gap-2"><div><label className="text-[10px] font-bold">NUIT</label><input value={perfilEdit.nuit} onChange={e=>setPerfilEdit({...perfilEdit, nuit:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div><label className="text-[10px] font-bold">PROVINCIA</label><input value={perfilEdit.provincia} onChange={e=>setPerfilEdit({...perfilEdit, provincia:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div></div>
-                <div className="grid grid-cols-2 gap-2"><div><label className="text-[10px] font-bold">DISTRITO</label><input value={perfilEdit.distrito} onChange={e=>setPerfilEdit({...perfilEdit, distrito:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div><label className="text-[10px] font-bold">RAMO</label><input value={perfilEdit.ramo} onChange={e=>setPerfilEdit({...perfilEdit, ramo:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div></div>
+                <div className="grid grid-cols-2 gap-2"><div><label className="text-[10px] font-bold">DISTRITO</label><input value={perfilEdit.distrito} onChange={e=>setPerfilEdit({...perfilEdit, distrito:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div><div><label className="text-[10px] font-bold">RAMO DE ACTIVIDADE</label><select value={perfilEdit.ramo} onChange={e=>setPerfilEdit({...perfilEdit, ramo:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px] bg-white"><option value="">Seleccionar ramo</option>{RAMOS_ATIVIDADE.map((r:string)=>(<option key={r} value={r}>{r}</option>))}</select>{String(perfilEdit.ramo||'').toLowerCase().includes('viatura') && <div className="mt-2 border-2 border-[#1e3a8a] bg-blue-50 rounded-[10px] p-3 text-[10px] font-bold text-[#1e3a8a]">Venda de Viaturas e Acessorios seleccionado. Salva o perfil e vai a Produtos / Stock para registar a viatura como produto da loja, com 6 fotos e localizacao.<button onClick={()=>setNegocioTab('stock')} className="mt-2 w-full bg-[#facc15] text-black border border-black rounded-full py-2 text-[10px] font-black">IR PARA PRODUTOS - REGISTAR VIATURA</button></div>}</div></div>
                 <div className="grid grid-cols-2 gap-2"><div><label className="text-[10px] font-bold">PASSWORD ATUAL</label><input type="password" value={perfilEdit.password} onChange={e=>setPerfilEdit({...perfilEdit, password:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="••••" /></div><div><label className="text-[10px] font-bold">NOVA PASSWORD</label><input type="password" value={perfilEdit.novaPassword} onChange={e=>setPerfilEdit({...perfilEdit, novaPassword:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nova" /></div></div>
                 <div><label className="text-[10px] font-bold">LOGOTIPO - Vai aparecer em facturas</label><input type="file" accept="image/*" onChange={e=>{ const file=e.target.files?.[0]; if(!file) return; const reader=new FileReader(); reader.onload=()=>setPerfilEdit({...perfilEdit, logoData: reader.result as any}); reader.readAsDataURL(file); }} className="w-full border rounded px-3 py-2 text-[11px] mt-1" />{perfilEdit.logoData && <img src={perfilEdit.logoData} className="w-16 h-16 mt-2 rounded border" />}</div>
                 <button onClick={salvarPerfilLoja} className="w-full bg-[#1e2f4a] text-white py-2.5 rounded-full text-[12px] font-bold">Salvar Perfil - 100% Supabase</button>
