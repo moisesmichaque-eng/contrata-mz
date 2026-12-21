@@ -1,3 +1,4 @@
+// VenderReal.tsx - V87 = V86 + FORMULARIO VIATURAS REFEITO sem repeticao: cliente (a) sobe para lugar dados comprador (b), viatura sobe para lugar produtos (2), preco/pagamento (M) sobe para lugar itens (N). Botao PRODUTOS passa a VIATURA e abre painel Minhas Viaturas; selecionar preenche tudo automatico. So em viaturas.
 // VenderReal.tsx - V86 = V85 + 4 botoes de documentos no menu (Cotacao, Factura, Guia de Entrega, Recibo): clicar abre o Facturar com o formulario desse documento, campos proprios de cada um, preenchimento automatico, botao gerar so desse documento.
 // VenderReal.tsx - V85 = V84 + menu viaturas so com 4 botoes: Painel, Facturar, Registo de Viaturas (formulario), Viaturas Registadas (lista VER/EDITAR). Saem Clientes, Caixa, Fechar, Relatorios nesse modo.
 // VenderReal.tsx - V84 = V83 + MENU DE VIATURAS: ao selecionar Venda de Viaturas e Acessorios o menu de cima muda logo (saem Vender, Vendas Offline, Stock, Fornecedores; ficam Painel, Facturar, Registo de Viaturas, Clientes, Caixa & Turnos), Registo de Viaturas mostra so formulario + viaturas registadas, sem tabela de stock. Menu lateral igual.
@@ -560,7 +561,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
 
   // V75.2 - Documentos de VIATURAS (folhas de papel): so aparecem quando o ramo e Venda de Viaturas e Acessorios.
   const ramoViaturas = String(perfilEdit.ramo || (lojaLogada as any)?.ramo || '').toLowerCase().includes('viatura');
-  const [tipoDocViatura, setTipoDocViatura] = useState<any>('');
+  const [tipoDocViatura, setTipoDocViatura] = useState<any>('COTAÇÃO');
   const [docVCliente, setDocVCliente] = useState({nome:'', morada:'', email:'', nuit:'', tel:'', fax:''});
   const [docVViatura, setDocVViatura] = useState({marca:'', chacim:'', motor:'', modelo:'', cor:'', combustivel:'', cilindrada:'', capacidade:'', origem:''});
   const [docVExtra, setDocVExtra] = useState({validadeDias:'7', prazoEntrega:'', condPagamento:'', guiaRemessa:'', requisicao:'', extenso:'', proveniente:'', formaPagamento:'Em numerario', chequeNum:'', contaBanco:'', nib:''});
@@ -618,6 +619,8 @@ const hojeISO = new Date().toISOString().slice(0,10);
     return false;
   };
   useEffect(()=>{ if(ramoViaturas && ['vender','vendas','fornecedores','clientes','caixa','fechar','relatorios'].includes(negocioTab)) setNegocioTab('painel'); },[ramoViaturas, negocioTab]);
+  const [mostrarMinhasViaturas, setMostrarMinhasViaturas] = useState(false);
+  const selecionarViaturaDoc = (v:any) => { preencherDocViaturaAutomatico(v); const nomeV=[v.tipo,v.marca,v.modelo,v.ano].filter(Boolean).join(' '); setProdutosFat([{id:String(v.produto_id||v.id), nome:nomeV, codigo:v.codigo||'', qtd:1, desc:0, preco:Number(v.preco||0), precoUnit:Number(v.preco||0)}]); setUltimoProdutoDoc(String(v.produto_id||v.id)+'|'+nomeV); setMostrarMinhasViaturas(false); };
   const abrirDocViatura = (tipo:any) => { setTipoDocViatura(tipo); setNegocioTab('faturar'); setMostrarMenu(false); const p:any = produtosFat[produtosFat.length-1]; if(p) buscarPreencherViaturaCompleta(p,false); setTimeout(()=>{ try{ document.getElementById('formulario-doc-viatura')?.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){} }, 350); };
   const [ultimoProdutoDoc, setUltimoProdutoDoc] = useState('');
   // AUTOMATICO: ao SELECIONAR o produto, preenche logo o documento. Produto novo = preenche de novo.
@@ -1374,6 +1377,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
                     <span className="text-[7px] bg-[#facc15] border px-2 py-1 rounded-full text-black">58/80 - Recibo</span>
                   </div>
                 </div>
+                {!ramoViaturas && (<>
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   <div className="bg-[#fffbeb] border border-[#fde68a] rounded-[10px] p-3">
                     <div className="text-[8px] font-black text-[#92400e] uppercase">CLIENTE - TELEFONE DINAMICO WHATSAPP</div>
@@ -1405,6 +1409,22 @@ const hojeISO = new Date().toISOString().slice(0,10);
                   </div>
                 </div>
                 </>)}
+                </>)}
+                {ramoViaturas && (
+                <div className="mt-3 bg-white border-2 border-[#1e3a8a] rounded-[10px] p-3">
+                  <div className="flex justify-between items-center gap-2"><div className="font-black text-[10px] text-[#1e3a8a]">VIATURA - seleciona a tua viatura e preenche tudo automatico</div><span className="text-[7px] bg-[#f8fafc] border px-2 py-0.5 rounded-full">{viaturasLoja.length} viaturas</span></div>
+                  <div className="mt-2 flex gap-2">
+                    <div className="flex-1 relative"><span className="absolute left-2 top-2 text-[10px]">🔍</span><input value={buscaFat} onChange={e=>setBuscaFat(e.target.value)} placeholder="Buscar viatura: marca, modelo ou matricula" className="w-full h-8 border rounded-full pl-7 pr-3 text-[10px] bg-[#f8fafc]" /></div>
+                    <button onClick={()=>{ setBuscaFat(''); setMostrarMinhasViaturas(!mostrarMinhasViaturas); carregarViaturasLoja(); }} className="bg-[#facc15] text-black text-[10px] font-black px-4 h-8 rounded-full border border-black whitespace-nowrap">🚗 VIATURA</button>
+                  </div>
+                  {viaturaSelecionada && <div className="mt-2 bg-green-50 border border-green-300 rounded px-3 py-2 text-[10px] font-black text-green-800">Selecionada: {[viaturaSelecionada.tipo,viaturaSelecionada.marca,viaturaSelecionada.modelo,viaturaSelecionada.ano,viaturaSelecionada.matricula].filter(Boolean).join(' ')} - {Number(viaturaSelecionada.preco||0).toLocaleString('pt-MZ')} MT</div>}
+                  {mostrarMinhasViaturas && (<div className="mt-2 border-2 border-[#1e3a8a] rounded-[10px] p-2 bg-blue-50">
+                    <div className="font-black text-[11px] text-[#1e3a8a]">MINHAS VIATURAS ({viaturasLoja.length}) - clica numa para selecionar</div>
+                    {viaturasLoja.length===0 ? <div className="text-[10px] mt-2">Nenhuma viatura registada ainda. Vai a Registo de Viaturas e regista a primeira.</div> : <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">{viaturasLoja.filter((v:any)=>!buscaFat || [v.tipo,v.marca,v.modelo,v.ano,v.matricula].filter(Boolean).join(' ').toLowerCase().includes(buscaFat.toLowerCase())).map((v:any)=>(<button key={v.id} type="button" onClick={()=>selecionarViaturaDoc(v)} className="text-left bg-white border rounded-[10px] p-2 flex gap-2">{(Array.isArray(v.fotos)&&v.fotos[0]) ? <img src={v.fotos[0]} className="w-20 h-16 object-cover rounded" /> : <div className="w-20 h-16 bg-gray-100 rounded flex items-center justify-center text-[18px]">🚗</div>}<div className="flex-1 min-w-0"><div className="font-black text-[11px]">{[v.tipo,v.marca,v.modelo,v.ano].filter(Boolean).join(' ')}</div><div className="text-[9px] text-gray-600">{v.matricula||'sem matricula'} - {Number(v.preco||0).toLocaleString('pt-MZ')} MT</div><div className="text-[9px] text-gray-600">{[v.bairro,v.distrito,v.provincia].filter(Boolean).join(', ')}</div><div className="text-[9px] font-black text-[#1e3a8a] mt-1">SELECIONAR ESTA VIATURA</div></div></button>))}</div>}
+                  </div>)}
+                </div>
+                )}
+                {!ramoViaturas && (<>
                 <div className="mt-3 bg-white border rounded-[10px] p-3">
                   <div className="flex justify-between"><div className="font-black text-[9px]">Produtos e Servicos - do Stock - IVA no fim - Clique para adicionar ao ITENS</div><span className="text-[7px] bg-[#f8fafc] border px-2 py-0.5 rounded-full">{stockProdutos.length} produtos</span></div>
                   <div className="mt-2 flex gap-2">
@@ -1412,7 +1432,9 @@ const hojeISO = new Date().toISOString().slice(0,10);
                   </div>
                   <div className="mt-2 flex gap-1 flex-wrap">{stockProdutos.filter(p=>!buscaFat || p.nome.toLowerCase().includes(buscaFat.toLowerCase())).slice(0,8).map(p=><button key={p.id} onClick={()=>adicionarAoFaturar(p)} className="text-[7px] bg-[#1e3a8a] text-white px-2 py-1 rounded-full border border-[#1e3a8a]"> {p.nome} - {p.precoUnit}MT - Stock:{p.stockFinalLoja} </button>)}</div>
                 </div>
+                </>)}
                 <div className="mt-3 bg-[#f0fdf4] border border-green-200 rounded-[10px] p-3">
+                  {!ramoViaturas && (<>
                   <div className="flex justify-between"><div className="font-black text-[10px]">ITENS - {produtosFat.length} produtos no carrinho</div><button onClick={()=>setProdutosFat([])} className="text-[7px] bg-red-500 text-white px-3 py-0.5 rounded-full">Limpar</button></div>
                   <div className="mt-2 space-y-1.5">
                     {produtosFat.map((p,i)=><div key={p.id} className="grid grid-cols-12 gap-1.5 items-center bg-white border rounded-[6px] px-2 py-1.5">
@@ -1440,15 +1462,16 @@ const hojeISO = new Date().toISOString().slice(0,10);
                     <button disabled={salvandoPago} onClick={()=>salvarFaturaDuplaFuncao(false)} className="flex-1 h-10 bg-[#16a34a] text-white rounded-[8px] text-[9px] font-black disabled:opacity-60">{salvandoPago?'A gerar fatura... espera':(isMobile?`WhatsApp - PAGO - TOTAL ${totalFat.toFixed(0)} MT`:`Enviar via WhatsApp para ${telFat||'+258 84 123 4567'} - ${produtosFat.length} itens - Baixa Stock Auto - PAGO - TOTAL ${totalFat.toFixed(0)} MT IVA ${ivaTipo}%`)}</button>
                     <button disabled={salvandoDivida} onClick={()=>salvarFaturaDuplaFuncao(true)} className="px-4 h-10 bg-[#facc15] border-2 border-black text-black rounded-[8px] text-[8px] font-black disabled:opacity-60">{salvandoDivida?'A gerar...':'DIVIDAS - FIADO - '+produtosFat.length+' itens'}</button>
                   </div>
+                  </>)}
                   {ramoViaturas && tipoDocViatura && (
                     <div id="formulario-doc-viatura" className="mt-3 border-2 border-[#1e3a8a] rounded-[10px] p-3 bg-blue-50">
                       <div className="flex items-center gap-3">{(perfilEdit.logoData||lojaLogada?.logoData) ? <img src={perfilEdit.logoData||lojaLogada.logoData} className="w-12 h-12 rounded-full object-cover border" /> : <div className="w-12 h-12 rounded-full bg-[#1e3a8a] text-white flex items-center justify-center font-black">{String(lojaLogada?.nome_loja||'L').charAt(0)}</div>}<div><div className="font-black text-[12px]">{lojaLogada?.nome_loja}</div><div className="text-[9px] text-gray-600">NUIT: {lojaLogada?.nuit||'-'} - {lojaLogada?.endereco||''} - {lojaLogada?.cidade||''}</div><div className="font-black text-[11px] text-[#1e3a8a]">{'FORMULARIO - '+tipoDocViatura+' DE VIATURA'}</div></div></div>
                       <div className="mt-2 font-bold text-[10px]">CLIENTE</div>
                       <div className="grid grid-cols-2 gap-2 mt-1">
-                        <input value={docVCliente.nome} onChange={e=>setDocVCliente({...docVCliente, nome:e.target.value})} placeholder="Nome do cliente" className="border rounded px-2 py-1 text-[10px] bg-white" />
-                        <input value={docVCliente.nuit} onChange={e=>setDocVCliente({...docVCliente, nuit:e.target.value})} placeholder="NUIT do cliente" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVCliente.nome} onChange={e=>{ setDocVCliente({...docVCliente, nome:e.target.value}); setNomeFat(e.target.value); }} placeholder="Nome do cliente" className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVCliente.nuit} onChange={e=>{ setDocVCliente({...docVCliente, nuit:e.target.value}); setNuitFat(e.target.value); }} placeholder="NUIT do cliente" className="border rounded px-2 py-1 text-[10px] bg-white" />
                         <input value={docVCliente.morada} onChange={e=>setDocVCliente({...docVCliente, morada:e.target.value})} placeholder="Morada" className="border rounded px-2 py-1 text-[10px] bg-white" />
-                        <input value={docVCliente.tel} onChange={e=>setDocVCliente({...docVCliente, tel:e.target.value})} placeholder="Tel." className="border rounded px-2 py-1 text-[10px] bg-white" />
+                        <input value={docVCliente.tel} onChange={e=>{ setDocVCliente({...docVCliente, tel:e.target.value}); setTelFat(e.target.value); }} placeholder="Tel." className="border rounded px-2 py-1 text-[10px] bg-white" />
                         <input value={docVCliente.email} onChange={e=>setDocVCliente({...docVCliente, email:e.target.value})} placeholder="E-mail" className="border rounded px-2 py-1 text-[10px] bg-white" />
                         <input value={docVCliente.fax} onChange={e=>setDocVCliente({...docVCliente, fax:e.target.value})} placeholder="Fax" className="border rounded px-2 py-1 text-[10px] bg-white" />
                       </div>
@@ -1467,6 +1490,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
                       <button onClick={()=>buscarPreencherViaturaCompleta(produtosFat[produtosFat.length-1], true)} className="mt-2 w-full bg-white border border-[#1e3a8a] text-[#1e3a8a] rounded-full py-1 text-[9px] font-bold">Preenchimento automatico: viatura e cliente vem do registo e do Faturar</button>
                       <div className="mt-3 font-bold text-[10px]">PREÇO / PAGAMENTO</div>
                       <div className="grid grid-cols-2 gap-2 mt-1">
+                        <input type="number" value={produtosFat[0]?.preco||''} onChange={e=>{ const v=Number(e.target.value)||0; if(produtosFat[0]){ const n=[...produtosFat]; n[0]={...n[0], preco:v, precoUnit:v}; setProdutosFat(n); } }} placeholder="Preco da viatura (MT)" className="border-2 border-[#16a34a] rounded px-2 py-1 text-[11px] font-black bg-white" />
                         {tipoDocViatura==='COTAÇÃO' && <input value={docVExtra.validadeDias} onChange={e=>setDocVExtra({...docVExtra, validadeDias:e.target.value})} placeholder="Validade da Cotacao (dias)" className="border rounded px-2 py-1 text-[10px] bg-white" />}
                         {(tipoDocViatura==='COTAÇÃO'||tipoDocViatura==='GUIA DE ENTREGA') && <input value={docVExtra.prazoEntrega} onChange={e=>setDocVExtra({...docVExtra, prazoEntrega:e.target.value})} placeholder="Prazo de Entrega" className="border rounded px-2 py-1 text-[10px] bg-white" />}
                         {(tipoDocViatura==='COTAÇÃO'||tipoDocViatura==='FACTURA') && <input value={docVExtra.condPagamento} onChange={e=>setDocVExtra({...docVExtra, condPagamento:e.target.value})} placeholder="Condicoes de pagamento %" className="border rounded px-2 py-1 text-[10px] bg-white" />}
@@ -1479,7 +1503,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
                         {tipoDocViatura==='RECIBO' && <input value={docVExtra.contaBanco} onChange={e=>setDocVExtra({...docVExtra, contaBanco:e.target.value})} placeholder="Conta Bancaria" className="border rounded px-2 py-1 text-[10px] bg-white" />}
                         {tipoDocViatura==='RECIBO' && <input value={docVExtra.nib} onChange={e=>setDocVExtra({...docVExtra, nib:e.target.value})} placeholder="NIB" className="border rounded px-2 py-1 text-[10px] bg-white" />}
                       </div>
-                      <div className="mt-2 text-[9px] font-bold">Sub-Total: {subtotalFat.toFixed(0)} MT - IVA: {ivaVal.toFixed(0)} MT - Total: {totalFat.toFixed(0)} MT (vem do carrinho)</div>
+                      <div className="mt-2 text-[9px] font-bold">Sub-Total: {subtotalFat.toFixed(0)} MT - IVA: {ivaVal.toFixed(0)} MT - Total: {totalFat.toFixed(0)} MT (preco da viatura selecionada)</div>
                     </div>
                   )}
                   <div className="mt-2 flex gap-2">
