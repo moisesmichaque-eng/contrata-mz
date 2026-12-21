@@ -1,3 +1,4 @@
+// VenderReal.tsx - V77 = V76 + SEM MOCKS (viaturas_loja + documentos_viaturas no Supabase) + PDF dos 4 documentos com MESMO cabecalho da factura do Vender, descricao da viatura em TABELA e rodape com endereco, contacto, nome da loja e data de emissao.
 // VenderReal.tsx - V76 = V75.2 + PROTOTIPO VIATURAS APROVADO: ramo Venda de Viaturas e Acessorios abre registo de viatura como produto da loja (stock loja=1, armazem=0, 6 fotos, localizacao) + Cotacao/Factura/Guia de Entrega/Recibo com logo da loja. Outros ramos sem mexer.
 // VenderReal.tsx - V75.2 = V75 + COTAÇÃO VIATURA + RECIBO VIATURA (folhas de papel) quando o ramo e Venda de Viaturas e Acessorios; outros ramos ficam com COTAÇÃO + RECIBO genericos (sem mexer no resto): conta de telefone ja nao bloqueia | botao desbloquear como dono (1) tira palavra IA -> Forma Automática | (2) Vendas Offline ja nao estica os botoes em barras | (3) Menu lateral esquerdo com todos os botoes for function minha_loja: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
 // VenderReal.tsx - V51 = V50 + envia email ao criar/reparar conta (a tabela 'lojas' exige email).
@@ -558,6 +559,10 @@ const hojeISO = new Date().toISOString().slice(0,10);
   const [formViatura, setFormViatura] = useState({tipo:'Carro', marca:'', modelo:'', ano:'', matricula:'', chacim:'', motor:'', cor:'', combustivel:'Gasolina', caixa:'Manual', quilometragem:'', cilindrada:'', capacidade:'', origem:'', estado:'Usado', preco:'', negociavel:'Sim', provincia:'', distrito:'', bairro:'', parque:'', referencia:'', contacto:'', descricao:''});
   const [fotosViatura, setFotosViatura] = useState<string[]>(['','','','','','']);
   const [salvandoViatura, setSalvandoViatura] = useState(false);
+  const [viaturasLoja, setViaturasLoja] = useState<any[]>([]);
+  const [viaturaSelecionada, setViaturaSelecionada] = useState<any>(null);
+  const carregarViaturasLoja = async () => { if(!lojaLogada?.conta_id) return; const {data,error} = await supabase.from('viaturas_loja').select('*').eq('conta_id', String(lojaLogada.conta_id)).order('created_at',{ascending:false}); if(error){ console.log('viaturas_loja:',error.message); setViaturasLoja([]); return; } setViaturasLoja(data||[]); };
+  useEffect(()=>{ if(ramoViaturas) carregarViaturasLoja(); },[lojaLogada?.conta_id, ramoViaturas]);
   const lerFotoViatura = (idx:number, file:any) => { if(!file) return; const r=new FileReader(); r.onload=()=>{ const img=new Image(); img.onload=()=>{ const cv=document.createElement('canvas'); const max=900; const esc=Math.min(1, max/Math.max(img.naturalWidth||max, img.naturalHeight||max)); cv.width=Math.round((img.naturalWidth||max)*esc); cv.height=Math.round((img.naturalHeight||max)*esc); const ctx=cv.getContext('2d'); if(ctx){ ctx.drawImage(img,0,0,cv.width,cv.height); const url=cv.toDataURL('image/jpeg',0.72); setFotosViatura(prev=>prev.map((f,i)=>i===idx?url:f)); } }; img.src=String(r.result||''); }; r.readAsDataURL(file); };
   const guardarViaturaProduto = async () => {
     if(!formViatura.marca.trim() || !formViatura.modelo.trim()){ alert('Escreve Marca e Modelo da viatura.'); return; }
@@ -574,13 +579,15 @@ const hojeISO = new Date().toISOString().slice(0,10);
       let r:any = await supabase.from('produtos_loja').insert([{...base, imagem:fotos[0]}]).select().single();
       if(r.error && /could not find.*column|schema cache/i.test(r.error.message||'')) r = await supabase.from('produtos_loja').insert([base]).select().single();
       if(r.error){ alert('Erro a guardar viatura: '+r.error.message); return; }
-      const detalhes = {...formViatura, codigo, localizacao, fotos, stock:1, semArmazem:true, loja:lojaLogada?.nome_loja||'', logo:perfilEdit.logoData||lojaLogada?.logoData||''};
-      try{ const chave='wezha_viaturas_loja_'+(lojaLogada?.conta_id||'geral'); const lista=JSON.parse(localStorage.getItem(chave)||'[]'); localStorage.setItem(chave, JSON.stringify([detalhes, ...lista])); }catch(e){}
+      const registoViatura:any = { conta_id: String(lojaLogada.conta_id), produto_id: r.data?.id?String(r.data.id):null, codigo, tipo:formViatura.tipo, marca:formViatura.marca, modelo:formViatura.modelo, ano:formViatura.ano, matricula:formViatura.matricula, chacim:formViatura.chacim, motor:formViatura.motor, cor:formViatura.cor, combustivel:formViatura.combustivel, caixa:formViatura.caixa, quilometragem:formViatura.quilometragem, cilindrada:formViatura.cilindrada, capacidade:formViatura.capacidade, origem:formViatura.origem, estado:formViatura.estado, preco:parseFloat(formViatura.preco)||0, negociavel:formViatura.negociavel, provincia:formViatura.provincia, distrito:formViatura.distrito, bairro:formViatura.bairro, parque:formViatura.parque, referencia:formViatura.referencia, localizacao, contacto:formViatura.contacto, descricao:formViatura.descricao, fotos, stock:1, estado_venda:'disponivel' };
+      const rv:any = await supabase.from('viaturas_loja').insert([registoViatura]).select().single();
+      if(rv.error){ if(r.data?.id) await supabase.from('produtos_loja').delete().eq('id', r.data.id); alert('NAO GUARDEI A VIATURA: '+rv.error.message+' — Corre o SQL das viaturas no Supabase e tenta outra vez. Nada ficou fingido.'); return; }
+      setViaturaSelecionada(rv.data);
       setDocVViatura({marca:formViatura.marca, chacim:formViatura.chacim, motor:formViatura.motor, modelo:formViatura.modelo, cor:formViatura.cor, combustivel:formViatura.combustivel, cilindrada:formViatura.cilindrada, capacidade:formViatura.capacidade, origem:formViatura.origem});
       alert('Viatura guardada como produto da loja: '+nome+' - Stock 1 unidade unica, sem armazem. Ja podes Associar a Encontrar e emitir Cotacao, Factura, Guia de Entrega ou Recibo no Faturar.');
       setFormViatura({tipo:'Carro', marca:'', modelo:'', ano:'', matricula:'', chacim:'', motor:'', cor:'', combustivel:'Gasolina', caixa:'Manual', quilometragem:'', cilindrada:'', capacidade:'', origem:'', estado:'Usado', preco:'', negociavel:'Sim', provincia:'', distrito:'', bairro:'', parque:'', referencia:'', contacto:'', descricao:''});
       setFotosViatura(['','','','','','']);
-      carregarTudo(lojaLogada.conta_id);
+      carregarTudo(lojaLogada.conta_id); carregarViaturasLoja();
     } finally { setSalvandoViatura(false); }
   };
   // V75.1 - COTAÇÃO + RECIBO: usam o mesmo carrinho do Faturar (produtosFat, cliente, totais). NAO baixam stock, NAO gravam no Supabase. So geram PDF para baixar / WhatsApp.
@@ -615,8 +622,88 @@ const hojeISO = new Date().toISOString().slice(0,10);
   };
 
 
-  // V75.2 - COTAÇÃO VIATURA / RECIBO VIATURA, iguais as folhas de papel. NAO baixam stock, NAO gravam no Supabase.
-  const gerarDocViatura = (tipo:'COTAÇÃO'|'RECIBO'|'FACTURA'|'GUIA DE ENTREGA') => {
+
+  // V77 - PDF documento viatura: MESMO cabecalho da factura do Vender (logo 60x60, loja, NUIT|Tel, endereco, cliente a direita, faixa amarela), viatura em TABELA, rodape endereco/contacto/loja/data emissao
+  const gerarPdfDocumentoViatura = async (d:any) => {
+    const logoAtual = perfilEdit.logoData || lojaLogada?.logoData || '';
+    let logoJpeg='', logoW=120, logoH=120;
+    if(logoAtual){ try{ const img=new Image(); await Promise.race([new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=logoAtual;}), new Promise(res=>setTimeout(res,3000))]); const cv=document.createElement('canvas'); const lado=Math.min(img.naturalWidth||120,img.naturalHeight||120,300); cv.width=lado; cv.height=lado; const ctx=cv.getContext('2d'); if(ctx){ ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,lado,lado); ctx.drawImage(img,0,0,lado,lado); logoJpeg=cv.toDataURL('image/jpeg',0.85).split(',')[1]||''; logoW=lado; logoH=lado; } }catch(e){} }
+    const logoBin = logoJpeg ? (()=>{try{return atob(logoJpeg);}catch(e){return '';}})() : '';
+    const limpa=(s:any)=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^ -~]/g,' ');
+    const esc=(s:any)=>limpa(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+    const txt=(f:string,sz:number,x:number,y:number,s:any)=>`0 0 0 rg BT /${f} ${sz} Tf 1 0 0 1 ${x} ${y} Tm (${esc(s)}) Tj ET `;
+    const rect=(x:number,y:number,w:number,h:number,r:number,g:number,b:number,fill:boolean)=>`${r} ${g} ${b} ${fill?'rg':'RG'} ${x} ${y} ${w} ${h} re ${fill?'f':'S'} `;
+    const linha=(x1:number,y1:number,x2:number,y2:number)=>`0.5 0.5 0.5 RG ${x1} ${y1} m ${x2} ${y2} l S `;
+    let c='';
+    // CABECALHO IGUAL A FACTURA
+    if(logoBin) c+=`q 60 0 0 60 40 765 cm /Im1 Do Q `;
+    else c+=`0.12 0.18 0.29 rg 40 765 60 60 re f 1 1 1 rg BT /F2 26 Tf 1 0 0 1 60 785 Tm (${esc(String(d.loja||'A').charAt(0))}) Tj ET `;
+    c+=txt('F2',15,110,800,d.loja);
+    c+=txt('F1',9,110,786,'NUIT: '+d.nuit+' | Tel: +'+d.telLoja);
+    c+=txt('F1',9,110,774,d.endereco);
+    c+=txt('F1',9,330,800,'Cliente: '+d.cliente);
+    c+=txt('F1',9,330,788,'Tel: '+d.telCliente);
+    c+=txt('F1',9,330,776,'NUIT: '+d.nuitCliente);
+    c+=txt('F1',9,330,764,'Morada: '+String(d.moradaCliente||'-').slice(0,38));
+    c+=txt('F1',9,330,752,'Data: '+d.data);
+    c+=txt('F1',9,330,740,d.titulo+' No: '+d.numero);
+    c+=txt('F1',9,330,728,'Turno: '+d.turno);
+    c+=txt('F1',9,330,716,'Vendido por: Dono');
+    c+=rect(40,696,515,14,0.98,0.8,0.08,true);
+    c+=txt('F2',11,40,700,d.titulo+' No: '+d.numero);
+    // TABELA DESCRICAO DA VIATURA
+    const x0=40,xD=210,xF=555; let y=680;
+    c+=rect(x0,y-12,xF-x0,14,0.94,0.96,0.98,true);
+    c+=txt('F2',9,x0+4,y-8,'DESCRICAO DA VIATURA');
+    c+=txt('F2',9,xD+4,y-8,'DETALHE');
+    y-=14;
+    (d.campos||[]).forEach((campo:any)=>{
+      y-=14;
+      c+=txt('F2',9,x0+4,y,campo[0]);
+      c+=txt('F1',9,xD+4,y,String(campo[1]||'-').slice(0,62));
+      c+=linha(x0,y-3,xF,y-3);
+    });
+    [x0,xD,xF].forEach((x:number)=>{ c+=linha(x,682,x,y-3); });
+    c+=linha(x0,682,xF,682);
+    // TOTAIS dentro da tabela, faixa amarela no TOTAL, igual a factura
+    const totais=[{label:'Sub - Total',valor:Number(d.subtotal).toFixed(0)+'MT',bold:false},{label:'IVA ('+d.ivaPerc+'%)',valor:Number(d.ivaValor).toFixed(0)+'MT',bold:false},{label:'TOTAL',valor:Number(d.total).toFixed(0)+'MT',bold:true}];
+    totais.forEach((lt:any,idx:number)=>{
+      y-=15;
+      if(idx===totais.length-1) c+=rect(x0,y-3,xF-x0,15,0.98,0.8,0.08,true);
+      c+=txt(lt.bold?'F2':'F1',lt.bold?11:9,x0+4,y,lt.label);
+      c+=txt(lt.bold?'F2':'F1',lt.bold?11:9,xD+4,y,lt.valor);
+      c+=linha(x0,y-3,xF,y-3);
+    });
+    [x0,xD,xF].forEach((x:number)=>{ c+=linha(x,y+42,x,y-3); });
+    // Linhas extra do documento (validade, pagamento, entrega, recibo)
+    y-=22;
+    (d.extras||[]).forEach((l:string)=>{ if(y>110){ c+=txt('F1',9,40,y,String(l).slice(0,95)); y-=13; } });
+    // Assinaturas
+    y=Math.max(y-14,92);
+    c+=txt('F1',9,40,y,'Assinatura da loja: ______________________');
+    c+=txt('F1',9,330,y,'Assinatura do cliente: ______________________');
+    c+=txt('F1',8,40,y-12,'(Assinatura e Carimbo)');
+    // RODAPE: endereco, contacto, nome da loja, data de emissao
+    c+=linha(40,58,555,58);
+    c+=txt('F2',8,40,46,d.loja+' | '+d.endereco);
+    c+=txt('F1',8,40,34,'Contacto: +'+d.telLoja+(d.emailLoja?' | '+d.emailLoja:'')+' | Data de emissao: '+d.data);
+    const objs:string[]=[];
+    objs[1]='<< /Type /Catalog /Pages 2 0 R >>'; objs[2]='<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
+    objs[3]=logoBin?'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 6 0 R >> /XObject << /Im1 7 0 R >> >> /Contents 5 0 R >>':'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 6 0 R >> >> /Contents 5 0 R >>';
+    objs[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'; objs[5]=`<< /Length ${c.length} >>\nstream\n${c}\nendstream`; objs[6]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>';
+    const totalObjs=logoBin?7:6;
+    if(logoBin) objs[7]=`<< /Type /XObject /Subtype /Image /Width ${logoW} /Height ${logoH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logoBin.length} >>\nstream\n${logoBin}\nendstream`;
+    let pdf='%PDF-1.4\n'; const offsets:number[]=[0];
+    for(let i=1;i<=totalObjs;i++){ offsets[i]=pdf.length; pdf+=`${i} 0 obj\n${objs[i]}\nendobj\n`; }
+    const xrefPos=pdf.length; pdf+=`xref\n0 ${totalObjs+1}\n0000000000 65535 f \n`;
+    for(let i=1;i<=totalObjs;i++) pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+    pdf+=`trailer\n<< /Size ${totalObjs+1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+    const bytes=new Uint8Array(pdf.length); for(let bi=0;bi<pdf.length;bi++) bytes[bi]=pdf.charCodeAt(bi)&0xFF;
+    return new Blob([bytes],{type:'application/pdf'});
+  };
+
+  // V75.2 - COTAÇÃO VIATURA / RECIBO VIATURA, iguais as folhas de papel. V77: gravam em documentos_viaturas, PDF igual a factura.
+  const gerarDocViatura = async (tipo:'COTAÇÃO'|'RECIBO'|'FACTURA'|'GUIA DE ENTREGA') => {
     if(produtosFat.length===0 && !(parseFloat(formViatura.preco)>0)){ alert('Adicione a viatura / produto primeiro, ou preenche o preco no registo da viatura.'); return; }
     const numeroDoc = gerarNumeroFatura(caixaTurno);
     const dataHoje = new Date().toLocaleDateString('pt-MZ');
@@ -658,9 +745,16 @@ const hojeISO = new Date().toISOString().slice(0,10);
     }
     if(tipo==='GUIA DE ENTREGA'){ linhas.push(''); linhas.push('ENTREGA'); linhas.push('Quem entregou: ______________________  Quem recebeu: ' + cli.nome); linhas.push('Estado na entrega: ' + formViatura.estado + ' - Km na entrega: ' + (formViatura.quilometragem||'-')); linhas.push('Chaves entregues: ____  Documentos entregues: Livre-te / Titulo / Seguro'); }
     linhas.push(''); linhas.push('Assinatura da loja: ______________________   Assinatura do cliente: ______________________'); linhas.push('(Assinatura e Carimbo)');
-    const b = criarPdfBlob(tipo + ' VIATURA ' + numeroDoc + ' - ' + cli.nome, linhas);
+    const campos:any[] = [['Tipo',formViatura.tipo],['Marca',docVViatura.marca||formViatura.marca],['Modelo',docVViatura.modelo||formViatura.modelo],['Ano',formViatura.ano],['Matricula',formViatura.matricula],['Chassi / Chacim',docVViatura.chacim||formViatura.chacim],['N do Motor',docVViatura.motor||formViatura.motor],['Cor',docVViatura.cor||formViatura.cor],['Combustivel',docVViatura.combustivel||formViatura.combustivel],['Caixa',formViatura.caixa],['Quilometragem',formViatura.quilometragem],['Cilindrada',docVViatura.cilindrada||formViatura.cilindrada],['Capacidade / Lugares',docVViatura.capacidade||formViatura.capacidade],['Origem',docVViatura.origem||formViatura.origem],['Estado',formViatura.estado],['Localizacao',[formViatura.parque,formViatura.bairro,formViatura.distrito,formViatura.provincia,formViatura.referencia].filter(Boolean).join(' - ')],['Descricao',formViatura.descricao]];
+    const extras:string[] = linhas.filter((l:string)=>/Validade|Prazo|Condicoes|GUIA DE REMESSA|Extenso|Recebemos|Proveniente|Forma de pagamento|Conta Bancaria|presente recibo|ENTREGA|Quem entregou|Estado na entrega|Chaves entregues/.test(l));
+    const registoDoc:any = { conta_id: String(lojaLogada?.conta_id||''), viatura_id: viaturaSelecionada?.id?String(viaturaSelecionada.id):null, produto_id: produtosFat[0]?.id?String(produtosFat[0].id):(viaturaSelecionada?.produto_id?String(viaturaSelecionada.produto_id):null), tipo, numero: numeroDoc, cliente: cli.nome, cliente_tel: cli.tel, cliente_nuit: cli.nuit, cliente_morada: cli.morada, cliente_email: cli.email, marca: docVViatura.marca||formViatura.marca, modelo: docVViatura.modelo||formViatura.modelo, matricula: formViatura.matricula, chacim: docVViatura.chacim||formViatura.chacim, motor: docVViatura.motor||formViatura.motor, localizacao: [formViatura.parque,formViatura.bairro,formViatura.distrito,formViatura.provincia,formViatura.referencia].filter(Boolean).join(' - '), subtotal: sub, iva, total: tot, forma_pagamento: docVExtra.formaPagamento, extenso: docVExtra.extenso, linhas };
+    const rd:any = await supabase.from('documentos_viaturas').insert([registoDoc]).select().single();
+    if(rd.error){ alert('NAO GEREI O DOCUMENTO: '+rd.error.message+' — Corre o SQL das viaturas no Supabase e tenta outra vez.'); return; }
+    if(tipo==='FACTURA' && viaturaSelecionada?.id){ await supabase.from('viaturas_loja').update({estado_venda:'vendida', stock:0}).eq('id', viaturaSelecionada.id); if(viaturaSelecionada.produto_id) await supabase.from('produtos_loja').update({stock_loja:0, venda_hoje:1}).eq('id', viaturaSelecionada.produto_id); carregarViaturasLoja(); carregarTudo(lojaLogada.conta_id); }
+    const enderecoLoja = [lojaLogada?.endereco, lojaLogada?.cidade, lojaLogada?.provincia].filter(Boolean).join(' - ') || 'Maputo';
+    const b = await gerarPdfDocumentoViatura({ titulo: tipo, numero: numeroDoc, data: dataHoje, turno: caixaTurno==='Manha'?'TM - Manha':caixaTurno==='Tarde'?'TT - Tarde':'TN - Noite', loja: lojaLogada?.nome_loja||'', nuit: lojaLogada?.nuit||'-', telLoja: lojaLogada?.username||lojaLogada?.telefone||profile?.telefone||'', emailLoja: lojaLogada?.email||profile?.email||'', endereco: enderecoLoja, cliente: cli.nome, telCliente: cli.tel||'-', nuitCliente: cli.nuit||'-', moradaCliente: cli.morada||'-', campos, extras, subtotal: sub, ivaPerc: produtosFat.length?ivaTipo:'0', ivaValor: iva, total: tot });
     const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href=u; a.download = tipo + ' VIATURA ' + numeroDoc + ' - ' + cli.nome + '.pdf'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(u), 2000);
-    alert(tipo + ' VIATURA ' + numeroDoc + ' gerada! PDF baixado. Stock NAO foi alterado.');
+    alert(tipo + ' VIATURA ' + numeroDoc + ' guardada no Supabase e PDF baixado com cabecalho da factura, tabela da viatura e rodape.' + (tipo==='FACTURA' ? ' Viatura marcada VENDIDA, stock 0.' : ''));
   };
 
   // PDF VERDADEIRO - sem biblioteca, gera PDF real .pdf (nao HTML)
@@ -1306,6 +1400,8 @@ const hojeISO = new Date().toISOString().slice(0,10);
                   {FOTOS_VIATURA.map((nomeFoto:string,idx:number)=>(<label key={nomeFoto} className="border-2 border-dashed border-[#1e3a8a] rounded-[10px] bg-white p-2 text-center cursor-pointer">{fotosViatura[idx] ? <img src={fotosViatura[idx]} className="w-full h-24 object-cover rounded" /> : <div className="h-24 flex items-center justify-center text-[22px]">📷</div>}<div className="text-[9px] font-black mt-1">{idx+1}. {nomeFoto}</div><input type="file" accept="image/*" className="hidden" onChange={e=>lerFotoViatura(idx,e.target.files?.[0])} /></label>))}
                 </div>
                 <button disabled={salvandoViatura} onClick={guardarViaturaProduto} className="w-full mt-3 bg-[#16a34a] text-white py-3 rounded-full text-[11px] font-black disabled:opacity-60">{salvandoViatura?'A guardar viatura...':'GUARDAR VIATURA NA LOJA - STOCK 1'}</button>
+                <div className="mt-3 font-black text-[11px] text-[#1e3a8a]">VIATURAS GUARDADAS NO SUPABASE ({viaturasLoja.length})</div>
+                {viaturasLoja.length===0 ? <div className="text-[9px] text-gray-600 mt-1">Nenhuma viatura guardada ainda.</div> : <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-1">{viaturasLoja.map((v:any)=>(<button key={v.id} onClick={()=>{ setViaturaSelecionada(v); setFormViatura({tipo:v.tipo||'Carro',marca:v.marca||'',modelo:v.modelo||'',ano:v.ano||'',matricula:v.matricula||'',chacim:v.chacim||'',motor:v.motor||'',cor:v.cor||'',combustivel:v.combustivel||'Gasolina',caixa:v.caixa||'Manual',quilometragem:v.quilometragem||'',cilindrada:v.cilindrada||'',capacidade:v.capacidade||'',origem:v.origem||'',estado:v.estado||'Usado',preco:String(v.preco||''),negociavel:v.negociavel||'Sim',provincia:v.provincia||'',distrito:v.distrito||'',bairro:v.bairro||'',parque:v.parque||'',referencia:v.referencia||'',contacto:v.contacto||'',descricao:v.descricao||''}); setDocVViatura({marca:v.marca||'',chacim:v.chacim||'',motor:v.motor||'',modelo:v.modelo||'',cor:v.cor||'',combustivel:v.combustivel||'',cilindrada:v.cilindrada||'',capacidade:v.capacidade||'',origem:v.origem||''}); alert('Viatura seleccionada: '+v.marca+' '+v.modelo+' - vai ao Faturar para os documentos.'); }} className="text-left border rounded-[10px] bg-white p-2 flex gap-2 items-center">{Array.isArray(v.fotos)&&v.fotos[0] ? <img src={v.fotos[0]} className="w-16 h-12 object-cover rounded" /> : <div className="w-16 h-12 bg-gray-100 rounded flex items-center justify-center">🚗</div>}<div className="text-[10px]"><b>{v.tipo} {v.marca} {v.modelo} {v.ano}</b><br/>{Number(v.preco||0).toFixed(0)} MT - {v.estado_venda||'disponivel'} - Stock {v.stock}<br/><span className="text-gray-500">{v.localizacao||''} - {Array.isArray(v.fotos)?v.fotos.length:0} fotos</span></div></button>))}</div>}
                 <div className="text-[8px] text-gray-600 mt-1">Depois de guardar, a viatura entra nos produtos da loja. Usa Associar a Encontrar para aparecer no ENCONTRAR. Cotacao, Factura, Guia de Entrega e Recibo estao no Faturar, com o logotipo da loja.</div>
               </div>
             )}
