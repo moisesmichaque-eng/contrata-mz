@@ -1,3 +1,4 @@
+// VenderReal.tsx - V79 = V78 + CORRECAO botoes documentos viatura (fv/dv referenciavam-se a si proprios, erro silencioso) + try/catch com alerta + PDF baixa e WhatsApp directo do cliente igual a factura.
 // VenderReal.tsx - V78 = V77 + PREENCHIMENTO AUTOMATICO documentos viatura: cliente vem do Faturar, viatura vem de viaturas_loja ligada ao produto do carrinho (produto_id/codigo/nome), extenso e proveniente automaticos. Nao escrever outra vez.
 // VenderReal.tsx - V77 = V76 + SEM MOCKS (viaturas_loja + documentos_viaturas no Supabase) + PDF dos 4 documentos com MESMO cabecalho da factura do Vender, descricao da viatura em TABELA e rodape com endereco, contacto, nome da loja e data de emissao.
 // VenderReal.tsx - V76 = V75.2 + PROTOTIPO VIATURAS APROVADO: ramo Venda de Viaturas e Acessorios abre registo de viatura como produto da loja (stock loja=1, armazem=0, 6 fotos, localizacao) + Cotacao/Factura/Guia de Entrega/Recibo com logo da loja. Outros ramos sem mexer.
@@ -747,14 +748,14 @@ const hojeISO = new Date().toISOString().slice(0,10);
   };
 
   // V75.2 - COTAÇÃO VIATURA / RECIBO VIATURA, iguais as folhas de papel. V77: gravam em documentos_viaturas, PDF igual a factura.
-  const gerarDocViatura = async (tipo:'COTAÇÃO'|'RECIBO'|'FACTURA'|'GUIA DE ENTREGA') => {
-    if(produtosFat.length===0 && !(parseFloat(fv.preco)>0)){ alert('Adicione a viatura / produto primeiro, ou preenche o preco no registo da viatura.'); return; }
+  const gerarDocViatura = async (tipo:'COTAÇÃO'|'RECIBO'|'FACTURA'|'GUIA DE ENTREGA') => { try{
+    if(produtosFat.length===0 && !(parseFloat(formViatura.preco)>0) && !(parseFloat(String(viaturaSelecionada?.preco||''))>0)) ){ alert('Adicione a viatura / produto primeiro, ou preenche o preco no registo da viatura.'); return; }
     const numeroDoc = gerarNumeroFatura(caixaTurno);
     const dataHoje = new Date().toLocaleDateString('pt-MZ');
     let vAuto:any = viaturaSelecionada;
     if(!vAuto && produtosFat[0]?.id){ const q:any = await supabase.from('viaturas_loja').select('*').eq('produto_id', String(produtosFat[0].id)).maybeSingle(); if(q.data){ vAuto=q.data; preencherDocViaturaAutomatico(q.data); } }
-    const fv:any = vAuto ? {...formViatura, tipo:vAuto.tipo||fv.tipo, marca:vAuto.marca||fv.marca, modelo:vAuto.modelo||fv.modelo, ano:vAuto.ano||fv.ano, matricula:vAuto.matricula||fv.matricula, chacim:vAuto.chacim||fv.chacim, motor:vAuto.motor||fv.motor, cor:vAuto.cor||fv.cor, combustivel:vAuto.combustivel||fv.combustivel, caixa:vAuto.caixa||fv.caixa, quilometragem:vAuto.quilometragem||fv.quilometragem, cilindrada:vAuto.cilindrada||fv.cilindrada, capacidade:vAuto.capacidade||fv.capacidade, origem:vAuto.origem||fv.origem, estado:vAuto.estado||fv.estado, preco:String(vAuto.preco||fv.preco||''), provincia:vAuto.provincia||fv.provincia, distrito:vAuto.distrito||fv.distrito, bairro:vAuto.bairro||fv.bairro, parque:vAuto.parque||fv.parque, referencia:vAuto.referencia||fv.referencia, descricao:vAuto.descricao||fv.descricao} : formViatura;
-    const dv:any = {marca:dv.marca||fv.marca, chacim:dv.chacim||fv.chacim, motor:dv.motor||fv.motor, modelo:dv.modelo||[fv.modelo,fv.ano].filter(Boolean).join(' '), cor:dv.cor||fv.cor, combustivel:dv.combustivel||fv.combustivel, cilindrada:dv.cilindrada||fv.cilindrada, capacidade:dv.capacidade||fv.capacidade, origem:dv.origem||fv.origem};
+    const fv:any = vAuto ? {...formViatura, tipo:vAuto.tipo||formViatura.tipo, marca:vAuto.marca||formViatura.marca, modelo:vAuto.modelo||formViatura.modelo, ano:vAuto.ano||formViatura.ano, matricula:vAuto.matricula||formViatura.matricula, chacim:vAuto.chacim||formViatura.chacim, motor:vAuto.motor||formViatura.motor, cor:vAuto.cor||formViatura.cor, combustivel:vAuto.combustivel||formViatura.combustivel, caixa:vAuto.caixa||formViatura.caixa, quilometragem:vAuto.quilometragem||formViatura.quilometragem, cilindrada:vAuto.cilindrada||formViatura.cilindrada, capacidade:vAuto.capacidade||formViatura.capacidade, origem:vAuto.origem||formViatura.origem, estado:vAuto.estado||formViatura.estado, preco:String(vAuto.preco||formViatura.preco||''), provincia:vAuto.provincia||formViatura.provincia, distrito:vAuto.distrito||formViatura.distrito, bairro:vAuto.bairro||formViatura.bairro, parque:vAuto.parque||formViatura.parque, referencia:vAuto.referencia||formViatura.referencia, descricao:vAuto.descricao||formViatura.descricao} : formViatura;
+    const dv:any = {marca:docVViatura.marca||fv.marca, chacim:docVViatura.chacim||fv.chacim, motor:docVViatura.motor||fv.motor, modelo:docVViatura.modelo||[fv.modelo,fv.ano].filter(Boolean).join(' '), cor:docVViatura.cor||fv.cor, combustivel:docVViatura.combustivel||fv.combustivel, cilindrada:docVViatura.cilindrada||fv.cilindrada, capacidade:docVViatura.capacidade||fv.capacidade, origem:docVViatura.origem||fv.origem};
     const cli = {...docVCliente, nome: docVCliente.nome||nomeFat||'Cliente', nuit: docVCliente.nuit||nuitFat||'', tel: docVCliente.tel||telFat||''};
     const precoViatura = parseFloat(fv.preco)||0; const sub = produtosFat.length?subtotalFat:precoViatura; const iva = produtosFat.length?ivaVal:0; const tot = produtosFat.length?totalFat:precoViatura;
     const linhas:string[] = [];
@@ -802,7 +803,14 @@ const hojeISO = new Date().toISOString().slice(0,10);
     const enderecoLoja = [lojaLogada?.endereco, lojaLogada?.cidade, lojaLogada?.provincia].filter(Boolean).join(' - ') || 'Maputo';
     const b = await gerarPdfDocumentoViatura({ titulo: tipo, numero: numeroDoc, data: dataHoje, turno: caixaTurno==='Manha'?'TM - Manha':caixaTurno==='Tarde'?'TT - Tarde':'TN - Noite', loja: lojaLogada?.nome_loja||'', nuit: lojaLogada?.nuit||'-', telLoja: lojaLogada?.username||lojaLogada?.telefone||profile?.telefone||'', emailLoja: lojaLogada?.email||profile?.email||'', endereco: enderecoLoja, cliente: cli.nome, telCliente: cli.tel||'-', nuitCliente: cli.nuit||'-', moradaCliente: cli.morada||'-', campos, extras, subtotal: sub, ivaPerc: produtosFat.length?ivaTipo:'0', ivaValor: iva, total: tot });
     const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href=u; a.download = tipo + ' VIATURA ' + numeroDoc + ' - ' + cli.nome + '.pdf'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(u), 2000);
-    alert(tipo + ' VIATURA ' + numeroDoc + ' guardada no Supabase e PDF baixado com cabecalho da factura, tabela da viatura e rodape.' + (tipo==='FACTURA' ? ' Viatura marcada VENDIDA, stock 0.' : ''));
+    const numBrutoDoc = String(cli.tel||telFat||'').replace(/\D/g,'');
+    const numDoc = numBrutoDoc.length===9 ? '258'+numBrutoDoc : numBrutoDoc;
+    if(numDoc){
+      const textoDoc = [String(lojaLogada?.nome_loja||''), tipo+' VIATURA No: '+numeroDoc, 'Data: '+dataHoje, 'Cliente: '+cli.nome, 'Viatura: '+[fv.tipo,fv.marca,fv.modelo,fv.ano,fv.matricula].filter(Boolean).join(' '), '------------------------------', 'Sub-Total: '+sub.toFixed(0)+'MT', 'IVA: '+iva.toFixed(0)+'MT', 'TOTAL: '+tot.toFixed(0)+'MT', 'Extenso: '+(docVExtra.extenso||numeroPorExtenso(tot)), 'O PDF do documento foi baixado, segue em anexo. Obrigado pela preferencia!'].join('\n');
+      window.open('https://wa.me/'+numDoc+'?text='+encodeURIComponent(textoDoc), '_blank');
+    }
+    alert(tipo + ' VIATURA ' + numeroDoc + ' guardada no Supabase, PDF baixado' + (numDoc ? ' e WhatsApp do cliente aberto. Anexa o PDF baixado na conversa.' : '. Sem numero do cliente, WhatsApp nao abriu.') + (tipo==='FACTURA' ? ' Viatura marcada VENDIDA, stock 0.' : ''));
+    }catch(e:any){ alert('Erro no documento da viatura: '+(e?.message||e)); }
   };
 
   // PDF VERDADEIRO - sem biblioteca, gera PDF real .pdf (nao HTML)
@@ -1413,10 +1421,10 @@ const hojeISO = new Date().toISOString().slice(0,10);
                   <div className="mt-2 flex gap-2">
                     {ramoViaturas ? (<>
                       <div className="grid grid-cols-2 gap-2 w-full">
-                        <button onClick={()=>gerarDocViatura('COTAÇÃO')} className="h-10 bg-[#1e3a8a] text-white rounded-[8px] text-[9px] font-black">COTACAO VIATURA - PDF</button>
-                        <button onClick={()=>gerarDocViatura('FACTURA')} className="h-10 bg-[#16a34a] text-white rounded-[8px] text-[9px] font-black">FACTURA VIATURA - PDF</button>
-                        <button onClick={()=>gerarDocViatura('GUIA DE ENTREGA')} className="h-10 bg-[#facc15] border-2 border-black text-black rounded-[8px] text-[9px] font-black">GUIA DE ENTREGA - PDF</button>
-                        <button onClick={()=>gerarDocViatura('RECIBO')} className="h-10 bg-white border-2 border-black text-black rounded-[8px] text-[9px] font-black">RECIBO VIATURA - PDF</button>
+                        <button type="button" onClick={()=>gerarDocViatura('COTAÇÃO')} className="h-10 bg-[#1e3a8a] text-white rounded-[8px] text-[9px] font-black">COTACAO VIATURA - PDF</button>
+                        <button type="button" onClick={()=>gerarDocViatura('FACTURA')} className="h-10 bg-[#16a34a] text-white rounded-[8px] text-[9px] font-black">FACTURA VIATURA - PDF</button>
+                        <button type="button" onClick={()=>gerarDocViatura('GUIA DE ENTREGA')} className="h-10 bg-[#facc15] border-2 border-black text-black rounded-[8px] text-[9px] font-black">GUIA DE ENTREGA - PDF</button>
+                        <button type="button" onClick={()=>gerarDocViatura('RECIBO')} className="h-10 bg-white border-2 border-black text-black rounded-[8px] text-[9px] font-black">RECIBO VIATURA - PDF</button>
                       </div>
                     </>) : (<>
                       <button onClick={()=>gerarDocCotacaoRecibo('COTAÇÃO')} className="flex-1 h-10 bg-[#1e3a8a] text-white rounded-[8px] text-[9px] font-black">COTAÇÃO - PDF - {produtosFat.length} itens - TOTAL {totalFat.toFixed(0)} MT</button>
