@@ -1,3 +1,4 @@
+// VenderReal.tsx - V78 = V77 + PREENCHIMENTO AUTOMATICO documentos viatura: cliente vem do Faturar, viatura vem de viaturas_loja ligada ao produto do carrinho (produto_id/codigo/nome), extenso e proveniente automaticos. Nao escrever outra vez.
 // VenderReal.tsx - V77 = V76 + SEM MOCKS (viaturas_loja + documentos_viaturas no Supabase) + PDF dos 4 documentos com MESMO cabecalho da factura do Vender, descricao da viatura em TABELA e rodape com endereco, contacto, nome da loja e data de emissao.
 // VenderReal.tsx - V76 = V75.2 + PROTOTIPO VIATURAS APROVADO: ramo Venda de Viaturas e Acessorios abre registo de viatura como produto da loja (stock loja=1, armazem=0, 6 fotos, localizacao) + Cotacao/Factura/Guia de Entrega/Recibo com logo da loja. Outros ramos sem mexer.
 // VenderReal.tsx - V75.2 = V75 + COTAÇÃO VIATURA + RECIBO VIATURA (folhas de papel) quando o ramo e Venda de Viaturas e Acessorios; outros ramos ficam com COTAÇÃO + RECIBO genericos (sem mexer no resto): conta de telefone ja nao bloqueia | botao desbloquear como dono (1) tira palavra IA -> Forma Automática | (2) Vendas Offline ja nao estica os botoes em barras | (3) Menu lateral esquerdo com todos os botoes for function minha_loja: 'Could not find telefone column of lojas' — criarContaLoja agora tenta com todos os campos e, se o Supabase ainda nao tiver a coluna, volta a tentar so com as colunas base (sem telefone/username/logoData/estado) para a loja guardar na mesma. Corre o SQL-V71 primeiro para criar as colunas em falta.
@@ -563,6 +564,49 @@ const hojeISO = new Date().toISOString().slice(0,10);
   const [viaturaSelecionada, setViaturaSelecionada] = useState<any>(null);
   const carregarViaturasLoja = async () => { if(!lojaLogada?.conta_id) return; const {data,error} = await supabase.from('viaturas_loja').select('*').eq('conta_id', String(lojaLogada.conta_id)).order('created_at',{ascending:false}); if(error){ console.log('viaturas_loja:',error.message); setViaturasLoja([]); return; } setViaturasLoja(data||[]); };
   useEffect(()=>{ if(ramoViaturas) carregarViaturasLoja(); },[lojaLogada?.conta_id, ramoViaturas]);
+  const numeroPorExtenso = (valor:number) => {
+    const n = Math.round(Math.abs(valor||0));
+    if(n===0) return 'Zero meticais';
+    const u=['','um','dois','tres','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','catorze','quinze','dezasseis','dezassete','dezoito','dezanove'];
+    const d=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+    const c=['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+    const ate999=(x:number):string=>{ if(x===0) return ''; if(x===100) return 'cem'; const partes:string[]=[]; const cent=Math.floor(x/100), resto=x%100; if(cent) partes.push(c[cent]); if(resto<20){ if(resto) partes.push(u[resto]); } else { partes.push(d[Math.floor(resto/10)]); if(resto%10) partes.push(u[resto%10]); } return partes.join(' e '); };
+    const partes:string[]=[]; const milhoes=Math.floor(n/1000000), mil=Math.floor((n%1000000)/1000), resto=n%1000;
+    if(milhoes) partes.push(milhoes===1?'um milhao':ate999(milhoes)+' milhoes');
+    if(mil) partes.push(mil===1?'mil':ate999(mil)+' mil');
+    if(resto) partes.push(ate999(resto));
+    const texto=partes.join(mil||milhoes ? (resto&&resto<100?' e ':' ') : ' ');
+    return texto.charAt(0).toUpperCase()+texto.slice(1)+' meticais';
+  };
+  const preencherDocViaturaAutomatico = (v:any) => {
+    if(!v) return;
+    setViaturaSelecionada(v);
+    setFormViatura((f:any)=>({...f, tipo:v.tipo||f.tipo, marca:v.marca||'', modelo:v.modelo||'', ano:v.ano||'', matricula:v.matricula||'', chacim:v.chacim||'', motor:v.motor||'', cor:v.cor||'', combustivel:v.combustivel||f.combustivel, caixa:v.caixa||f.caixa, quilometragem:v.quilometragem||'', cilindrada:v.cilindrada||'', capacidade:v.capacidade||'', origem:v.origem||'', estado:v.estado||f.estado, preco:String(v.preco||f.preco||''), negociavel:v.negociavel||f.negociavel, provincia:v.provincia||'', distrito:v.distrito||'', bairro:v.bairro||'', parque:v.parque||'', referencia:v.referencia||'', contacto:v.contacto||'', descricao:v.descricao||''}));
+    setDocVViatura({marca:v.marca||'', chacim:v.chacim||'', motor:v.motor||'', modelo:[v.modelo,v.ano].filter(Boolean).join(' '), cor:v.cor||'', combustivel:v.combustivel||'', cilindrada:v.cilindrada||'', capacidade:v.capacidade||'', origem:v.origem||''});
+    setDocVExtra((x:any)=>({...x, proveniente:x.proveniente||('Venda de '+(v.tipo||'viatura')+' '+[v.marca,v.modelo,v.ano,v.matricula].filter(Boolean).join(' '))}));
+  };
+  // AUTOMATICO: produto do carrinho -> viatura guardada; cliente do Faturar -> documento
+  useEffect(()=>{
+    if(!ramoViaturas) return;
+    setDocVCliente((cli:any)=>({...cli, nome:cli.nome||nomeFat||'', tel:cli.tel||telFat||'', nuit:cli.nuit||nuitFat||''}));
+    const p:any = produtosFat[0];
+    if(!p) return;
+    const nomeProduto = String(p.nome||'').toLowerCase();
+    const match = (viaturasLoja||[]).find((v:any)=> String(v.produto_id||'')===String(p.id||'') || (v.codigo && String(v.codigo)===String(p.codigo||'')) || (v.marca && v.modelo && nomeProduto.includes(String(v.marca).toLowerCase()) && nomeProduto.includes(String(v.modelo).toLowerCase())));
+    if(match && String(viaturaSelecionada?.id||'')!==String(match.id||'')) preencherDocViaturaAutomatico(match);
+    else if(!match && !docVViatura.marca){
+      const partes = String(p.nome||'').trim().split(/\s+/);
+      const tipoConhecido = ['carro','mota','motocicleta','camioneta','autocarro'].includes((partes[0]||'').toLowerCase());
+      setDocVViatura((dv:any)=>({...dv, marca:dv.marca||(tipoConhecido?partes[1]||'':partes[0]||''), modelo:dv.modelo||partes.slice(tipoConhecido?2:1).join(' ')}));
+    }
+  },[ramoViaturas, produtosFat, viaturasLoja, nomeFat, telFat, nuitFat]);
+  // AUTOMATICO: valor por extenso segue o total do carrinho/preco
+  useEffect(()=>{
+    if(!ramoViaturas) return;
+    const totAuto = produtosFat.length ? produtosFat.reduce((s:any,p:any)=>s+Number(p.preco||0)*Number(p.qtd||1)*(1-Number(p.desc||0)/100),0) : (parseFloat(formViatura.preco)||0);
+    if(totAuto>0) setDocVExtra((x:any)=> x.extenso===numeroPorExtenso(totAuto) ? x : {...x, extenso:numeroPorExtenso(totAuto)});
+  },[ramoViaturas, produtosFat, formViatura.preco]);
+
   const lerFotoViatura = (idx:number, file:any) => { if(!file) return; const r=new FileReader(); r.onload=()=>{ const img=new Image(); img.onload=()=>{ const cv=document.createElement('canvas'); const max=900; const esc=Math.min(1, max/Math.max(img.naturalWidth||max, img.naturalHeight||max)); cv.width=Math.round((img.naturalWidth||max)*esc); cv.height=Math.round((img.naturalHeight||max)*esc); const ctx=cv.getContext('2d'); if(ctx){ ctx.drawImage(img,0,0,cv.width,cv.height); const url=cv.toDataURL('image/jpeg',0.72); setFotosViatura(prev=>prev.map((f,i)=>i===idx?url:f)); } }; img.src=String(r.result||''); }; r.readAsDataURL(file); };
   const guardarViaturaProduto = async () => {
     if(!formViatura.marca.trim() || !formViatura.modelo.trim()){ alert('Escreve Marca e Modelo da viatura.'); return; }
@@ -704,11 +748,15 @@ const hojeISO = new Date().toISOString().slice(0,10);
 
   // V75.2 - COTAÇÃO VIATURA / RECIBO VIATURA, iguais as folhas de papel. V77: gravam em documentos_viaturas, PDF igual a factura.
   const gerarDocViatura = async (tipo:'COTAÇÃO'|'RECIBO'|'FACTURA'|'GUIA DE ENTREGA') => {
-    if(produtosFat.length===0 && !(parseFloat(formViatura.preco)>0)){ alert('Adicione a viatura / produto primeiro, ou preenche o preco no registo da viatura.'); return; }
+    if(produtosFat.length===0 && !(parseFloat(fv.preco)>0)){ alert('Adicione a viatura / produto primeiro, ou preenche o preco no registo da viatura.'); return; }
     const numeroDoc = gerarNumeroFatura(caixaTurno);
     const dataHoje = new Date().toLocaleDateString('pt-MZ');
+    let vAuto:any = viaturaSelecionada;
+    if(!vAuto && produtosFat[0]?.id){ const q:any = await supabase.from('viaturas_loja').select('*').eq('produto_id', String(produtosFat[0].id)).maybeSingle(); if(q.data){ vAuto=q.data; preencherDocViaturaAutomatico(q.data); } }
+    const fv:any = vAuto ? {...formViatura, tipo:vAuto.tipo||fv.tipo, marca:vAuto.marca||fv.marca, modelo:vAuto.modelo||fv.modelo, ano:vAuto.ano||fv.ano, matricula:vAuto.matricula||fv.matricula, chacim:vAuto.chacim||fv.chacim, motor:vAuto.motor||fv.motor, cor:vAuto.cor||fv.cor, combustivel:vAuto.combustivel||fv.combustivel, caixa:vAuto.caixa||fv.caixa, quilometragem:vAuto.quilometragem||fv.quilometragem, cilindrada:vAuto.cilindrada||fv.cilindrada, capacidade:vAuto.capacidade||fv.capacidade, origem:vAuto.origem||fv.origem, estado:vAuto.estado||fv.estado, preco:String(vAuto.preco||fv.preco||''), provincia:vAuto.provincia||fv.provincia, distrito:vAuto.distrito||fv.distrito, bairro:vAuto.bairro||fv.bairro, parque:vAuto.parque||fv.parque, referencia:vAuto.referencia||fv.referencia, descricao:vAuto.descricao||fv.descricao} : formViatura;
+    const dv:any = {marca:dv.marca||fv.marca, chacim:dv.chacim||fv.chacim, motor:dv.motor||fv.motor, modelo:dv.modelo||[fv.modelo,fv.ano].filter(Boolean).join(' '), cor:dv.cor||fv.cor, combustivel:dv.combustivel||fv.combustivel, cilindrada:dv.cilindrada||fv.cilindrada, capacidade:dv.capacidade||fv.capacidade, origem:dv.origem||fv.origem};
     const cli = {...docVCliente, nome: docVCliente.nome||nomeFat||'Cliente', nuit: docVCliente.nuit||nuitFat||'', tel: docVCliente.tel||telFat||''};
-    const precoViatura = parseFloat(formViatura.preco)||0; const sub = produtosFat.length?subtotalFat:precoViatura; const iva = produtosFat.length?ivaVal:0; const tot = produtosFat.length?totalFat:precoViatura;
+    const precoViatura = parseFloat(fv.preco)||0; const sub = produtosFat.length?subtotalFat:precoViatura; const iva = produtosFat.length?ivaVal:0; const tot = produtosFat.length?totalFat:precoViatura;
     const linhas:string[] = [];
     linhas.push(String((lojaLogada as any)?.nome_loja||(lojaLogada as any)?.nomeLoja||'') + ' - NUIT: ' + String((lojaLogada as any)?.nuit||'-') + ' - Tel: ' + String((lojaLogada as any)?.username||''));
     linhas.push(String((lojaLogada as any)?.endereco||'') + ' - ' + String((lojaLogada as any)?.cidade||''));
@@ -719,11 +767,11 @@ const hojeISO = new Date().toISOString().slice(0,10);
     linhas.push('NUIT: ' + (cli.nuit||'-')); linhas.push('Tel.: ' + (cli.tel||'-')); linhas.push('Fax: ' + (cli.fax||'-'));
     linhas.push('');
     linhas.push('VIATURA');
-    linhas.push('Marca: ' + (docVViatura.marca||'-')); linhas.push('Chacim: ' + (docVViatura.chacim||'-')); linhas.push('N do Motor: ' + (docVViatura.motor||'-'));
-    linhas.push('Modelo: ' + (docVViatura.modelo||'-')); linhas.push('Cor: ' + (docVViatura.cor||'-')); linhas.push('Combustivel: ' + (docVViatura.combustivel||'-'));
-    linhas.push('Cilindrada: ' + (docVViatura.cilindrada||formViatura.cilindrada||'-')); linhas.push('Capacidade: ' + (docVViatura.capacidade||formViatura.capacidade||'-')); linhas.push('Origem: ' + (docVViatura.origem||formViatura.origem||'-'));
-    linhas.push('Tipo: ' + formViatura.tipo + ' - Ano: ' + (formViatura.ano||'-') + ' - Matricula: ' + (formViatura.matricula||'-') + ' - Caixa: ' + formViatura.caixa + ' - Km: ' + (formViatura.quilometragem||'-'));
-    linhas.push('Localizacao da viatura: ' + ([formViatura.parque,formViatura.bairro,formViatura.distrito,formViatura.provincia,formViatura.referencia].filter(Boolean).join(' - ')||'-'));
+    linhas.push('Marca: ' + (dv.marca||'-')); linhas.push('Chacim: ' + (dv.chacim||'-')); linhas.push('N do Motor: ' + (dv.motor||'-'));
+    linhas.push('Modelo: ' + (dv.modelo||'-')); linhas.push('Cor: ' + (dv.cor||'-')); linhas.push('Combustivel: ' + (dv.combustivel||'-'));
+    linhas.push('Cilindrada: ' + (dv.cilindrada||fv.cilindrada||'-')); linhas.push('Capacidade: ' + (dv.capacidade||fv.capacidade||'-')); linhas.push('Origem: ' + (dv.origem||fv.origem||'-'));
+    linhas.push('Tipo: ' + fv.tipo + ' - Ano: ' + (fv.ano||'-') + ' - Matricula: ' + (fv.matricula||'-') + ' - Caixa: ' + fv.caixa + ' - Km: ' + (fv.quilometragem||'-'));
+    linhas.push('Localizacao da viatura: ' + ([fv.parque,fv.bairro,fv.distrito,fv.provincia,fv.referencia].filter(Boolean).join(' - ')||'-'));
     linhas.push('');
     if(tipo==='COTAÇÃO' || tipo==='FACTURA' || tipo==='GUIA DE ENTREGA'){
       linhas.push('PRECO');
@@ -734,23 +782,23 @@ const hojeISO = new Date().toISOString().slice(0,10);
       linhas.push('Prazo de Entrega: ' + (docVExtra.prazoEntrega||'-'));
       linhas.push('Condicoes de pagamento: ' + (docVExtra.condPagamento||'-') + ' %');
       linhas.push('GUIA DE REMESSA No: ' + (docVExtra.guiaRemessa||'-') + ' - REQUISICAO No: ' + (docVExtra.requisicao||'-'));
-      linhas.push('Extenso: ' + (docVExtra.extenso||'-'));
+      linhas.push('Extenso: ' + (docVExtra.extenso||numeroPorExtenso(tot)));
     } else {
       linhas.push('Recebemos de ' + cli.nome + ' a quantia de ' + tot.toFixed(0) + ' MT');
-      linhas.push('Extenso: ' + (docVExtra.extenso||'-'));
-      linhas.push('Proveniente de: ' + (docVExtra.proveniente||'-'));
+      linhas.push('Extenso: ' + (docVExtra.extenso||numeroPorExtenso(tot)));
+      linhas.push('Proveniente de: ' + (docVExtra.proveniente||('Venda de '+fv.tipo+' '+[fv.marca,fv.modelo,fv.ano,fv.matricula].filter(Boolean).join(' '))));
       linhas.push('Forma de pagamento: ' + docVExtra.formaPagamento + (docVExtra.formaPagamento==='Cheque' ? ' - Cheque n.: ' + docVExtra.chequeNum : ''));
       linhas.push('Conta Bancaria: ' + (docVExtra.contaBanco||'-') + ' - NIB: ' + (docVExtra.nib||'-'));
       linhas.push('de que passamos o presente recibo.');
     }
-    if(tipo==='GUIA DE ENTREGA'){ linhas.push(''); linhas.push('ENTREGA'); linhas.push('Quem entregou: ______________________  Quem recebeu: ' + cli.nome); linhas.push('Estado na entrega: ' + formViatura.estado + ' - Km na entrega: ' + (formViatura.quilometragem||'-')); linhas.push('Chaves entregues: ____  Documentos entregues: Livre-te / Titulo / Seguro'); }
+    if(tipo==='GUIA DE ENTREGA'){ linhas.push(''); linhas.push('ENTREGA'); linhas.push('Quem entregou: ______________________  Quem recebeu: ' + cli.nome); linhas.push('Estado na entrega: ' + fv.estado + ' - Km na entrega: ' + (fv.quilometragem||'-')); linhas.push('Chaves entregues: ____  Documentos entregues: Livre-te / Titulo / Seguro'); }
     linhas.push(''); linhas.push('Assinatura da loja: ______________________   Assinatura do cliente: ______________________'); linhas.push('(Assinatura e Carimbo)');
-    const campos:any[] = [['Tipo',formViatura.tipo],['Marca',docVViatura.marca||formViatura.marca],['Modelo',docVViatura.modelo||formViatura.modelo],['Ano',formViatura.ano],['Matricula',formViatura.matricula],['Chassi / Chacim',docVViatura.chacim||formViatura.chacim],['N do Motor',docVViatura.motor||formViatura.motor],['Cor',docVViatura.cor||formViatura.cor],['Combustivel',docVViatura.combustivel||formViatura.combustivel],['Caixa',formViatura.caixa],['Quilometragem',formViatura.quilometragem],['Cilindrada',docVViatura.cilindrada||formViatura.cilindrada],['Capacidade / Lugares',docVViatura.capacidade||formViatura.capacidade],['Origem',docVViatura.origem||formViatura.origem],['Estado',formViatura.estado],['Localizacao',[formViatura.parque,formViatura.bairro,formViatura.distrito,formViatura.provincia,formViatura.referencia].filter(Boolean).join(' - ')],['Descricao',formViatura.descricao]];
+    const campos:any[] = [['Tipo',fv.tipo],['Marca',dv.marca||fv.marca],['Modelo',dv.modelo||fv.modelo],['Ano',fv.ano],['Matricula',fv.matricula],['Chassi / Chacim',dv.chacim||fv.chacim],['N do Motor',dv.motor||fv.motor],['Cor',dv.cor||fv.cor],['Combustivel',dv.combustivel||fv.combustivel],['Caixa',fv.caixa],['Quilometragem',fv.quilometragem],['Cilindrada',dv.cilindrada||fv.cilindrada],['Capacidade / Lugares',dv.capacidade||fv.capacidade],['Origem',dv.origem||fv.origem],['Estado',fv.estado],['Localizacao',[fv.parque,fv.bairro,fv.distrito,fv.provincia,fv.referencia].filter(Boolean).join(' - ')],['Descricao',fv.descricao]];
     const extras:string[] = linhas.filter((l:string)=>/Validade|Prazo|Condicoes|GUIA DE REMESSA|Extenso|Recebemos|Proveniente|Forma de pagamento|Conta Bancaria|presente recibo|ENTREGA|Quem entregou|Estado na entrega|Chaves entregues/.test(l));
-    const registoDoc:any = { conta_id: String(lojaLogada?.conta_id||''), viatura_id: viaturaSelecionada?.id?String(viaturaSelecionada.id):null, produto_id: produtosFat[0]?.id?String(produtosFat[0].id):(viaturaSelecionada?.produto_id?String(viaturaSelecionada.produto_id):null), tipo, numero: numeroDoc, cliente: cli.nome, cliente_tel: cli.tel, cliente_nuit: cli.nuit, cliente_morada: cli.morada, cliente_email: cli.email, marca: docVViatura.marca||formViatura.marca, modelo: docVViatura.modelo||formViatura.modelo, matricula: formViatura.matricula, chacim: docVViatura.chacim||formViatura.chacim, motor: docVViatura.motor||formViatura.motor, localizacao: [formViatura.parque,formViatura.bairro,formViatura.distrito,formViatura.provincia,formViatura.referencia].filter(Boolean).join(' - '), subtotal: sub, iva, total: tot, forma_pagamento: docVExtra.formaPagamento, extenso: docVExtra.extenso, linhas };
+    const registoDoc:any = { conta_id: String(lojaLogada?.conta_id||''), viatura_id: vAuto?.id?String(viaturaSelecionada.id):null, produto_id: produtosFat[0]?.id?String(produtosFat[0].id):(vAuto?.produto_id?String(viaturaSelecionada.produto_id):null), tipo, numero: numeroDoc, cliente: cli.nome, cliente_tel: cli.tel, cliente_nuit: cli.nuit, cliente_morada: cli.morada, cliente_email: cli.email, marca: dv.marca||fv.marca, modelo: dv.modelo||fv.modelo, matricula: fv.matricula, chacim: dv.chacim||fv.chacim, motor: dv.motor||fv.motor, localizacao: [fv.parque,fv.bairro,fv.distrito,fv.provincia,fv.referencia].filter(Boolean).join(' - '), subtotal: sub, iva, total: tot, forma_pagamento: docVExtra.formaPagamento, extenso: docVExtra.extenso||numeroPorExtenso(tot), linhas };
     const rd:any = await supabase.from('documentos_viaturas').insert([registoDoc]).select().single();
     if(rd.error){ alert('NAO GEREI O DOCUMENTO: '+rd.error.message+' — Corre o SQL das viaturas no Supabase e tenta outra vez.'); return; }
-    if(tipo==='FACTURA' && viaturaSelecionada?.id){ await supabase.from('viaturas_loja').update({estado_venda:'vendida', stock:0}).eq('id', viaturaSelecionada.id); if(viaturaSelecionada.produto_id) await supabase.from('produtos_loja').update({stock_loja:0, venda_hoje:1}).eq('id', viaturaSelecionada.produto_id); carregarViaturasLoja(); carregarTudo(lojaLogada.conta_id); }
+    if(tipo==='FACTURA' && vAuto?.id){ await supabase.from('viaturas_loja').update({estado_venda:'vendida', stock:0}).eq('id', vAuto.id); if(vAuto.produto_id) await supabase.from('produtos_loja').update({stock_loja:0, venda_hoje:1}).eq('id', vAuto.produto_id); carregarViaturasLoja(); carregarTudo(lojaLogada.conta_id); }
     const enderecoLoja = [lojaLogada?.endereco, lojaLogada?.cidade, lojaLogada?.provincia].filter(Boolean).join(' - ') || 'Maputo';
     const b = await gerarPdfDocumentoViatura({ titulo: tipo, numero: numeroDoc, data: dataHoje, turno: caixaTurno==='Manha'?'TM - Manha':caixaTurno==='Tarde'?'TT - Tarde':'TN - Noite', loja: lojaLogada?.nome_loja||'', nuit: lojaLogada?.nuit||'-', telLoja: lojaLogada?.username||lojaLogada?.telefone||profile?.telefone||'', emailLoja: lojaLogada?.email||profile?.email||'', endereco: enderecoLoja, cliente: cli.nome, telCliente: cli.tel||'-', nuitCliente: cli.nuit||'-', moradaCliente: cli.morada||'-', campos, extras, subtotal: sub, ivaPerc: produtosFat.length?ivaTipo:'0', ivaValor: iva, total: tot });
     const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href=u; a.download = tipo + ' VIATURA ' + numeroDoc + ' - ' + cli.nome + '.pdf'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(u), 2000);
@@ -1344,7 +1392,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
                         <input value={docVViatura.capacidade} onChange={e=>setDocVViatura({...docVViatura, capacidade:e.target.value})} placeholder="Capacidade" className="border rounded px-2 py-1 text-[10px] bg-white" />
                         <input value={docVViatura.origem} onChange={e=>setDocVViatura({...docVViatura, origem:e.target.value})} placeholder="Origem" className="border rounded px-2 py-1 text-[10px] bg-white" />
                       </div>
-                      <button onClick={()=>{ const p:any = produtosFat[0]; if(p) setDocVViatura({...docVViatura, marca: docVViatura.marca||String(p.nome||'').split(' ')[0], modelo: docVViatura.modelo||String(p.nome||'')}); }} className="mt-2 w-full bg-white border border-[#1e3a8a] text-[#1e3a8a] rounded-full py-1 text-[9px] font-bold">Usar nome do 1o produto do carrinho como Marca / Modelo</button>
+                      <button onClick={()=>{ const p:any = produtosFat[0]; if(p) setDocVViatura({...docVViatura, marca: docVViatura.marca||String(p.nome||'').split(' ')[0], modelo: docVViatura.modelo||String(p.nome||'')}); }} className="mt-2 w-full bg-white border border-[#1e3a8a] text-[#1e3a8a] rounded-full py-1 text-[9px] font-bold">Preenchimento automatico: viatura e cliente vem do registo e do Faturar</button>
                       <div className="mt-3 font-bold text-[10px]">PREÇO / PAGAMENTO</div>
                       <div className="grid grid-cols-2 gap-2 mt-1">
                         <input value={docVExtra.validadeDias} onChange={e=>setDocVExtra({...docVExtra, validadeDias:e.target.value})} placeholder="Validade da Cotacao (dias)" className="border rounded px-2 py-1 text-[10px] bg-white" />
