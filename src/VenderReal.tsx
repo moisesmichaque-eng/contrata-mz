@@ -1,3 +1,4 @@
+// VenderReal.tsx - V81 = V80 + preenchimento automatico ao SELECIONAR produto outra vez a funcionar: cada produto novo no carrinho preenche de novo (antes so preenchia se marca estivesse vazia), busca viatura_loja por produto_id directo no Supabase se nao estiver na lista.
 // VenderReal.tsx - V80 = V79 + correcao parenteses a mais na condicao do gerarDocViatura que fazia falhar o build.
 // VenderReal.tsx - V79 = V78 + CORRECAO botoes documentos viatura (fv/dv referenciavam-se a si proprios, erro silencioso) + try/catch com alerta + PDF baixa e WhatsApp directo do cliente igual a factura.
 // VenderReal.tsx - V78 = V77 + PREENCHIMENTO AUTOMATICO documentos viatura: cliente vem do Faturar, viatura vem de viaturas_loja ligada ao produto do carrinho (produto_id/codigo/nome), extenso e proveniente automaticos. Nao escrever outra vez.
@@ -587,21 +588,30 @@ const hojeISO = new Date().toISOString().slice(0,10);
     setDocVViatura({marca:v.marca||'', chacim:v.chacim||'', motor:v.motor||'', modelo:[v.modelo,v.ano].filter(Boolean).join(' '), cor:v.cor||'', combustivel:v.combustivel||'', cilindrada:v.cilindrada||'', capacidade:v.capacidade||'', origem:v.origem||''});
     setDocVExtra((x:any)=>({...x, proveniente:x.proveniente||('Venda de '+(v.tipo||'viatura')+' '+[v.marca,v.modelo,v.ano,v.matricula].filter(Boolean).join(' '))}));
   };
-  // AUTOMATICO: produto do carrinho -> viatura guardada; cliente do Faturar -> documento
+  const [ultimoProdutoDoc, setUltimoProdutoDoc] = useState('');
+  // AUTOMATICO: ao SELECIONAR o produto, preenche logo o documento. Produto novo = preenche de novo.
   useEffect(()=>{
     if(!ramoViaturas) return;
-    setDocVCliente((cli:any)=>({...cli, nome:cli.nome||nomeFat||'', tel:cli.tel||telFat||'', nuit:cli.nuit||nuitFat||''}));
-    const p:any = produtosFat[0];
-    if(!p) return;
+    setDocVCliente((cli:any)=>({...cli, nome:nomeFat||cli.nome||'', tel:telFat||cli.tel||'', nuit:nuitFat||cli.nuit||''}));
+    const p:any = produtosFat[produtosFat.length-1];
+    if(!p){ if(ultimoProdutoDoc) setUltimoProdutoDoc(''); return; }
+    const chaveProduto = String(p.id||'')+'|'+String(p.nome||'');
+    if(chaveProduto===ultimoProdutoDoc) return;
+    setUltimoProdutoDoc(chaveProduto);
     const nomeProduto = String(p.nome||'').toLowerCase();
     const match = (viaturasLoja||[]).find((v:any)=> String(v.produto_id||'')===String(p.id||'') || (v.codigo && String(v.codigo)===String(p.codigo||'')) || (v.marca && v.modelo && nomeProduto.includes(String(v.marca).toLowerCase()) && nomeProduto.includes(String(v.modelo).toLowerCase())));
-    if(match && String(viaturaSelecionada?.id||'')!==String(match.id||'')) preencherDocViaturaAutomatico(match);
-    else if(!match && !docVViatura.marca){
-      const partes = String(p.nome||'').trim().split(/\s+/);
-      const tipoConhecido = ['carro','mota','motocicleta','camioneta','autocarro'].includes((partes[0]||'').toLowerCase());
-      setDocVViatura((dv:any)=>({...dv, marca:dv.marca||(tipoConhecido?partes[1]||'':partes[0]||''), modelo:dv.modelo||partes.slice(tipoConhecido?2:1).join(' ')}));
-    }
-  },[ramoViaturas, produtosFat, viaturasLoja, nomeFat, telFat, nuitFat]);
+    const preencherDoNome = () => {
+      const partes = String(p.nome||'').trim().split(/\s+/).filter(Boolean);
+      const tipoConhecido = ['carro','mota','motocicleta','camioneta','autocarro','viatura'].includes((partes[0]||'').toLowerCase());
+      setViaturaSelecionada(null);
+      setDocVViatura({marca:(tipoConhecido?partes[1]||'':partes[0]||''), chacim:'', motor:'', modelo:partes.slice(tipoConhecido?2:1).join(' '), cor:'', combustivel:'', cilindrada:'', capacidade:'', origem:''});
+      setFormViatura((f:any)=>({...f, tipo:tipoConhecido?partes[0]:f.tipo, marca:(tipoConhecido?partes[1]||'':partes[0]||''), modelo:partes.slice(tipoConhecido?2:1).join(' '), preco:String(p.preco||p.precoUnit||f.preco||'')}));
+    };
+    if(match){ preencherDocViaturaAutomatico(match); return; }
+    preencherDoNome();
+    // Se a viatura guardada nao estava na lista (conta_id diferente), busca directo pelo produto
+    (async()=>{ try{ const q:any = await supabase.from('viaturas_loja').select('*').eq('produto_id', String(p.id)).maybeSingle(); if(q.data) preencherDocViaturaAutomatico(q.data); }catch(e){} })();
+  },[ramoViaturas, produtosFat, viaturasLoja, nomeFat, telFat, nuitFat, ultimoProdutoDoc]);
   // AUTOMATICO: valor por extenso segue o total do carrinho/preco
   useEffect(()=>{
     if(!ramoViaturas) return;
