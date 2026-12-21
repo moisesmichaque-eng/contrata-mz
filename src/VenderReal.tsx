@@ -1,3 +1,4 @@
+// VenderReal.tsx - V80 = V79 + correcao parenteses a mais na condicao do gerarDocViatura que fazia falhar o build.
 // VenderReal.tsx - V79 = V78 + CORRECAO botoes documentos viatura (fv/dv referenciavam-se a si proprios, erro silencioso) + try/catch com alerta + PDF baixa e WhatsApp directo do cliente igual a factura.
 // VenderReal.tsx - V78 = V77 + PREENCHIMENTO AUTOMATICO documentos viatura: cliente vem do Faturar, viatura vem de viaturas_loja ligada ao produto do carrinho (produto_id/codigo/nome), extenso e proveniente automaticos. Nao escrever outra vez.
 // VenderReal.tsx - V77 = V76 + SEM MOCKS (viaturas_loja + documentos_viaturas no Supabase) + PDF dos 4 documentos com MESMO cabecalho da factura do Vender, descricao da viatura em TABELA e rodape com endereco, contacto, nome da loja e data de emissao.
@@ -749,7 +750,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
 
   // V75.2 - COTAÇÃO VIATURA / RECIBO VIATURA, iguais as folhas de papel. V77: gravam em documentos_viaturas, PDF igual a factura.
   const gerarDocViatura = async (tipo:'COTAÇÃO'|'RECIBO'|'FACTURA'|'GUIA DE ENTREGA') => { try{
-    if(produtosFat.length===0 && !(parseFloat(formViatura.preco)>0) && !(parseFloat(String(viaturaSelecionada?.preco||''))>0)) ){ alert('Adicione a viatura / produto primeiro, ou preenche o preco no registo da viatura.'); return; }
+    if(produtosFat.length===0 && !(parseFloat(formViatura.preco)>0) && !(parseFloat(String(viaturaSelecionada?.preco||''))>0) ){ alert('Adicione a viatura / produto primeiro, ou preenche o preco no registo da viatura.'); return; }
     const numeroDoc = gerarNumeroFatura(caixaTurno);
     const dataHoje = new Date().toLocaleDateString('pt-MZ');
     let vAuto:any = viaturaSelecionada;
