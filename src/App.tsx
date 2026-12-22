@@ -1,3 +1,4 @@
+// App-V91 = V90 + texto boas-vindas simples e rapido (sai facil) + removido texto Mocambique Maputo Matola Xai-Xai da barra de cima dos modulos.
 // App-V90 = V71.2 + PORTAS DE ENTRADA: conta geral (email OU telefone) entra uma vez e os 4 modulos abrem sem pedir username/password outra vez. abrirModulo/requireAuth/tabPendente reconhecem contaTelefone; Contratos recebe authUserParaModulos/profileParaModulos igual aos outros; erro ao carregar perfil ja nao abre modal de login.
 // App.tsx - V71.2 = V71.1 + CORRECAO DEFINITIVA erro React #310: TelaNovaPassword fora do App e chamada como <TelaNovaPassword />.
 // App.tsx - V70 = V69 + CORRECAO PAINEL DONO: o painel do dono so abre com 3 cliques no logo da pagina INICIO (antes abria com o ENCONTRAR / CONTRATOS aberto).
@@ -819,7 +820,7 @@ export default function App(){
           </header>
           <section className="mt-3 rounded-2xl bg-gradient-to-r from-green-800 to-green-600 px-4 py-3 text-white shadow-lg sm:mt-10 sm:px-8 sm:py-5">
             <h2 className="text-xl font-black sm:text-2xl">Bem-vindo à Wezha-Totshe</h2>
-            <p className="mt-2 text-sm font-semibold">Onde a sua vida fica facilitada. Tornamos todo o processo simples e fácil.</p>
+            <p className="mt-2 text-sm font-semibold">Onde a sua vida fica facilitada. Tornamos todo o processo simples e rápido.</p>
           </section>
           <section className="mt-3 rounded-2xl bg-[#0B3D91] p-3 shadow-xl sm:mt-8 sm:p-7">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-5">
@@ -876,7 +877,6 @@ export default function App(){
           </div>
           <div style={{display:'flex', gap:6, flexWrap:'wrap'}}><button onClick={()=>setTab('home')} className="btn-tab" style={{padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background:'white', color:'#0B3D91'}}>INÍCIO</button>{tabs.map((t:any)=> <button key={t.id} onClick={()=>abrirModulo(t.id)} className={`btn-tab ${tab===t.id?'ativo':''}`} style={{display:'flex',alignItems:'center',gap:6,padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background: tab===t.id ? t.cor : 'white', color: tab===t.id ? 'white' : '#0B3D91'}}>{t.id==='viajar'?<CoasterIcon size={36}/>:<span aria-hidden="true">{t.icon}</span>}{t.label}</button>)}</div>
           <div style={{marginLeft:'auto', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', justifyContent:'flex-end'}}>
-            <div style={{color:'white', fontSize:11, fontWeight:700}}>🇲🇿 Moçambique • Maputo • Matola • Xai-Xai</div>
             {authUserParaModulos ? (
               <>
                 <span style={{color:'white', fontSize:11, fontWeight:800}}>{profileParaModulos?.nome||authUserParaModulos.user_metadata?.nome||authUserParaModulos.email||authUserParaModulos.phone}</span>
