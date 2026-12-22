@@ -1,3 +1,4 @@
+// VenderReal.tsx - V89 = V87 + PORTA DE ENTRADA: conta geral entra uma vez, modulo nao pede username/password outra vez. Procura a loja existente por conta_id, telefone (ultimos 9), username ou email e entra directo; formulario de perfil so se ainda nao houver loja. Ecrã LOGIN username/password removido do modulo.
 // VenderReal.tsx - V87 = V86 + FORMULARIO VIATURAS REFEITO sem repeticao: cliente (a) sobe para lugar dados comprador (b), viatura sobe para lugar produtos (2), preco/pagamento (M) sobe para lugar itens (N). Botao PRODUTOS passa a VIATURA e abre painel Minhas Viaturas; selecionar preenche tudo automatico. So em viaturas.
 // VenderReal.tsx - V86 = V85 + 4 botoes de documentos no menu (Cotacao, Factura, Guia de Entrega, Recibo): clicar abre o Facturar com o formulario desse documento, campos proprios de cada um, preenchimento automatico, botao gerar so desse documento.
 // VenderReal.tsx - V85 = V84 + menu viaturas so com 4 botoes: Painel, Facturar, Registo de Viaturas (formulario), Viaturas Registadas (lista VER/EDITAR). Saem Clientes, Caixa, Fechar, Relatorios nesse modo.
@@ -18,6 +19,7 @@ import { supabase, type UserProfile } from './supabase';
 
 export default function VenderFixIVATabs({ authUser, profile, requireAuth, onSignOut }: { authUser?: any; profile?: UserProfile | null; requireAuth?: () => boolean; onSignOut?: () => void } = {}){
   const [lojaLogada, setLojaLogada] = useState<any>(null);
+  const [aProcurarLoja, setAProcurarLoja] = useState(true);
   const [negocioTab, setNegocioTab] = useState<'painel'|'faturar'|'vender'|'vendas'|'stock'|'registadas'|'clientes'|'fornecedores'|'caixa'|'relatorios'|'fechar'>('painel');
   const [mostrarMenu, setMostrarMenu] = useState(false); // V73 - Menu lateral esquerdo
   // V74 - ASSOCIAR A ENCONTRAR: o que fica exposto em Encontrar > Produtos
@@ -454,10 +456,16 @@ const hojeISO = new Date().toISOString().slice(0,10);
     // V72 FIX - NUNCA mais usa rpc('minha_loja'): essa funcao nao tem permissao para o utilizador logado
     // e bloqueava a entrada com 'permission denied'. Le direto da tabela lojas (RLS) — sem funcao, sem permissao.
     // Se ainda nao houver loja, NAO mostra erro: mostra o formulario de criar loja (e offline funciona na mesma).
-    supabase.from('lojas').select('*').eq('conta_id', authUser.id).maybeSingle().then(({data,error}:any)=>{
+    setAProcurarLoja(true);
+    const tel9=String(profile?.telefone||'').replace(/\D/g,'').slice(-9);
+    const filtrosLoja=['conta_id.eq.'+authUser.id];
+    if(tel9 && tel9.length===9){ filtrosLoja.push('telefone.ilike.%'+tel9); filtrosLoja.push('username.ilike.%'+tel9); }
+    if(profile?.email) filtrosLoja.push('email.eq.'+profile.email);
+    supabase.from('lojas').select('*').or(filtrosLoja.join(',')).limit(1).then(({data,error}:any)=>{
       if(!active) return;
-      if(error){ console.log('V72: sem loja ainda / erro ao ler lojas:', error.message); setLojaLogada(null); setStockProdutos([]); setFaturas([]); return; }
-      const loja=data;
+      setAProcurarLoja(false);
+      if(error){ console.log('V89: erro ao ler lojas:', error.message); setLojaLogada(null); setStockProdutos([]); setFaturas([]); return; }
+      const loja=(data&&data[0])||null;
       if(!loja){ setLojaLogada(null); setStockProdutos([]); setFaturas([]); return; }
       setLojaLogada(loja);
       setPerfilEdit({nomeLoja:loja.nome_loja||'', nuit:loja.nuit||'', endereco:loja.endereco||'', provincia:loja.provincia||'', distrito:loja.cidade||'', ramo:loja.ramo||'', tel:profile?.telefone||'', password:'', novaPassword:'', logoData:loja.logoData||'', funcionarios:loja.funcionarios||[]});
@@ -1216,6 +1224,9 @@ const hojeISO = new Date().toISOString().slice(0,10);
   }
 
 
+  if(aProcurarLoja && authUser){
+    return (<div className="min-h-[55vh] bg-[#1e2f4a] flex items-center justify-center p-4"><div className="text-center"><div className="text-white font-black text-[15px]">A abrir a tua loja...</div><div className="text-white/70 text-[11px] mt-1">Ja estas dentro da conta geral, nao precisas de meter credenciais outra vez.</div></div></div>);
+  }
   if(!lojaLogada){
     return (
       <div className="min-h-screen bg-[#1e2f4a] flex items-center justify-center p-4">
@@ -1239,7 +1250,7 @@ const hojeISO = new Date().toISOString().slice(0,10);
               <button onClick={reenviarCodigo} className="w-full mt-2 bg-white/10 text-white py-2 rounded-full text-[10px]">Não recebi — Reenviar LINK por Email</button>
               <button onClick={()=>setActivacao(null)} className="w-full mt-2 bg-white/10 text-white py-2 rounded-full text-[10px]">Voltar</button>
             </div>
-          ) : mostrarLogin==='cadastro' ? (
+          ) : true ? (
             <div className="mt-4 space-y-2">
               <div><label className="block text-[10px] font-bold text-white">NOME DA LOJA / EMPRESA *</label><input value={formLojaLogin.nomeLoja} onChange={e=>setFormLojaLogin({...formLojaLogin, nomeLoja:e.target.value})} placeholder="Ex: Ferragem Central Matola" className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-white" /></div>
               <div><label className="block text-[10px] font-bold text-white">TELEFONE / WHATSAPP</label><input value={profile?.telefone||''} readOnly className="w-full mt-0.5 h-10 border rounded px-3 text-[12px] bg-gray-100" /></div>
