@@ -1,3 +1,4 @@
+// App-V90 = V71.2 + PORTAS DE ENTRADA: conta geral (email OU telefone) entra uma vez e os 4 modulos abrem sem pedir username/password outra vez. abrirModulo/requireAuth/tabPendente reconhecem contaTelefone; Contratos recebe authUserParaModulos/profileParaModulos igual aos outros; erro ao carregar perfil ja nao abre modal de login.
 // App.tsx - V71.2 = V71.1 + CORRECAO DEFINITIVA erro React #310: TelaNovaPassword fora do App e chamada como <TelaNovaPassword />.
 // App.tsx - V70 = V69 + CORRECAO PAINEL DONO: o painel do dono so abre com 3 cliques no logo da pagina INICIO (antes abria com o ENCONTRAR / CONTRATOS aberto).
 // App.tsx - V69 = V68 + barra flutuante 'Bem-vindo' removida + botao ENTRAR substituido por nome + SAIR.
@@ -266,17 +267,16 @@ export default function App(){
       }catch(error:any){
         if(!active) return;
         setAuthError('A sessão existe, mas não foi possível carregar ou criar o perfil Supabase: '+(error?.message||String(error)));
-        setAuthModalOpen(true);
       }
     })();
     return ()=>{ active=false; };
   },[authUser?.id]);
   useEffect(()=>{
-    if(!authUser||!tabPendente) return;
+    if((!authUser&&!contaTelefone)||!tabPendente) return;
     setTab(tabPendente);
     setTabPendente(null);
     setAuthModalOpen(false);
-  },[authUser?.id,tabPendente]);
+  },[authUser?.id,contaTelefone?.telefone,tabPendente]);
   useEffect(()=>{
     if(reenvioEmailSegundos<=0) return;
     const timer=window.setTimeout(()=>setReenvioEmailSegundos(segundos=>Math.max(0,segundos-1)),1000);
@@ -296,12 +296,12 @@ export default function App(){
     setTabPendente(null);
   };
   const requireAuth = ()=>{
-    if(authUser) return true;
+    if(authUser||contaTelefone) return true;
     abrirAutenticacao('login');
     return false;
   };
   const abrirModulo=(destino:'encontrar'|'viajar'|'vender'|'contratos')=>{
-    if(!authUser){
+    if(!authUser&&!contaTelefone){
       setTabPendente(destino);
       abrirAutenticacao('login');
       return;
@@ -857,8 +857,8 @@ export default function App(){
       {tab==='contratos-form' && (
         <ContratosReal
           key={profissaoContrato}
-          authUser={authUser}
-          profile={profile}
+          authUser={authUserParaModulos}
+          profile={profileParaModulos}
           requireAuth={requireAuth}
           onOpenAccount={()=>abrirAutenticacao('login')}
           initialProfissao={profissaoContrato}
