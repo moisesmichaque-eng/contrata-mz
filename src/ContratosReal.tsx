@@ -1,4 +1,4 @@
-// @ts-nocheck
+﻿// @ts-nocheck
 // CONTRATOS - FASE 1 REAL - 100% REAL - Sem Mock
 // Base: ContratosReal.tsx 19KB - Melhorias:
 // 1) PDF com 11 CLAUSULAS COMPLETAS (texto legal)
@@ -808,7 +808,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
     const id = data?.id; if(!id){ alert('Erro: Supabase nao devolveu ID!'); return; }
     const link = `${window.location.origin}/?assinar=${id}`;
     // Se estiver no localhost, usa o link do Vercel para o distante conseguir abrir!
-    const linkFinal = window.location.hostname.includes('localhost') ? `https://contrata-mz.vercel.app/?assinar=${id}` : link;
+    const linkFinal = window.location.hostname.includes('localhost') ? `https://www.wezha-totshe.com/?assinar=${id}` : link;
     setLinkAssinatura(linkFinal);
     const msg = `Ola ${form.trabNome}, segue o contrato ${form.trabProf} - ${form.valor} ${obterMoedaPais(paisSelecionado.codigo)}. Confirma por favor se estas de acordo: ${linkFinal}`;
     window.open(`https://wa.me/${telefoneWhatsApp(form.trabTel,paisSelecionado.codigo)}?text=${encodeURIComponent(msg)}`,'_blank');

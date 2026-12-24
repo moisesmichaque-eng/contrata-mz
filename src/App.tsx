@@ -1,4 +1,4 @@
-// App-V91 = V90 + texto boas-vindas simples e rapido (sai facil) + removido texto Mocambique Maputo Matola Xai-Xai da barra de cima dos modulos.
+﻿// App-V91 = V90 + texto boas-vindas simples e rapido (sai facil) + removido texto Mocambique Maputo Matola Xai-Xai da barra de cima dos modulos.
 // App-V90 = V71.2 + PORTAS DE ENTRADA: conta geral (email OU telefone) entra uma vez e os 4 modulos abrem sem pedir username/password outra vez. abrirModulo/requireAuth/tabPendente reconhecem contaTelefone; Contratos recebe authUserParaModulos/profileParaModulos igual aos outros; erro ao carregar perfil ja nao abre modal de login.
 // App.tsx - V71.2 = V71.1 + CORRECAO DEFINITIVA erro React #310: TelaNovaPassword fora do App e chamada como <TelaNovaPassword />.
 // App.tsx - V70 = V69 + CORRECAO PAINEL DONO: o painel do dono so abre com 3 cliques no logo da pagina INICIO (antes abria com o ENCONTRAR / CONTRATOS aberto).
@@ -677,7 +677,7 @@ export default function App(){
         <div onClick={clicarLogo} className="logo-girar" style={{background:'white', padding:18, borderRadius:'50%', boxShadow:'0 0 40px rgba(255,255,255,.6)', cursor:'pointer'}} title="Clica 3x para entrar como Dono"><LogoWezha size={110} /></div>
         <h1 style={{margin:'20px 0 0', fontSize:32, fontWeight:900, letterSpacing:2}}>WEZHA</h1>
         <div style={{background:'#F5B81D', color:'#0B3D91', padding:'4px 14px', borderRadius:999, fontWeight:900, fontSize:12, letterSpacing:3, marginTop:6}}>TOTSHE</div>
-        <p style={{margin:'14px 0 0', fontSize:14, fontWeight:700}}>Bem-vindo ao Contrata-MZ!</p>
+        <p style={{margin:'14px 0 0', fontSize:14, fontWeight:700}}>Bem-vindo ao !</p>
         <p style={{margin:'4px 0 0', fontSize:11, opacity:.9}}>Contratos • Viagens • Vendas • Encontrar - Tudo num só lugar!</p>
         <p style={{marginTop:14, fontSize:10, opacity:.8}}>Moçambique 🇲🇿</p>
         <button onClick={()=> setMostrarSplash(false)} style={{marginTop:14, background:'white', color:'#0B3D91', border:'none', padding:'8px 18px', borderRadius:999, fontWeight:800, fontSize:12, cursor:'pointer'}}>ENTRAR AGORA →</button>
@@ -805,7 +805,7 @@ export default function App(){
           <header className="flex items-center gap-3">
             <div onClick={clicarLogo} className="flex items-center gap-3" title="WEZHA-TOTSHE">
               <LogoWezha size={52} />
-              <div><h1 className="text-xl font-black text-[#0B3D91] sm:text-2xl">WEZHA-TOTSHE</h1><p className="text-[11px] font-semibold text-[#475569]">CONTRATA-MZ</p></div>
+              <div><h1 className="text-xl font-black text-[#0B3D91] sm:text-2xl">WEZHA-TOTSHE</h1><p className="text-[11px] font-semibold text-[#475569]"></p></div>
             </div>
             <div className="ml-auto flex items-center gap-2">
               {authUserParaModulos ? (
@@ -873,7 +873,7 @@ export default function App(){
         <div style={{maxWidth:'100%', margin:'0 auto', padding:'8px 8px', display:'flex', alignItems:'center', gap:12, flexWrap:'wrap'}}>
           <div onClick={clicarLogo} style={{display:'flex', alignItems:'center', gap:10, background:'white', padding:'4px 12px 4px 4px', borderRadius:999, boxShadow:'0 2px 10px rgba(0,0,0,.2)', cursor:'pointer'}} title="WEZHA - TOTSHE">
             <div className="logo-flutuar"><LogoWezha size={32} /></div>
-            <div><div style={{fontWeight:900, fontSize:16, color:'#0B3D91', lineHeight:1}}>WEZHA <span style={{fontSize:9, color:'#F5B81D', background:'#0B3D91', padding:'1px 5px', borderRadius:999}}>TOTSHE</span></div><div style={{fontSize:9, color:'#666'}}>Contrata-MZ • Contratos • Viagens • Vendas</div></div>
+            <div><div style={{fontWeight:900, fontSize:16, color:'#0B3D91', lineHeight:1}}>WEZHA <span style={{fontSize:9, color:'#F5B81D', background:'#0B3D91', padding:'1px 5px', borderRadius:999}}>TOTSHE</span></div><div style={{fontSize:9, color:'#666'}}>Contratos • Viagens • Vendas</div></div>
           </div>
           <div style={{display:'flex', gap:6, flexWrap:'wrap'}}><button onClick={()=>setTab('home')} className="btn-tab" style={{padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background:'white', color:'#0B3D91'}}>INÍCIO</button>{tabs.map((t:any)=> <button key={t.id} onClick={()=>abrirModulo(t.id)} className={`btn-tab ${tab===t.id?'ativo':''}`} style={{display:'flex',alignItems:'center',gap:6,padding:'8px 14px', borderRadius:999, border:'none', cursor:'pointer', fontWeight:800, fontSize:11, background: tab===t.id ? t.cor : 'white', color: tab===t.id ? 'white' : '#0B3D91'}}>{t.id==='viajar'?<CoasterIcon size={36}/>:<span aria-hidden="true">{t.icon}</span>}{t.label}</button>)}</div>
           <div style={{marginLeft:'auto', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', justifyContent:'flex-end'}}>
@@ -898,7 +898,7 @@ export default function App(){
       <div style={{maxWidth:'100%', margin:'0 auto', padding:'0 8px 30px'}}>
         {tab==='encontrar' && <EncontrarReal authUser={authUserParaModulos} profile={profileParaModulos} requireAuth={requireAuth} />}{tab==='viajar' && <ViajarReal authUser={authUserParaModulos} profile={profileParaModulos} requireAuth={requireAuth} />}{tab==='vender' && <VenderReal authUser={authUserParaModulos} profile={profileParaModulos} requireAuth={requireAuth} onSignOut={sairDaConta} />}
       </div>
-      <div style={{textAlign:'center', padding:'16px', color:'#0B3D91', fontSize:11}}><div onClick={clicarLogo} style={{display:'flex', justifyContent:'center', alignItems:'center', gap:8, cursor:'pointer'}} title="Clica 3x para entrar como Dono"><LogoWezha size={24} /><b>WEZHA - TOTSHE</b> • Contrata-MZ • Feito em Moçambique 🇲🇿</div><p>Protege o teu trabalho! Sem contrato, sem prova! Com contrato, estás protegido!</p></div>
+      <div style={{textAlign:'center', padding:'16px', color:'#0B3D91', fontSize:11}}><div onClick={clicarLogo} style={{display:'flex', justifyContent:'center', alignItems:'center', gap:8, cursor:'pointer'}} title="Clica 3x para entrar como Dono"><LogoWezha size={24} /><b>WEZHA - TOTSHE</b> • Feito em Moçambique 🇲🇿</div><p>Protege o teu trabalho! Sem contrato, sem prova! Com contrato, estás protegido!</p></div>
         </>
       )}
 
