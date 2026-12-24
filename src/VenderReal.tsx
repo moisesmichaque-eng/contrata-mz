@@ -497,7 +497,11 @@ const hojeISO = new Date().toISOString().slice(0,10);
       return {...p, codigo:p.codigo||`COD-${Math.floor(Math.random()*90000)+10000}`, dataEntrada:p.created_at?new Date(p.created_at).toISOString().slice(0,10):dataStockDiario, stockInicialArmazem:stockInicialArm, entrada, saida, stockFinalArmazem:stockFinalArm, stockInicialLoja, recepcao, vendaHoje, stockFinalLoja, stockTotal:stockFinalArm+stockFinalLoja, precoUnit:p.preco||0, armazem:p.armazem||'Matola - Principal'};
     });
     lista.forEach((p:any)=>{ if(fotosV35[p.id]) p.imagem = fotosV35[p.id]; }); setStockProdutos(lista);
-    setFaturas([]);
+    // FIX RELATORIOS/FATURAS RECENTES/FECHAR: carregar faturas reais do Supabase (antes setFaturas([]) apagava tudo)
+    const { data: fats, error: errF } = await supabase.from('faturas_loja').select('*').eq('conta_id', conta_id).order('created_at',{ascending:false});
+    if(!isCurrent()) return;
+    if(errF) console.error('Erro ao ler faturas_loja:', errF);
+    setFaturas((fats as any)||[]);
     setCarregando(false);
   };
 
