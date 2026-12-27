@@ -151,6 +151,18 @@ const MODELO_TAREFAS: any = {
 };
 const TIPOS_ANEXO = ["Foto BI Contratante","Foto BI Contratado","Foto do local","NUIT Contratante (opcional)","NUIT Contratado (opcional)","Comprovativo M-Pesa","Foto obra / local","CV / Certificado","Logo Tipo / Empresa","Outro documento"];
 
+
+function textoPessoaContrato(nome:any,pai:any,mae:any,naturalDe:any,documento:any,numero:any,dataEmissao:any,localEmissao:any){
+  const v=(x:any)=>String(x??'').trim();
+  const partes=[`O ${v(nome)||'________________'}`];
+  if(v(pai)||v(mae)) partes.push(`filho de ${v(pai)||'________________'} e de ${v(mae)||'________________'}`);
+  if(v(naturalDe)) partes.push(`natural de ${v(naturalDe)}`);
+  if(v(numero)) partes.push(`titular do ${v(documento)||'BI'} número ${v(numero)}`);
+  if(v(dataEmissao)) partes.push(`emitido em ${v(dataEmissao)}`);
+  if(v(localEmissao)) partes.push(`com local de emissão ${v(localEmissao)}`);
+  return partes.join(', ');
+}
+
 // TEXTO LEGAL COMPLETO - 11 CLAUSULAS - usado no PDF e na vista
 function textoClausulas(c:any){
   const tarefas = Array.isArray(c.tarefas)? c.tarefas.join(', ') : (c.tarefas||'');
@@ -163,7 +175,7 @@ function textoClausulas(c:any){
     : profissao.toLowerCase().includes('serralh') ? 'serviços de serralharia'
     : `serviços de ${profissao.toLowerCase()}`;
   return [
-    `Entre Contratante (${dadosContratante(c)}) e Contratado (${[c.trab_nome,c.contratado_pai&&`Nome do Pai: ${c.contratado_pai}`,c.contratado_mae&&`Nome da Mãe: ${c.contratado_mae}`,c.trab_bi&&`${obterCamposPais(codigoPais).documento} ${c.trab_bi}`,c.contratado_bi_emissao_data&&`Data de Emissão do BI: ${c.contratado_bi_emissao_data}`,c.contratado_bi_emissao_local&&`Local de Emissão: ${c.contratado_bi_emissao_local}`,(c.trab_nuit||c.trabNUIT)&&obterCamposPais(codigoPais).fiscal&&`${obterCamposPais(codigoPais).fiscal} ${c.trab_nuit||c.trabNUIT}`,c.trab_tel&&`Tel ${c.trab_tel}`,c.trab_prof&&`Profissão ${c.trab_prof}`].filter(Boolean).join(' - ')}), na República de ${pais}. As partes declaram que os dados fornecidos são verdadeiros e assumem responsabilidade pela sua veracidade.`,
+    (()=>{ const doc=obterCamposPais(codigoPais).documento; const empresa=c.tipo_contratante==='empresa'||(!c.tipo_contratante&&c.nome_empresa); const contratante=empresa?`A empresa ${c.nome_empresa||c.emp_nome||'________________'}${c.nuel?`, titular do ${obterCamposPais(codigoPais).registo} número ${c.nuel}`:''}${c.nome_representante?`, representada por ${c.nome_representante}`:''}`:textoPessoaContrato(c.nome_contratante||c.emp_nome,c.contratante_pai,c.contratante_mae,c.contratante_natural_de,doc,c.bi||c.emp_bi,c.contratante_bi_emissao_data,c.contratante_bi_emissao_local); const contratado=textoPessoaContrato(c.trab_nome,c.contratado_pai,c.contratado_mae,c.contratado_natural_de,doc,c.trab_bi,c.contratado_bi_emissao_data,c.contratado_bi_emissao_local); return `Entre: ${contratante}, doravante designado por contratante e, ${contratado}, doravante designado por contratado, celebram o seguinte contrato, que se rege pela lei em vigor em ${pais}, país selecionado. As partes declaram que os dados fornecidos são verdadeiros e assumem responsabilidade pela sua veracidade.`; })(),
     `CLAUSULA 1 - OBJETO E TAREFAS: O presente contrato tem por objeto a prestação de ${area} pelo Contratado, incluindo as tarefas acordadas: ${tarefas}. Qualquer tarefa fora desta lista só será realizada mediante acordo escrito das partes, com ajuste de valor e prazo.`,
     `CLAUSULA 2 - HORARIO E LOCAL: Horario: ${c.horario_inicio} as ${c.horario_fim} - Dias: ${c.dias} - Data de inicio: ${c.data_inicio||'-'} - Local de trabalho: ${c.local_trab||c.emp_end||'-'} (casa do contratante se vazio). Atrasos superiores a 30 minutos sem aviso devem ser comunicados por telefone/WhatsApp. Horas extra so com acordo previo.`,
     `CLAUSULA 3 - SALARIO E PAGAMENTO: Valor total: ${c.valor} ${obterMoedaPais(codigoPais)} - Dia de pagamento: dia ${c.dia_pag} - Forma: ${c.forma_pag} - Prazo: ${c.prazo}. O pagamento sera feito na forma combinada, com recibo / comprovativo M-Pesa / e-Mola. Em caso de atraso superior a 5 dias, o contratado pode suspender o trabalho ate receber, sem perda de direito ao valor.`,
@@ -222,7 +234,7 @@ function dadosContratanteDoFormulario(form:any,pais:any){
     tipo_contratante:form.tipoContratante,
     nome_contratante:empresa ? '' : form.nomeContratante,
     bi:empresa ? '' : form.bi,
-    contratante_pai:form.contratantePai,
+    contratante_pai:form.contratantePai, contratante_natural_de:form.contratanteNaturalDe,
     contratante_mae:form.contratanteMae,
     contratante_bi_emissao_data:form.contratanteBiEmissaoData,
     contratante_bi_emissao_local:form.contratanteBiEmissaoLocal,
@@ -348,10 +360,10 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
   const [form, setForm] = useState({
     tipoContratante:'pessoal',
     nomeContratante:'', bi:'', nuel:'', nuit:'', telefone:'', endereco:'', email:'',
-    contratantePai:'', contratanteMae:'', contratanteBiEmissaoData:'', contratanteBiEmissaoLocal:'',
+    contratantePai:'', contratanteMae:'', contratanteNaturalDe:'', contratanteBiEmissaoData:'', contratanteBiEmissaoLocal:'',
     nomeEmpresa:'', enderecoFisico:'', enderecoEletronico:'', telefoneEmpresa:'', nomeRepresentante:'',
     empNome:'', empBI:'', empNUIT:'', empTel:'', empEnd:'',
-    trabNome:'', trabPai:'', trabMae:'', trabBI:'', trabBiEmissaoData:'', trabBiEmissaoLocal:'', trabNUIT:'', trabTel:'', trabEnd:'', trabProf:'Pedreiro',
+    trabNome:'', trabPai:'', trabMae:'', trabNaturalDe:'', trabBI:'', trabBiEmissaoData:'', trabBiEmissaoLocal:'', trabNUIT:'', trabTel:'', trabEnd:'', trabProf:'Pedreiro',
     tarefas: MODELO_TAREFAS["Pedreiro"],
     horarioInicio:'06:00', horarioFim:'17:00', dias:'Segunda a Sabado', dataInicio:'', localTrab:'',
     valor:'', diaPag:'05', formaPag:'M-Pesa', prazo:'30 dias',
@@ -424,7 +436,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
       ...f,
       tipoContratante,
       nomeContratante:'', bi:'', nuel:'', nuit:'', telefone:'', endereco:'', email:'',
-      contratantePai:'', contratanteMae:'', contratanteBiEmissaoData:'', contratanteBiEmissaoLocal:'',
+      contratantePai:'', contratanteMae:'', contratanteNaturalDe:'', contratanteBiEmissaoData:'', contratanteBiEmissaoLocal:'',
       nomeEmpresa:'', enderecoFisico:'', enderecoEletronico:'', telefoneEmpresa:'', nomeRepresentante:'',
       empNome:'', empBI:'', empNUIT:'', empTel:'', empEnd:''
     }));
@@ -474,7 +486,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
   };
   const previewTexto = () => {
     const nuitContratado=nuitContratadoPais(paisSelecionado.codigo,form.trabNUIT);
-    const c:any = { ...dadosContratanteDoFormulario(form,paisSelecionado), trab_nome:form.trabNome, contratado_pai:form.trabPai, contratado_mae:form.trabMae, trab_bi:form.trabBI, contratado_bi_emissao_data:form.trabBiEmissaoData, contratado_bi_emissao_local:form.trabBiEmissaoLocal, trab_nuit:nuitContratado, trabNUIT:nuitContratado, trab_tel:form.trabTel, trab_end:form.trabEnd, trab_prof:form.trabProf, tarefas: [...tarefasSel, ...(campoExtra.trim()? [`EXTRA: ${campoExtra.trim()}`]:[])], horario_inicio:form.horarioInicio, horario_fim:form.horarioFim, dias:form.dias, data_inicio:form.dataInicio, local_trab:form.localTrab, aloj_transp:form.alojTransp, alojTransp:form.alojTransp, valor:form.valor, dia_pag:form.diaPag, forma_pag:form.formaPag, prazo:form.prazo, alimentacao:form.alimentacao };
+    const c:any = { ...dadosContratanteDoFormulario(form,paisSelecionado), trab_nome:form.trabNome, contratado_pai:form.trabPai, contratado_mae:form.trabMae, contratado_natural_de:form.trabNaturalDe, trab_bi:form.trabBI, contratado_bi_emissao_data:form.trabBiEmissaoData, contratado_bi_emissao_local:form.trabBiEmissaoLocal, trab_nuit:nuitContratado, trabNUIT:nuitContratado, trab_tel:form.trabTel, trab_end:form.trabEnd, trab_prof:form.trabProf, tarefas: [...tarefasSel, ...(campoExtra.trim()? [`EXTRA: ${campoExtra.trim()}`]:[])], horario_inicio:form.horarioInicio, horario_fim:form.horarioFim, dias:form.dias, data_inicio:form.dataInicio, local_trab:form.localTrab, aloj_transp:form.alojTransp, alojTransp:form.alojTransp, valor:form.valor, dia_pag:form.diaPag, forma_pag:form.formaPag, prazo:form.prazo, alimentacao:form.alimentacao };
     return textoComEdicoes(c);
   };
 
@@ -1021,12 +1033,12 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
     setForm({
       tipoContratante:c.tipo_contratante||'pessoal',
       nomeContratante:c.nome_contratante||c.emp_nome||'', bi:c.bi||c.emp_bi||'', nuel:c.nuel||'', nuit:c.nuit||c.emp_nuit||c.empNUIT||'',
-      contratantePai:c.contratante_pai||'', contratanteMae:c.contratante_mae||'', contratanteBiEmissaoData:c.contratante_bi_emissao_data||'', contratanteBiEmissaoLocal:c.contratante_bi_emissao_local||'',
+      contratantePai:c.contratante_pai||'', contratanteMae:c.contratante_mae||'', contratanteNaturalDe:c.contratante_natural_de||'', contratanteBiEmissaoData:c.contratante_bi_emissao_data||'', contratanteBiEmissaoLocal:c.contratante_bi_emissao_local||'',
       telefone:c.telefone||c.emp_tel||'', endereco:c.endereco||c.emp_end||'', email:c.email||'',
       nomeEmpresa:c.nome_empresa||'', enderecoFisico:c.endereco_fisico||'', enderecoEletronico:c.endereco_eletronico||'',
       telefoneEmpresa:c.telefone_empresa||'', nomeRepresentante:c.nome_representante||'',
       empNome:c.emp_nome||'', empBI:c.emp_bi||'', empNUIT:c.emp_nuit||c.empNUIT||'', empTel:c.emp_tel||'', empEnd:c.emp_end||'',
-      trabNome:c.trab_nome||'', trabPai:c.contratado_pai||'', trabMae:c.contratado_mae||'', trabBI:c.trab_bi||'', trabBiEmissaoData:c.contratado_bi_emissao_data||'', trabBiEmissaoLocal:c.contratado_bi_emissao_local||'', trabTel:c.trab_tel||'', trabEnd:c.trab_end||'', trabProf:c.trab_prof||'Pedreiro',
+      trabNome:c.trab_nome||'', trabPai:c.contratado_pai||'', trabMae:c.contratado_mae||'', trabNaturalDe:c.contratado_natural_de||'', trabBI:c.trab_bi||'', trabBiEmissaoData:c.contratado_bi_emissao_data||'', trabBiEmissaoLocal:c.contratado_bi_emissao_local||'', trabTel:c.trab_tel||'', trabEnd:c.trab_end||'', trabProf:c.trab_prof||'Pedreiro',
       tarefas: c.tarefas||[], horarioInicio:c.horario_inicio||'06:00', horarioFim:c.horario_fim||'17:00', dias:c.dias||'', dataInicio:c.data_inicio||'', localTrab:c.local_trab||'',
       valor:c.valor||'', diaPag:c.dia_pag||'05', formaPag:c.forma_pag||'M-Pesa', prazo:c.prazo||'', alimentacao:c.alimentacao||'', alojTransp:c.aloj_transp||c.alojTransp||'',
     });
@@ -1135,7 +1147,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
   };
   const ultimoPasso=wizardMode?10:isArrendamento?8:11;
   const navegarPasso=(direcao:number)=>{
-    if(direcao>0&&passoAtivo>=ultimoPasso){ setMostrarPreview(true); setTimeout(()=>acoesRef.current?.scrollIntoView({behavior:'smooth',block:'center'}),150); return; }
+    if(direcao>0&&passoAtivo>=ultimoPasso){ setMostrarPreview(true); return; }
     if(wizardMode&&passoAtivo===1&&direcao<0){ onBack?.(); return; }
     const maximo=wizardMode?10:isArrendamento?8:11;
     setMostrarPreview(false);
@@ -1409,7 +1421,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
                             <>
                               <div><label className="text-[11px] font-bold">Nome do Contratante *</label><input value={form.nomeContratante} onChange={e=>atualizarCampoContratante('nomeContratante',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome completo" /></div>
                               <div><label className="text-[11px] font-bold">Nome do Pai</label><input value={form.contratantePai} onChange={e=>setForm({...form, contratantePai:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome do pai" /></div>
-                              <div><label className="text-[11px] font-bold">Nome da Mãe</label><input value={form.contratanteMae} onChange={e=>setForm({...form, contratanteMae:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome da mãe" /></div>
+                              <div><label className="text-[11px] font-bold">Nome da Mãe</label><input value={form.contratanteMae} onChange={e=>setForm({...form, contratanteMae:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome da mãe" /></div><div><label className="text-[11px] font-bold">Natural de</label><input value={form.contratanteNaturalDe} onChange={e=>setForm({...form, contratanteNaturalDe:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Ex.: Xai-Xai" /></div>
                               <div><label className="text-[11px] font-bold">{camposPaisFormulario.documento}</label><input value={form.bi} onChange={e=>atualizarCampoContratante('bi',e.target.value)} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.documento} /></div>
                               <div><label className="text-[11px] font-bold">Data de Emissão do BI</label><input type="date" value={form.contratanteBiEmissaoData} onChange={e=>setForm({...form, contratanteBiEmissaoData:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div>
                               <div><label className="text-[11px] font-bold">Local de Emissão</label><input value={form.contratanteBiEmissaoLocal} onChange={e=>setForm({...form, contratanteBiEmissaoLocal:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Local de emissão" /></div>
@@ -1434,7 +1446,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
                         {(!wizardMode||passoAtivo===2)&&<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4">
                         <div><label className="text-[11px] font-bold">Contratado Nome *</label><input value={form.trabNome} onChange={e=>setForm({...form, trabNome:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome real" /></div>
                         <div><label className="text-[11px] font-bold">Nome do Pai</label><input value={form.trabPai} onChange={e=>setForm({...form, trabPai:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome do pai" /></div>
-                        <div><label className="text-[11px] font-bold">Nome da Mãe</label><input value={form.trabMae} onChange={e=>setForm({...form, trabMae:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome da mãe" /></div>
+                        <div><label className="text-[11px] font-bold">Nome da Mãe</label><input value={form.trabMae} onChange={e=>setForm({...form, trabMae:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Nome da mãe" /></div><div><label className="text-[11px] font-bold">Natural de</label><input value={form.trabNaturalDe} onChange={e=>setForm({...form, trabNaturalDe:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Ex.: Xai-Xai" /></div>
                         <div><label className="text-[11px] font-bold">{camposPaisFormulario.documento} Contratado</label><input value={form.trabBI} onChange={e=>setForm({...form, trabBI:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder={camposPaisFormulario.documento} /></div>
                         <div><label className="text-[11px] font-bold">Data de Emissão do BI</label><input type="date" value={form.trabBiEmissaoData} onChange={e=>setForm({...form, trabBiEmissaoData:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" /></div>
                         <div><label className="text-[11px] font-bold">Local de Emissão</label><input value={form.trabBiEmissaoLocal} onChange={e=>setForm({...form, trabBiEmissaoLocal:e.target.value})} className="w-full border rounded px-3 py-2 text-[12px]" placeholder="Local de emissão" /></div>
@@ -1539,16 +1551,16 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
                   <button onClick={gerarPdfContratoSalvo} disabled={!contratoSalvo?.id || carregando} className="w-full bg-[#c9a227] text-white py-2.5 rounded-full text-[12px] font-bold mt-3 disabled:cursor-not-allowed disabled:opacity-50">PDF FINAL</button>
                 </div>
               </div>
-              <div ref={acoesRef} className="scroll-mb-32 p-4 border-t flex gap-2"><button onClick={handleCriarContrato} disabled={carregando} className="flex-1 bg-[#1e2f4a] text-white py-2.5 rounded-full text-[12px] font-bold">{carregando?'Salvando...':(editId?'GUARDAR ALTERAÇÕES':isArrendamento?'GUARDAR ARRENDAMENTO REAL':'CRIAR CONTRATO REAL')}</button></div>
             </div>
           </div>
         )}
         {mostrarForm && (
           <nav aria-label="Navegação do contrato" className="fixed bottom-0 left-0 right-0 z-40 border-t bg-white/95 px-3 py-2 shadow-[0_-4px_18px_rgba(0,0,0,0.12)] backdrop-blur" style={{paddingBottom:'calc(0.5rem + env(safe-area-inset-bottom))'}}>
-            <div className="mx-auto grid max-w-6xl grid-cols-3 gap-2">
-              <button type="button" onClick={()=>navegarPasso(-1)} className="min-h-12 rounded-xl bg-gray-200 px-2 text-[12px] font-black text-gray-800">VOLTAR</button>
-              <button type="button" onClick={()=>setMostrarPreview(atual=>!atual)} className={`min-h-12 rounded-xl px-2 text-[12px] font-black ${mostrarPreview?'bg-amber-300 text-gray-900':'bg-[#facc15] text-gray-900'}`}>PREVIEW</button>
-              <button type="button" onClick={()=>navegarPasso(1)} className="min-h-12 rounded-xl bg-green-600 px-2 text-[12px] font-black text-white">{passoAtivo>=ultimoPasso?'FINALIZAR':'SEGUINTE'}</button>
+            <div className="mx-auto grid max-w-6xl grid-cols-4 gap-1.5 sm:gap-2">
+              <button type="button" onClick={()=>navegarPasso(-1)} className="min-h-12 rounded-xl bg-gray-200 px-1 text-[10px] sm:text-[12px] font-black text-gray-800">VOLTAR</button>
+              <button type="button" onClick={()=>setMostrarPreview(atual=>!atual)} className={`min-h-12 rounded-xl px-1 text-[10px] sm:text-[12px] font-black ${mostrarPreview?'bg-amber-300 text-gray-900':'bg-[#facc15] text-gray-900'}`}>PREVIEW</button>
+              <button type="button" onClick={()=>navegarPasso(1)} className="min-h-12 rounded-xl bg-green-600 px-1 text-[10px] sm:text-[12px] font-black text-white">{passoAtivo>=ultimoPasso?'FINALIZAR':'SEGUINTE'}</button>
+              <button type="button" onClick={handleCriarContrato} disabled={carregando} className="min-h-12 rounded-xl bg-[#1e2f4a] px-1 text-[10px] font-black text-white disabled:opacity-50 sm:text-[12px]">{carregando?'SALVANDO...':(editId?'GUARDAR':isArrendamento?'GUARDAR':'CRIAR CONTRATO')}</button>
             </div>
           </nav>
         )}
