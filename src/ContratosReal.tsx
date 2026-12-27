@@ -306,6 +306,8 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
   const contaId=authUser?.id||null;
   const [lista, setLista] = useState<any[]>([]);
   const [passoAtivo, setClausulaAtiva] = useState(wizardMode ? 1 : 2);
+  const previewRef = useRef<HTMLDivElement|null>(null);
+  const acoesRef = useRef<HTMLDivElement|null>(null);
   const editorRef = useRef<HTMLDivElement|null>(null);
   const primeiroRenderWizard = useRef(true);
   const [carregando, setCarregando] = useState(false);
@@ -1131,7 +1133,9 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
     setClausulaAtiva(modo==='arrendamento'?1:2);
     setMostrarPreview(false);
   };
+  const ultimoPasso=wizardMode?10:isArrendamento?8:11;
   const navegarPasso=(direcao:number)=>{
+    if(direcao>0&&passoAtivo>=ultimoPasso){ setMostrarPreview(true); setTimeout(()=>acoesRef.current?.scrollIntoView({behavior:'smooth',block:'center'}),150); return; }
     if(wizardMode&&passoAtivo===1&&direcao<0){ onBack?.(); return; }
     const maximo=wizardMode?10:isArrendamento?8:11;
     setMostrarPreview(false);
@@ -1186,6 +1190,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
     if(mostrarPreview || typeof window==='undefined' || window.innerWidth>=768) return;
     editorRef.current?.scrollIntoView({behavior:'smooth',block:'start'});
   },[passoAtivo,mostrarPreview]);
+  useEffect(()=>{ if(mostrarPreview) setTimeout(()=>previewRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),80); },[mostrarPreview]);
 
   return (
     <div className="min-h-screen bg-[#f8f9fb] px-3 pt-3 pb-28 font-sans sm:p-4 sm:pb-28">
@@ -1495,7 +1500,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
                   </div>
                 </div>
                 {/* COL 3 - PREVIEW AO VIVO */}
-                <div className={`min-w-0 rounded-xl border bg-white p-3 ${mostrarPreview?'xl:col-span-12':'hidden'}`}>
+                <div ref={previewRef} className={`min-w-0 scroll-mt-4 rounded-xl border bg-white p-3 ${mostrarPreview?'xl:col-span-12':'hidden'}`}>
                   <h4 className="font-bold text-[12px]">{isArrendamento?'PREVIEW DO ARRENDAMENTO':'3 - PREVIEW DO CONTRATO - '+form.trabProf.toUpperCase()+' - '+(Array.isArray(form.tarefas)?form.tarefas.length:0)+' TAREFAS - VENDO O QUE ESTÁ A SER EDITADO'}</h4>
                   <div className="mt-2 text-[11px] leading-relaxed max-h-[520px] overflow-auto" style={{textAlign:'justify'}}>
                     {isArrendamento ? (
@@ -1534,7 +1539,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
                   <button onClick={gerarPdfContratoSalvo} disabled={!contratoSalvo?.id || carregando} className="w-full bg-[#c9a227] text-white py-2.5 rounded-full text-[12px] font-bold mt-3 disabled:cursor-not-allowed disabled:opacity-50">PDF FINAL</button>
                 </div>
               </div>
-              <div className="p-4 border-t flex gap-2"><button onClick={handleCriarContrato} disabled={carregando} className="flex-1 bg-[#1e2f4a] text-white py-2.5 rounded-full text-[12px] font-bold">{carregando?'Salvando...':(editId?'GUARDAR ALTERAÇÕES':isArrendamento?'GUARDAR ARRENDAMENTO REAL':'CRIAR CONTRATO REAL')}</button></div>
+              <div ref={acoesRef} className="scroll-mb-32 p-4 border-t flex gap-2"><button onClick={handleCriarContrato} disabled={carregando} className="flex-1 bg-[#1e2f4a] text-white py-2.5 rounded-full text-[12px] font-bold">{carregando?'Salvando...':(editId?'GUARDAR ALTERAÇÕES':isArrendamento?'GUARDAR ARRENDAMENTO REAL':'CRIAR CONTRATO REAL')}</button></div>
             </div>
           </div>
         )}
@@ -1543,7 +1548,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
             <div className="mx-auto grid max-w-6xl grid-cols-3 gap-2">
               <button type="button" onClick={()=>navegarPasso(-1)} className="min-h-12 rounded-xl bg-gray-200 px-2 text-[12px] font-black text-gray-800">VOLTAR</button>
               <button type="button" onClick={()=>setMostrarPreview(atual=>!atual)} className={`min-h-12 rounded-xl px-2 text-[12px] font-black ${mostrarPreview?'bg-amber-300 text-gray-900':'bg-[#facc15] text-gray-900'}`}>PREVIEW</button>
-              <button type="button" onClick={()=>navegarPasso(1)} className="min-h-12 rounded-xl bg-green-600 px-2 text-[12px] font-black text-white">SEGUINTE</button>
+              <button type="button" onClick={()=>navegarPasso(1)} className="min-h-12 rounded-xl bg-green-600 px-2 text-[12px] font-black text-white">{passoAtivo>=ultimoPasso?'FINALIZAR':'SEGUINTE'}</button>
             </div>
           </nav>
         )}
