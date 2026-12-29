@@ -37,22 +37,22 @@ function posicaoNaEN1(lat:number,lng:number){
  return melhor;
 }
 function localDoCarro(lat:number,lng:number,latV:number,lngV:number){
- const pc=posicaoNaEN1(lat,lng); if(pc.dist>25) return '';
+ // So diz nome dentro de 8km. Passou de 8km, nao diz nome nenhum para nao confundir o viajante.
  let perto=LOCALIDADES_EN1[0], dPerto=1e9;
  LOCALIDADES_EN1.forEach((l)=>{ const d=haversine(lat,lng,l.lat,l.lng); if(d<dPerto){dPerto=d;perto=l;} });
- if(dPerto<=3) return `Carro em ${perto.nome}`;
- const pv=posicaoNaEN1(latV,lngV);
- const sentido = pv.s>=pc.s ? 1 : -1;
- const idxPassou = sentido>0 ? Math.floor(pc.s) : Math.ceil(pc.s);
- const idxProximo = sentido>0 ? Math.ceil(pc.s) : Math.floor(pc.s);
- const passou=LOCALIDADES_EN1[Math.max(0,Math.min(LOCALIDADES_EN1.length-1,idxPassou))];
- const proximo=LOCALIDADES_EN1[Math.max(0,Math.min(LOCALIDADES_EN1.length-1,idxProximo))];
- if(!passou || !proximo || passou.nome===proximo.nome) return `Carro perto de ${perto.nome}`;
- const dProximo=haversine(lat,lng,proximo.lat,proximo.lng);
- const dPassou=haversine(lat,lng,passou.lat,passou.lng);
- // Longe das duas localidades: nao inventa 'passou', diz entre onde esta
- if(dPerto>25) return `Entre ${passou.nome} e ${proximo.nome}`;
- return `Passou ${passou.nome} • ${dProximo<=15?'perto de':'a caminho de'} ${proximo.nome}`;
+ if(dPerto<=8) return `Carro em ${perto.nome}`;
+ const pc=posicaoNaEN1(lat,lng); const pv=posicaoNaEN1(latV,lngV);
+ if(pc.dist<=8){
+   const sentido=pv.s>=pc.s?1:-1;
+   const idxPassou=sentido>0?Math.floor(pc.s):Math.ceil(pc.s);
+   const idxProximo=sentido>0?Math.ceil(pc.s):Math.floor(pc.s);
+   const passou=LOCALIDADES_EN1[Math.max(0,Math.min(LOCALIDADES_EN1.length-1,idxPassou))];
+   const proximo=LOCALIDADES_EN1[Math.max(0,Math.min(LOCALIDADES_EN1.length-1,idxProximo))];
+   if(passou && proximo && passou.nome!==proximo.nome && haversine(lat,lng,passou.lat,passou.lng)<=8){
+     return `Passou ${passou.nome} • a caminho de ${proximo.nome}`;
+   }
+ }
+ return '';
 }
 const ultimos9Digitos = (valor:any) => { const digitos=String(valor||'').replace(/\D/g,''); return digitos.length>=9 ? digitos.slice(-9) : ''; };
 const telefonesDoMotorista = (v:any) => [v?.telMotorista, v?.tel_motorista, v?.telefone, v?.tel].map(ultimos9Digitos).filter(Boolean);
