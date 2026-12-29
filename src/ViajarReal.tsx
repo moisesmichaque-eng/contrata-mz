@@ -49,6 +49,9 @@ function localDoCarro(lat:number,lng:number,latV:number,lngV:number){
  const proximo=LOCALIDADES_EN1[Math.max(0,Math.min(LOCALIDADES_EN1.length-1,idxProximo))];
  if(!passou || !proximo || passou.nome===proximo.nome) return `Carro perto de ${perto.nome}`;
  const dProximo=haversine(lat,lng,proximo.lat,proximo.lng);
+ const dPassou=haversine(lat,lng,passou.lat,passou.lng);
+ // Longe das duas localidades: nao inventa 'passou', diz entre onde esta
+ if(dPerto>25) return `Entre ${passou.nome} e ${proximo.nome}`;
  return `Passou ${passou.nome} • ${dProximo<=15?'perto de':'a caminho de'} ${proximo.nome}`;
 }
 const ultimos9Digitos = (valor:any) => { const digitos=String(valor||'').replace(/\D/g,''); return digitos.length>=9 ? digitos.slice(-9) : ''; };
@@ -342,7 +345,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
       const visiveis = todas.filter((v:any)=>{ const st=String(v.status||v.estado||'').toUpperCase(); return (st.includes('APROV')||st.includes('ONLINE')) && !st.includes('PENDENTE') && !st.includes('REJEIT') && !st.includes('REMOCAO') && !st.includes('REMOV'); });
       // V19: GPS E DO MOTORISTA. Usa a posicao mais recente entre os registos da mesma conta ou telefone.
       const comPos = visiveis.map((v:any)=>{
-        const candidatos=registosPosicao.filter((r:any)=>r.lat!=null && r.lng!=null && mesmoMotorista(v,r));
+        const candidatos=registosPosicao.filter((r:any)=>r.lat!=null && r.lng!=null && String(r.matricula||'').toUpperCase()===String(v.matricula||'').toUpperCase()); // GPS por matricula, nao por conta/telefone
         candidatos.sort((a:any,b:any)=>new Date(b.ultima_atualizacao||0).getTime()-new Date(a.ultima_atualizacao||0).getTime());
         const posicao=candidatos[0];
         const vv=posicao ? {...v, lat:posicao.lat, lng:posicao.lng, ultima_atualizacao:posicao.ultima_atualizacao} : {...v, lat:null, lng:null, ultima_atualizacao:null};
@@ -544,7 +547,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
       for(const tab of ['viagens_motoristas','viagens_viaturas','viajar_viaturas']){
         const {data:registos,error:erroLeitura}=await supabase.from(tab).select('*');
         if(erroLeitura){ console.error('Falha ao ler viaturas para atualizar o GPS:', tab, erroLeitura); continue; }
-        const correspondentes=(registos||[]).filter((r:any)=>String(r.matricula||'').toUpperCase()===String(mat).toUpperCase() || mesmoMotorista(motoristaGPS,r));
+        const correspondentes=(registos||[]).filter((r:any)=>String(r.matricula||'').toUpperCase()===String(mat).toUpperCase()); // grava so nesta matricula
         if(!correspondentes.some((r:any)=>String(r.matricula||'').toUpperCase()===String(mat).toUpperCase())) correspondentes.push({matricula:mat});
         for(const r of correspondentes){
           const atualizacao=r.id!=null ? supabase.from(tab).update(p).eq('id',r.id) : supabase.from(tab).update(p).eq('matricula',r.matricula);
@@ -774,7 +777,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
               if(v.lat==null || v.lng==null){ chegadaTxt='Motorista ainda sem nenhuma posicao gravada - sem chegada'; }
               else if(origem==='Minha posição' && gpsComputadorImpreciso){ chegadaTxt="GPS do computador impreciso - escolhe a tua cidade em 'Onde estás?'"; }
               else if(!posicaoViajanteEscolhida || (origem==='Minha posição' && (permissao==='denied' || gpsTelefoneImpreciso))){ chegadaTxt='GPS impreciso - usa o telefone para ver a chegada do carro'; }
-              else { const d=haversine(posicaoViajanteEscolhida.lat, posicaoViajanteEscolhida.lng, Number(v.lat), Number(v.lng)); const estrada=Math.max(0, d*1.35); const etaMin=Math.max(0, estrada/70*60); const localTxt=localDoCarro(Number(v.lat),Number(v.lng),posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng); const chegada=d<0.05 ? 'Carro a 0 km de ti - já chegou' : `${localTxt?localTxt+' • ':''}A ${estrada.toFixed(1)} km de ti • chega em ~${formatarETA(etaMin)}`; if(v.gpsVivo){ chegadaTxt=`GPS LIGADO: ${chegada}`; } else { const atualizadoEm=v.ultima_atualizacao ? new Date(v.ultima_atualizacao).getTime() : NaN; const minutosDesde=Number.isFinite(atualizadoEm) ? Math.max(0,(Date.now()-atualizadoEm)/60000) : NaN; const tempoDesde=Number.isFinite(minutosDesde) ? (minutosDesde<1 ? 'menos de 1 min' : `${Math.floor(minutosDesde)} min`) : 'tempo desconhecido'; chegadaTxt=`GPS DESLIGADO - ultima posicao ha ${tempoDesde}: ${chegada}`; } }
+              else { const d=haversine(posicaoViajanteEscolhida.lat, posicaoViajanteEscolhida.lng, Number(v.lat), Number(v.lng)); const estrada=Math.max(0, d*1.35); const etaMin=Math.max(0, estrada/70*60); const localTxt=localDoCarro(Number(v.lat),Number(v.lng),posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng); const chegada=d<0.05 ? 'Carro a 0 km de ti - já chegou' : `${localTxt?localTxt+' • ':''}A ${estrada.toFixed(1)} km de ti • chega em ~${formatarETA(etaMin)} (GPS gravado: ${Number(v.lat).toFixed(5)}, ${Number(v.lng).toFixed(5)})`; if(v.gpsVivo){ chegadaTxt=`GPS LIGADO: ${chegada}`; } else { const atualizadoEm=v.ultima_atualizacao ? new Date(v.ultima_atualizacao).getTime() : NaN; const minutosDesde=Number.isFinite(atualizadoEm) ? Math.max(0,(Date.now()-atualizadoEm)/60000) : NaN; const tempoDesde=Number.isFinite(minutosDesde) ? (minutosDesde<1 ? 'menos de 1 min' : `${Math.floor(minutosDesde)} min`) : 'tempo desconhecido'; chegadaTxt=`GPS DESLIGADO - ultima posicao ha ${tempoDesde}: ${chegada}`; } }
               const cor = corDaViatura(v);
               return (
                 <div key={v.id} className="bg-white rounded-xl border p-4">
