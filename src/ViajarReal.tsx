@@ -538,7 +538,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
     if(!mat) return;
     if(!confirm('Apagar a tua viatura '+mat+'? Ela fica com status SUBMETIDA A REMOCAO e o dono do Wezha trata da remocao.')) return;
     let ok=false; let erroTxt='';
-    for(const tab of ['viagens_viaturas','viagens_motoristas','viajar_viaturas']){ try{ const r:any = await supabase.from(tab).update({status:'SUBMETIDA_A_REMOCAO', estado:'SUBMETIDA_A_REMOCAO'}).eq('matricula', mat); if(!r.error) ok=true; else erroTxt = String(r.error.message||r.error); }catch(e:any){ erroTxt = String(e.message||e); } }
+    for(const tab of ['viagens_viaturas','viagens_motoristas']){ // viajar_viaturas nao tem lat/lng - nao gravar GPS la try{ const r:any = await supabase.from(tab).update({status:'SUBMETIDA_A_REMOCAO', estado:'SUBMETIDA_A_REMOCAO'}).eq('matricula', mat); if(!r.error) ok=true; else erroTxt = String(r.error.message||r.error); }catch(e:any){ erroTxt = String(e.message||e); } }
     if(!ok){ alert('Nao consegui submeter a remocao: '+erroTxt); return; }
     setMinhasViaturas((prev:any)=>prev.map((x:any)=>String(x.matricula||'').toUpperCase()===mat?{...x, status:'SUBMETIDA_A_REMOCAO'}:x));
     try{ setViaturasTrans((prev:any)=>prev.map((x:any)=>String(x.matricula||'').toUpperCase()===mat?{...x, status:'SUBMETIDA_A_REMOCAO'}:x)); }catch(e){}
@@ -566,7 +566,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
       // Todas as viaturas APROVADAS deste motorista/conta: o telefone esta com ele, a posicao vale para elas.
       const mats=new Set<string>([String(mat).toUpperCase()]);
       (viaturasTrans||[]).forEach((x:any)=>{ const st=String(x.status||x.estado||'').toUpperCase(); if(st.includes('APROV') && mesmoMotorista(motoristaGPS,x) && x.matricula) mats.add(String(x.matricula).toUpperCase()); });
-      let gravouAlguma=false; let ultimoErro='';
+      let gravouAlguma=false; const errosGPS:string[]=[];
       for(const tab of ['viagens_viaturas','viagens_motoristas','viajar_viaturas']){
         for(const m of Array.from(mats)){
           // Tenta do payload completo ao minimo: se uma coluna nao existir nessa tabela, nao perde a posicao toda.
@@ -574,12 +574,12 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
           for(const p of payloads){
             const {data,error}=await supabase.from(tab).update(p).ilike('matricula',m).select('matricula');
             if(!error && data && data.length){ gravouAlguma=true; break; }
-            if(error) ultimoErro=tab+': '+String(error.message||error);
+            if(error){ const e=tab+' '+m+': '+String(error.message||error); if(!errosGPS.includes(e)) errosGPS.push(e); } else if(!data || !data.length){ const e=tab+' '+m+': 0 linhas actualizadas (matricula nao encontrada ou RLS bloqueou)'; if(!errosGPS.includes(e)) errosGPS.push(e); }
           }
         }
       }
       if(gravouAlguma){ gpsErroAvisadoRef.current=false; setLista((prev:any)=>prev.map((v:any)=>mats.has(String(v.matricula||'').toUpperCase())?{...v,lat,lng,ultima_atualizacao:agora,gpsVivo:true,semGPS:false}:v)); }
-      else if(!gpsErroAvisadoRef.current){ gpsErroAvisadoRef.current=true; alert('GPS obtido no telefone mas NAO gravou no servidor. Manda-me esta mensagem: '+(ultimoErro||'nenhuma linha actualizada - verifica matricula/RLS')); }
+      else if(!gpsErroAvisadoRef.current){ gpsErroAvisadoRef.current=true; alert('GPS obtido mas NAO gravou. Manda-me esta mensagem:\n'+errosGPS.slice(0,4).join('\n')); }
     };
     const iniciarGravacaoCada10s = () => { if(intervaloRef.current) return; intervaloRef.current=setInterval(()=>{ navigator.geolocation.getCurrentPosition((p:any)=>{ gravarPos(p); },(err:any)=>{ console.error('Falha ao obter a posicao GPS:', err); },{enableHighAccuracy:true,timeout:15000,maximumAge:0}); },10000); };
     if(watchIdRef.current){ navigator.geolocation.getCurrentPosition((pos:any)=>{ gravarPos(pos); },(err:any)=>{ console.error('Falha ao obter a posicao GPS:', err); }, {enableHighAccuracy:true, timeout:15000, maximumAge:0}); iniciarGravacaoCada10s(); alert('GPS LIGADO - mesma posicao do telefone para todas as tuas viaturas'); return; }
