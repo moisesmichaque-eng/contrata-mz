@@ -538,7 +538,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
     if(!mat) return;
     if(!confirm('Apagar a tua viatura '+mat+'? Ela fica com status SUBMETIDA A REMOCAO e o dono do Wezha trata da remocao.')) return;
     let ok=false; let erroTxt='';
-    for(const tab of ['viagens_viaturas','viagens_motoristas']){ // viajar_viaturas nao tem lat/lng - nao gravar GPS la try{ const r:any = await supabase.from(tab).update({status:'SUBMETIDA_A_REMOCAO', estado:'SUBMETIDA_A_REMOCAO'}).eq('matricula', mat); if(!r.error) ok=true; else erroTxt = String(r.error.message||r.error); }catch(e:any){ erroTxt = String(e.message||e); } }
+    for(const tab of ['viagens_viaturas','viagens_motoristas']){ try{ const r:any = await supabase.from(tab).update({status:'SUBMETIDA_A_REMOCAO', estado:'SUBMETIDA_A_REMOCAO'}).eq('matricula', mat); if(!r.error) ok=true; else erroTxt = String(r.error.message||r.error); }catch(e:any){ erroTxt = String(e.message||e); } }
     if(!ok){ alert('Nao consegui submeter a remocao: '+erroTxt); return; }
     setMinhasViaturas((prev:any)=>prev.map((x:any)=>String(x.matricula||'').toUpperCase()===mat?{...x, status:'SUBMETIDA_A_REMOCAO'}:x));
     try{ setViaturasTrans((prev:any)=>prev.map((x:any)=>String(x.matricula||'').toUpperCase()===mat?{...x, status:'SUBMETIDA_A_REMOCAO'}:x)); }catch(e){}
@@ -570,7 +570,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
       const mats=new Set<string>([String(mat).toUpperCase()]);
       (viaturasTrans||[]).forEach((x:any)=>{ const st=String(x.status||x.estado||'').toUpperCase(); if(st.includes('APROV') && mesmoMotorista(motoristaGPS,x) && x.matricula) mats.add(String(x.matricula).toUpperCase()); });
       let gravouAlguma=false; const errosGPS:string[]=[];
-      for(const tab of ['viagens_viaturas','viagens_motoristas','viajar_viaturas']){
+      for(const tab of ['viagens_viaturas','viagens_motoristas']){
         for(const m of Array.from(mats)){
           // Tenta do payload completo ao minimo: se uma coluna nao existir nessa tabela, nao perde a posicao toda.
           const payloads:any[]=[{lat,lng,ultima_atualizacao:agora,updated_at:agora},{lat,lng,ultima_atualizacao:agora},{lat,lng}];
