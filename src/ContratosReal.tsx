@@ -1205,7 +1205,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
   useEffect(()=>{ if(mostrarPreview) setTimeout(()=>previewRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),80); },[mostrarPreview]);
 
   return (
-    <div className="min-h-screen bg-[#f8f9fb] px-3 pt-3 pb-28 font-sans sm:p-4 sm:pb-28">
+    <div className="min-h-screen bg-[#f8f9fb] px-3 pt-3 pb-36 font-sans sm:p-4 sm:pb-36">
       <div className="max-w-6xl mx-auto min-w-0">
         {mostrarForm && (
           <div className="mt-4">
@@ -1560,7 +1560,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
               <button type="button" onClick={()=>navegarPasso(-1)} className="min-h-12 rounded-xl bg-gray-200 px-1 text-[10px] sm:text-[12px] font-black text-gray-800">VOLTAR</button>
               <button type="button" onClick={()=>setMostrarPreview(atual=>!atual)} className={`min-h-12 rounded-xl px-1 text-[10px] sm:text-[12px] font-black ${mostrarPreview?'bg-amber-300 text-gray-900':'bg-[#facc15] text-gray-900'}`}>PREVIEW</button>
               <button type="button" onClick={()=>navegarPasso(1)} className="min-h-12 rounded-xl bg-green-600 px-1 text-[10px] sm:text-[12px] font-black text-white">{passoAtivo>=ultimoPasso?'FINALIZAR':'SEGUINTE'}</button>
-              <button type="button" onClick={handleCriarContrato} disabled={carregando} className="min-h-12 rounded-xl bg-[#1e2f4a] px-1 text-[10px] font-black text-white disabled:opacity-50 sm:text-[12px]">{carregando?'SALVANDO...':(editId?'GUARDAR':isArrendamento?'GUARDAR':'CRIAR CONTRATO')}</button>
+              <button type="button" onClick={contratoSalvo?.id?gerarPdfContratoSalvo:handleCriarContrato} disabled={carregando} className={`min-h-12 rounded-xl px-1 text-[10px] font-black text-white disabled:opacity-50 sm:text-[12px] ${contratoSalvo?.id?'bg-[#c9a227]':'bg-[#1e2f4a]'}`}>{carregando?'SALVANDO...':contratoSalvo?.id?'PDF FINAL':(editId?'GUARDAR':isArrendamento?'GUARDAR':'CRIAR CONTRATO')}</button>
             </div>
           </nav>
         )}
