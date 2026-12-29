@@ -215,7 +215,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
   const [gpsAtivo, setGpsAtivo] = useState(false);
   const [gpsLigadoPorMat, setGpsLigadoPorMat] = useState<any>({});
   const desligarGps = (mat:any)=>{ try{ if(watchIdRef.current) navigator.geolocation.clearWatch(watchIdRef.current); }catch(e){} watchIdRef.current=null; try{ if(intervaloRef.current) clearInterval(intervaloRef.current); }catch(e){} intervaloRef.current=null; const alvo=(viaturasTrans||[]).find((v:any)=>String(v.matricula||'').toUpperCase()===String(mat).toUpperCase())||{matricula:mat}; setGpsLigadoPorMat((p:any)=>{ const n:any={...p}; (viaturasTrans||[]).forEach((v:any)=>{ if(mesmoMotorista(alvo,v)) n[String(v.matricula||'').toUpperCase()]=false; }); n[String(mat).toUpperCase()]=false; return n; }); setGpsAtivo(false); };
-  const watchIdRef = useRef<number|null>(null); const intervaloRef = useRef<any>(null);
+  const watchIdRef = useRef<number|null>(null); const intervaloRef = useRef<any>(null); const gpsAutoRef = useRef(false); const gpsErroAvisadoRef = useRef(false);
   // TRANSPORTADOR - perfil como VENDER
   const [abaTrans, setAbaTrans] = useState<'documentos'|'registar'|'minhas'|'reservas'|'sentido'|'historico'|'pedidos'>('minhas');
   const [minhasViaturas, setMinhasViaturas] = useState<any[]>([]);
@@ -562,18 +562,24 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
     setGpsAtivo(true); setGpsLigadoPorMat((p:any)=>{ const n:any={...p}; (viaturasTrans||[]).forEach((x:any)=>{ if(mesmoMotorista(motoristaGPS,x)) n[String(x.matricula||'').toUpperCase()]=true; }); n[String(mat).toUpperCase()]=true; return n; });
     const gravarPos = async (pos:any)=>{
       const agora=new Date().toISOString();
-      const p={lat:pos.coords.latitude, lng:pos.coords.longitude, ultima_atualizacao:agora, updated_at:agora};
-      for(const tab of ['viagens_motoristas','viagens_viaturas','viajar_viaturas']){
-        const {data:registos,error:erroLeitura}=await supabase.from(tab).select('*');
-        if(erroLeitura){ console.error('Falha ao ler viaturas para atualizar o GPS:', tab, erroLeitura); continue; }
-        const correspondentes=(registos||[]).filter((r:any)=>String(r.matricula||'').toUpperCase()===String(mat).toUpperCase()); // grava so nesta matricula
-        if(!correspondentes.some((r:any)=>String(r.matricula||'').toUpperCase()===String(mat).toUpperCase())) correspondentes.push({matricula:mat});
-        for(const r of correspondentes){
-          const atualizacao=r.id!=null ? supabase.from(tab).update(p).eq('id',r.id) : supabase.from(tab).update(p).eq('matricula',r.matricula);
-          const {error}=await atualizacao;
-          if(error) console.error('Falha ao gravar a posicao GPS:', tab, r.matricula, error);
+      const lat=pos.coords.latitude, lng=pos.coords.longitude;
+      // Todas as viaturas APROVADAS deste motorista/conta: o telefone esta com ele, a posicao vale para elas.
+      const mats=new Set<string>([String(mat).toUpperCase()]);
+      (viaturasTrans||[]).forEach((x:any)=>{ const st=String(x.status||x.estado||'').toUpperCase(); if(st.includes('APROV') && mesmoMotorista(motoristaGPS,x) && x.matricula) mats.add(String(x.matricula).toUpperCase()); });
+      let gravouAlguma=false; let ultimoErro='';
+      for(const tab of ['viagens_viaturas','viagens_motoristas','viajar_viaturas']){
+        for(const m of Array.from(mats)){
+          // Tenta do payload completo ao minimo: se uma coluna nao existir nessa tabela, nao perde a posicao toda.
+          const payloads:any[]=[{lat,lng,ultima_atualizacao:agora,updated_at:agora},{lat,lng,ultima_atualizacao:agora},{lat,lng}];
+          for(const p of payloads){
+            const {data,error}=await supabase.from(tab).update(p).ilike('matricula',m).select('matricula');
+            if(!error && data && data.length){ gravouAlguma=true; break; }
+            if(error) ultimoErro=tab+': '+String(error.message||error);
+          }
         }
       }
+      if(gravouAlguma){ gpsErroAvisadoRef.current=false; setLista((prev:any)=>prev.map((v:any)=>mats.has(String(v.matricula||'').toUpperCase())?{...v,lat,lng,ultima_atualizacao:agora,gpsVivo:true,semGPS:false}:v)); }
+      else if(!gpsErroAvisadoRef.current){ gpsErroAvisadoRef.current=true; alert('GPS obtido no telefone mas NAO gravou no servidor. Manda-me esta mensagem: '+(ultimoErro||'nenhuma linha actualizada - verifica matricula/RLS')); }
     };
     const iniciarGravacaoCada10s = () => { if(intervaloRef.current) return; intervaloRef.current=setInterval(()=>{ navigator.geolocation.getCurrentPosition((p:any)=>{ gravarPos(p); },(err:any)=>{ console.error('Falha ao obter a posicao GPS:', err); },{enableHighAccuracy:true,timeout:15000,maximumAge:0}); },10000); };
     if(watchIdRef.current){ navigator.geolocation.getCurrentPosition((pos:any)=>{ gravarPos(pos); },(err:any)=>{ console.error('Falha ao obter a posicao GPS:', err); }, {enableHighAccuracy:true, timeout:15000, maximumAge:0}); iniciarGravacaoCada10s(); alert('GPS LIGADO - mesma posicao do telefone para todas as tuas viaturas'); return; }
@@ -582,6 +588,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
     iniciarGravacaoCada10s();
     alert('GPS LIGADO - ONLINE a cada 10s');
   };
+  useEffect(()=>{ if(gpsAutoRef.current) return; if(!transLogado) return; const aprov=(viaturasTrans||[]).find((v:any)=>String(v.status||v.estado||'').toUpperCase().includes('APROV') && v.matricula); if(!aprov) return; gpsAutoRef.current=true; ligarGps(aprov.matricula); },[transLogado, viaturasTrans]);
   // VIAJANTE - rota / preco
   const calcRota = () => { const isMinha=origem==='Minha posição'; const gpsImpreciso = isMinha && (!passageiroPos || gpsComputadorImpreciso); if(gpsImpreciso) return {distEstrada:0, etaMin:0, precoPP:0, kmReal:false, precisaGPS:true}; const a=isMinha ? posicaoViajanteEscolhida : CIDADES[origem]; const b=CIDADES[destino]; if(!a||!b) return {distEstrada:0, etaMin:0, precoPP:0, kmReal:false, precisaGPS:isMinha}; let rotasExtra:any={}; try{ rotasExtra=JSON.parse(localStorage.getItem('viajar_rotas_km')||'{}'); }catch(e){} const todasRotas={...ROTAS_KM_REAIS_INICIAL, ...rotasExtra}; if(isMinha){ const reta2=haversine(a.lat,a.lng,b.lat,b.lng); let cidadePerto=''; let menor=1e9; for(const k in CIDADES){ const d0=haversine(a.lat,a.lng,CIDADES[k].lat,CIDADES[k].lng); if(d0<menor){ menor=d0; cidadePerto=k; } } const kmRef=todasRotas[cidadePerto+'|'+destino]||todasRotas[destino+'|'+cidadePerto]; let distEstrada=0; let kmReal2=false; if(kmRef && menor<30){ distEstrada=Number(kmRef)+menor; kmReal2=true; } else { distEstrada=reta2*1.45; } const etaMin=Math.ceil(distEstrada/70*60); const precoPP=Math.round(distEstrada*PRECO_POR_KM); return {distEstrada, etaMin, precoPP, kmReal:kmReal2, cidadePerto, distGPS:menor, precisaGPS:false}; } const kmReal=todasRotas[origem+'|'+destino]||todasRotas[destino+'|'+origem]; if(kmReal){ const distEstrada=Number(kmReal); const etaMin=Math.ceil(distEstrada/90*60); const precoPP=Math.round(distEstrada*PRECO_POR_KM); return {distEstrada, etaMin, precoPP, kmReal:true}; } const reta=haversine(a.lat,a.lng,b.lat,b.lng); const distEstrada=reta*1.7; const etaMin=Math.ceil(distEstrada/90*60); const precoPP=Math.round(distEstrada*PRECO_POR_KM); return {distEstrada, etaMin, precoPP, kmReal:false}; };
   const rotaInfo = calcRota();
@@ -799,7 +806,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
               if(v.lat==null || v.lng==null){ chegadaTxt='Motorista ainda sem nenhuma posicao gravada - sem chegada'; }
               else if(origem==='Minha posição' && gpsComputadorImpreciso){ chegadaTxt="GPS do computador impreciso - escolhe a tua cidade em 'Onde estás?'"; }
               else if(!posicaoViajanteEscolhida || (origem==='Minha posição' && (permissao==='denied' || gpsTelefoneImpreciso))){ chegadaTxt='GPS impreciso - usa o telefone para ver a chegada do carro'; }
-              else { const d=haversine(posicaoViajanteEscolhida.lat, posicaoViajanteEscolhida.lng, Number(v.lat), Number(v.lng)); const estrada=Math.max(0, d*1.35); const etaMin=Math.max(0, estrada/70*60); const localTxt=localDoCarro(Number(v.lat),Number(v.lng),posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng); const chegada=d<0.05 ? 'Carro a 0 km de ti - já chegou' : `${localTxt?localTxt+' • ':''}A ${estrada.toFixed(1)} km de ti • chega em ~${formatarETA(etaMin)} (GPS gravado: ${Number(v.lat).toFixed(5)}, ${Number(v.lng).toFixed(5)})`; if(v.gpsVivo){ chegadaTxt=`GPS LIGADO: ${chegada}`; } else { const atualizadoEm=v.ultima_atualizacao ? new Date(v.ultima_atualizacao).getTime() : NaN; const minutosDesde=Number.isFinite(atualizadoEm) ? Math.max(0,(Date.now()-atualizadoEm)/60000) : NaN; const tempoDesde=Number.isFinite(minutosDesde) ? (minutosDesde<1 ? 'menos de 1 min' : `${Math.floor(minutosDesde)} min`) : 'tempo desconhecido'; chegadaTxt=`GPS DESLIGADO - ultima posicao ha ${tempoDesde}: ${chegada}`; } }
+              else { const d=haversine(posicaoViajanteEscolhida.lat, posicaoViajanteEscolhida.lng, Number(v.lat), Number(v.lng)); const estrada=Math.max(0, d*1.35); const etaMin=Math.max(0, estrada/70*60); const localTxt=localDoCarro(Number(v.lat),Number(v.lng),posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng); const chegada=d<1 ? `${localTxt?localTxt+' • ':''}a 0 km de ti - já chegou` : `${localTxt?localTxt+' • ':''}A ${estrada.toFixed(1)} km de ti • chega em ~${formatarETA(etaMin)} (GPS gravado: ${Number(v.lat).toFixed(5)}, ${Number(v.lng).toFixed(5)})`; if(v.gpsVivo){ chegadaTxt=`GPS LIGADO: ${chegada}`; } else { const atualizadoEm=v.ultima_atualizacao ? new Date(v.ultima_atualizacao).getTime() : NaN; const minutosDesde=Number.isFinite(atualizadoEm) ? Math.max(0,(Date.now()-atualizadoEm)/60000) : NaN; const tempoDesde=Number.isFinite(minutosDesde) ? (minutosDesde<1 ? 'menos de 1 min' : `${Math.floor(minutosDesde)} min`) : 'tempo desconhecido'; chegadaTxt=`GPS DESLIGADO - ultima posicao ha ${tempoDesde}: ${chegada}`; } }
               const cor = corDaViatura(v);
               return (
                 <div key={v.id} className="bg-white rounded-xl border p-4">
