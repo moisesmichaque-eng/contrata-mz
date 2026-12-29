@@ -70,6 +70,25 @@ const CIDADES:any = {'Xai-Xai':{lat:-25.0519,lng:32.6426},'Maputo':{lat:-25.9655
    const ROTAS_KM_REAIS_INICIAL:any = {'Maputo|Xai-Xai':210,'Maputo|Macia':145,'Xai-Xai|Macia':64,'Maputo|Matola':15,'Matola|Xai-Xai':200,'Matola|Inhambane':460,'Matola|Beira':1170,'Matola|Nampula':2070,'Maputo|Chokwe':200,'Maputo|Bilene':180,'Maputo|Manhica':80,'Maputo|Boane':30,'Maputo|Inhambane':470,'Xai-Xai|Inhambane':260,'Maputo|Beira':1180,'Maputo|Chimoio':1370,'Maputo|Tete':1890,'Maputo|Quelimane':1780,'Maputo|Nampula':2080,'Inhambane|Beira':710,'Inhambane|Chimoio':900,'Inhambane|Tete':1420,'Inhambane|Quelimane':1310,'Inhambane|Nampula':1610,'Beira|Chimoio':190,'Beira|Tete':710,'Beira|Quelimane':600,'Beira|Nampula':900,'Chimoio|Tete':520,'Chimoio|Quelimane':790,'Chimoio|Nampula':1090,'Tete|Quelimane':1310,'Tete|Nampula':1610,'Nampula|Quelimane':420,'Xai-Xai|Beira':970,'Xai-Xai|Chimoio':1160,'Xai-Xai|Tete':1680,'Xai-Xai|Quelimane':1570,'Xai-Xai|Nampula':1870,'Maputo|Durban':580,'Maputo|Nelspruit':230,'Maputo|Joanesburgo':550,'Maputo|Pretoria':580,'Maputo|Ponta do Ouro':130,'Xai-Xai|Durban':700,'Xai-Xai|Nelspruit':350,'Matola|Durban':565};
    const CIDADES_ONDE_ESTAR = ['Xai-Xai','Maputo','Matola','Inhambane','Vilankulo','Beira','Chimoio','Tete','Nampula','Quelimane','Pemba'];
    const PRECO_POR_KM = 2.8;
+
+// ROTA DA VIATURA: so aparece/aceita reserva dentro da rota registada.
+// Pontos dentro = extremos + paragens registadas + cidades conhecidas no caminho entre os extremos.
+const NOS_ROTAS = ['Maputo','Matola','Marracuene','Manhica','Macia','Chicumbane','Xai-Xai','Chongoene','Chidenguele','Quissico','Inharrime','Lindela','Maxixe','Inhambane','Vilankulo','Inchope','Chimoio','Beira','Changara','Tete','Mocuba','Quelimane','Nampula','Pemba','Boane','Magude','Chokwe','Bilene','Ponta do Ouro','Durban','Nelspruit','Joanesburgo','Pretoria'];
+const LIGACOES_ROTAS:any = {'Maputo':['Matola','Marracuene','Boane'],'Matola':['Maputo','Boane'],'Boane':['Matola','Maputo','Ponta do Ouro'],'Ponta do Ouro':['Boane'],'Marracuene':['Maputo','Manhica'],'Manhica':['Marracuene','Macia','Magude'],'Magude':['Manhica','Chokwe'],'Macia':['Manhica','Chicumbane','Bilene','Chokwe'],'Bilene':['Macia'],'Chokwe':['Macia','Magude'],'Chicumbane':['Macia','Xai-Xai'],'Xai-Xai':['Chicumbane','Chongoene'],'Chongoene':['Xai-Xai','Chidenguele'],'Chidenguele':['Chongoene','Quissico'],'Quissico':['Chidenguele','Inharrime'],'Inharrime':['Quissico','Lindela'],'Lindela':['Inharrime','Maxixe'],'Maxixe':['Lindela','Inhambane','Vilankulo'],'Inhambane':['Maxixe'],'Vilankulo':['Maxixe','Inchope'],'Inchope':['Vilankulo','Chimoio','Beira'],'Beira':['Inchope'],'Chimoio':['Inchope','Changara','Mocuba'],'Changara':['Chimoio','Tete'],'Tete':['Changara'],'Mocuba':['Chimoio','Quelimane','Nampula'],'Quelimane':['Mocuba'],'Nampula':['Mocuba','Pemba'],'Pemba':['Nampula'],'Durban':['Ponta do Ouro'],'Nelspruit':['Maputo','Joanesburgo'],'Joanesburgo':['Nelspruit','Pretoria'],'Pretoria':['Joanesburgo']};
+const normRota=(t:any)=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/johannesburg|johansburgo|joanesburgo/g,'joanesburgo').replace(/[^a-z0-9]+/g,' ').trim();
+const noDaRota=(t:any)=>{ const n=' '+normRota(t)+' '; let achado=''; NOS_ROTAS.forEach((c)=>{ if(n.includes(' '+normRota(c)+' ') && normRota(c).length>normRota(achado).length) achado=c; }); return achado; };
+const caminhoRota=(a:string,b:string)=>{ if(!a||!b) return []; if(a===b) return [a]; const fila=[a]; const pai:any={[a]:''}; while(fila.length){ const x=fila.shift() as string; for(const y of (LIGACOES_ROTAS[x]||[])){ if(!(y in pai)){ pai[y]=x; if(y===b){ const cam=[b]; let z=b; while(pai[z]){ z=pai[z]; cam.unshift(z); } return cam; } fila.push(y); } } } return []; };
+const extremosRota=(v:any)=>{ let a=noDaRota(v?.origem), b=noDaRota(v?.destino); if((!a||!b) && v?.rota){ const partes=String(v.rota).split(/->|→/); if(partes.length>=2){ a=a||noDaRota(partes[0]); b=b||noDaRota(partes[partes.length-1]); } } return [a,b]; };
+const pontoDentroRota=(v:any,ponto:any)=>{
+ const p=noDaRota(ponto); const pn=normRota(ponto);
+ let pars:any[]=[]; try{ pars=Array.isArray(v?.paragens)?v.paragens:JSON.parse(v?.paragens||'[]'); }catch(e){}
+ if(pars.some((pp:any)=>{ const nome=normRota(pp?.nome||pp); return nome && (pn===nome || pn.includes(nome) || nome.includes(pn)); })) return true;
+ if(!p) return false;
+ const [a,b]=extremosRota(v); if(!a||!b) return false;
+ return caminhoRota(a,b).includes(p);
+};
+const viaturaServeRota=(v:any,origemSel:any,destinoSel:any)=>pontoDentroRota(v,origemSel) && pontoDentroRota(v,destinoSel);
+
 export default function ViajarReal({ authUser, profile, requireAuth }: { authUser?: any; profile?: UserProfile | null; requireAuth?: () => boolean } = {}){
   const [aba, setAba] = useState<'transportador'|'passageiro'|'privada'|'carga'>('passageiro');
   // 2 PORTAS - como inDrive: viajante e transportador separados. Viajante NAO ve area do transportador.
@@ -363,7 +382,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
   // Como inDrive: Permitir - pede localizacao com Precise: On
   const pedirLocalizacaoViajante = () => { if(!iniciarWatchViajante()){ alert('Este telefone nao tem GPS'); return; } setPermissao('prompt'); navigator.geolocation.getCurrentPosition((pos:any)=>{ atualizarPosicaoViajante(pos); alert('Localizacao ativada! Agora vês os carros perto de ti + distancia + ETA a 90 km/h.'); },(err:any)=>{ setPermissao(err?.code===1?'denied':'prompt'); alert('Clica Permitir no aviso do telefone para ativares a localizacao.'); },{enableHighAccuracy:true, timeout:15000, maximumAge:0}); };
   useEffect(()=>{ carregarReais(); pedirGPS(); if(navigator.permissions) navigator.permissions.query({name:'geolocation' as any}).then((r:any)=>setPermissao(r.state)); const iv=setInterval(carregarReais, 15000); return ()=>{ clearInterval(iv); if(viajanteWatchIdRef.current!==null){ navigator.geolocation.clearWatch(viajanteWatchIdRef.current); viajanteWatchIdRef.current=null; } }; },[]);
-  const listaViajante = lista.filter((v:any)=>{ const st=`${v.status||''} ${v.estado||''}`.toUpperCase(); if(st.includes('REMOCAO')||st.includes('REMOVID')||st.includes('REMOV')) return false; if(!st.includes('APROV')) return false; return ramoDe(v)==='passageiros'; }).sort((a:any,b:any)=>{ if(!posicaoViajanteEscolhida) return 0; const da=haversine(posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng,Number(a.lat),Number(a.lng)); const db=haversine(posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng,Number(b.lat),Number(b.lng)); return da-db; });
+  const listaViajante = lista.filter((v:any)=>{ const st=`${v.status||''} ${v.estado||''}`.toUpperCase(); if(st.includes('REMOCAO')||st.includes('REMOVID')||st.includes('REMOV')) return false; if(!st.includes('APROV')) return false; if(ramoDe(v)!=='passageiros') return false; if(origem==='Minha posição') return true; return viaturaServeRota(v,origem,destino); }).sort((a:any,b:any)=>{ if(!posicaoViajanteEscolhida) return 0; const da=haversine(posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng,Number(a.lat),Number(a.lng)); const db=haversine(posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng,Number(b.lat),Number(b.lng)); return da-db; });
   const corDaViatura = (v:any) => viaturasTrans.find((x:any)=>x.matricula===v.matricula)?.cor || 'Branco';
   // FASE 1 - Marcadores MAPA REAL - aqui 'lista' já existe, sem erro TDZ!
   useEffect(()=>{
@@ -575,6 +594,9 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
     if(origem===destino){ alert('Origem e Destino nao podem ser iguais'); return; }
     const v = reservaViatura || lista.find((x:any)=>x.id===viaturaSel) || lista[0] || listaViajante[0];
     if(!v){ alert('Nenhuma viatura ONLINE / APROVADA'); return; }
+    const destinoReserva=destinoCustom||destino;
+    const origemReserva=origem==='Minha posição' ? (passageiroPos ? (Object.keys(CIDADES).sort((x,y)=>haversine(passageiroPos.lat,passageiroPos.lng,CIDADES[x].lat,CIDADES[x].lng)-haversine(passageiroPos.lat,passageiroPos.lng,CIDADES[y].lat,CIDADES[y].lng))[0]) : '') : origem;
+    if((origemReserva && !pontoDentroRota(v,origemReserva)) || !pontoDentroRota(v,destinoReserva)){ alert('Esta viatura nao faz esta rota. Rota dela: '+(v.rota||((v.origem||'')+' -> '+(v.destino||'')))+'. Escolhe origem e destino dentro da rota.'); return; }
     const assentosFinal = assentosSel.length>0 ? assentosSel : (assentoSel ? [assentoSel] : []);
      if(assentosFinal.length!==numPass){ alert('Escolhe '+numPass+' assento(s) - escolheste '+assentosFinal.length+'.'); return; }
      if(assentosFinal.some((n)=>reservas.some((r)=>r.matricula===v.matricula && (r.assento===n || (r.assentos||[]).includes(n))))){ alert('Um dos assentos já está OCUPADO! Escolhe outro.'); return; }
@@ -768,7 +790,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
             
           </div>
           <div className="grid md:grid-cols-2 gap-3">
-            {listaViajante.length===0 && (<div className="bg-white p-6 rounded-xl border text-center text-[13px] text-gray-500">Nenhuma viatura de Transporte de Passageiros ONLINE / APROVADA - aqui so aparecem passageiros. Privada esta no botao Viatura Privada, Carga esta no botao Carga.</div>)}
+            {listaViajante.length===0 && (<div className="bg-white p-6 rounded-xl border text-center text-[13px] text-gray-500">{origem==='Minha posição' ? 'Nenhuma viatura de Transporte de Passageiros ONLINE / APROVADA.' : 'Nenhuma viatura faz a rota '+origem+' -> '+destino+'. So aparecem viaturas cuja rota registada contem a origem e o destino.'}</div>)}
             {listaViajante.map((v:any)=>{
               // V18: linha 1 = CHEGADA do carro ate ao viajante, NUNCA a rota.
               // A rota (km + preco) esta na linha de baixo. Antes, quando a origem nao era
