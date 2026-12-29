@@ -53,7 +53,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
   const idEuuid = (v:any)=> /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||''));
   const procurarPerfilTrans = async ()=>{ const tel9=ultimos9Digitos(profile?.telefone||''); const filtros:string[]=[]; if(idEuuid(authUser?.id)) filtros.push('user_id.eq.'+authUser.id); if(authUser?.id) filtros.push('conta_id.eq.'+String(authUser.id)); if(tel9) filtros.push('telefone.ilike.%'+tel9); if(!filtros.length) return null; const {data,error}=await supabase.from('viagens_transportadores').select('*').or(filtros.join(',')).limit(1); if(error) throw error; return (data&&data[0])||null; };
   const carregarPerfilTransSupabase = async ()=>{ if(!authUser?.id) return null; try{ return await procurarPerfilTrans(); }catch(e){ return null; } };
-  const abrirTransportador = async ()=>{ if(!authUser){ requireAuth?.(); return; } if(!profile){ alert('O perfil Supabase ainda nao esta disponivel. Volta a entrar.'); return; } setACarregarPerfilTrans(true); const existente = await carregarPerfilTransSupabase(); setACarregarPerfilTrans(false); if(existente){ setFormPerfilTrans({nomeTrans: existente.nome_trans||'', nuit: existente.nuit||'', endereco: existente.endereco||'', provincia: existente.provincia||'Maputo Cidade', distrito: existente.distrito||'', licenca: existente.licenca||''}); setFormPerfilTransLogo(existente.logo_trans||''); try{ if(perfilTransChave) localStorage.setItem(perfilTransChave,'1'); }catch(e){} setPapel('transportador'); setAba('transportador'); return; } if(perfilTransPreenchido){ setPapel('transportador'); setAba('transportador'); return; } setFormPerfilTrans((c:any)=>({...c, nomeTrans: c.nomeTrans || profile.nome || ''})); setPerfilTransAberto(true); };
+  const abrirTransportador = async ()=>{ if(!authUser){ requireAuth?.(); return; } if(!profile){ alert('O perfil Supabase ainda nao esta disponivel. Volta a entrar.'); return; } setACarregarPerfilTrans(true); const existente = await carregarPerfilTransSupabase(); setACarregarPerfilTrans(false); if(existente){ setFormPerfilTrans({nomeTrans: existente.nome_trans||'', nuit: existente.nuit||'', endereco: existente.endereco||'', provincia: existente.provincia||'Maputo Cidade', distrito: existente.distrito||'', licenca: existente.licenca||''}); setFormPerfilTransLogo(existente.logo_trans||''); setPapel('transportador'); setAba('transportador'); return; } setFormPerfilTrans((c:any)=>({...c, nomeTrans: c.nomeTrans || profile.nome || ''})); setPerfilTransAberto(true); };
   // V85 - PIN DA CONTA GERAL: mesmo PIN do ENTRAR/REGISTAR-SE. Tabela contas.
   const [mostrarAlterarPin, setMostrarAlterarPin] = useState(false);
   const [pinObrigatorio, setPinObrigatorio] = useState(false);
@@ -97,7 +97,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
   const guardarPerfilTrans = async ()=>{
     if(!formPerfilTrans.nomeTrans.trim()){ alert('Escreve o Nome do Transportador / Empresa.'); return; }
     if(!authUser?.id){ alert('Entra na tua conta principal primeiro.'); return; }
-    const dados:any = { ...(idEuuid(authUser.id) ? {user_id: authUser.id} : {conta_id: String(authUser.id)}), telefone: profile?.telefone||'', email: profile?.email||'', nome_trans: formPerfilTrans.nomeTrans.trim(), nuit: formPerfilTrans.nuit||'', endereco: formPerfilTrans.endereco||'', provincia: formPerfilTrans.provincia||'', distrito: formPerfilTrans.distrito||'', licenca: formPerfilTrans.licenca||'', logo_trans: formPerfilTransLogo||'', updated_at: new Date().toISOString() };
+    const dados:any = { conta_id: String(authUser.id), ...(idEuuid(authUser.id) ? {user_id: authUser.id} : {}), telefone: profile?.telefone||'', email: profile?.email||'', nome_trans: formPerfilTrans.nomeTrans.trim(), nuit: formPerfilTrans.nuit||'', endereco: formPerfilTrans.endereco||'', provincia: formPerfilTrans.provincia||'', distrito: formPerfilTrans.distrito||'', licenca: formPerfilTrans.licenca||'', logo_trans: formPerfilTransLogo||'', updated_at: new Date().toISOString() };
     try{
       // 1 conta = 1 perfil: se ja existir, actualiza; se nao, cria
       const actualizarPerfilTrans = async (ex:any)=>{ let q:any = supabase.from('viagens_transportadores').update(dados); if(ex?.id) q=q.eq('id', ex.id); else if(ex?.conta_id) q=q.eq('conta_id', ex.conta_id); else if(ex?.user_id) q=q.eq('user_id', ex.user_id); else if(ex?.telefone) q=q.eq('telefone', ex.telefone); else return false; const {error} = await q; if(error) throw error; return true; };
@@ -108,9 +108,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
       alert('Nao consegui guardar o perfil no Supabase: ' + String(e?.message||e) + '. Verifica se correste o SQL-V75-FIX.');
       return;
     }
-    try{ if(perfilTransDadosChave) localStorage.setItem(perfilTransDadosChave, JSON.stringify({...formPerfilTrans, logoTrans: formPerfilTransLogo})); }catch(e){}
     setFormViat((cur:any)=>({...cur, nomeDono: formPerfilTrans.nomeTrans.trim(), telDono: profile?.telefone||cur.telDono||'', nomeMotorista: cur.nomeMotorista || formPerfilTrans.nomeTrans.trim(), telMotorista: cur.telMotorista || profile?.telefone||''}));
-    try{ if(perfilTransChave) localStorage.setItem(perfilTransChave,'1'); }catch(e){}
     setPerfilTransAberto(false); setPapel('transportador'); setAba('transportador');
   };
 
