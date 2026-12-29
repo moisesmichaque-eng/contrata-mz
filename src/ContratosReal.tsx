@@ -1554,6 +1554,7 @@ export default function ContratosReal({ authUser, profile, requireAuth, onOpenAc
             </div>
           </div>
         )}
+        {mostrarForm && <div aria-hidden="true" className="h-24" />}
         {mostrarForm && (
           <nav aria-label="Navegação do contrato" className="fixed bottom-0 left-0 right-0 z-40 border-t bg-white/95 px-3 py-2 shadow-[0_-4px_18px_rgba(0,0,0,0.12)] backdrop-blur" style={{paddingBottom:'calc(0.5rem + env(safe-area-inset-bottom))'}}>
             <div className="mx-auto grid max-w-6xl grid-cols-4 gap-1.5 sm:gap-2">
