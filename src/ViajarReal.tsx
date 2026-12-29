@@ -14,6 +14,43 @@ function haversine(lat1:number, lon1:number, lat2:number, lon2:number){
   const a=Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
   return R*2*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
+
+// Localidades reais da EN1 Maputo -> Inhambane, por ordem da estrada, coordenadas reais.
+// Nome do local vem do GPS real do carro comparado com esta lista. Sem GPS ou longe da EN1, nao inventa nome.
+const LOCALIDADES_EN1 = [
+ {nome:'Maputo',lat:-25.9655,lng:32.5832},{nome:'Marracuene',lat:-25.743,lng:32.671},{nome:'Manhiça',lat:-25.402,lng:32.807},
+ {nome:'Macia',lat:-25.033,lng:32.917},{nome:'Chicumbane',lat:-25.133,lng:32.733},{nome:'Xai-Xai',lat:-25.0519,lng:32.6426},
+ {nome:'Chongoene',lat:-24.98,lng:33.08},{nome:'Chidenguele',lat:-24.94,lng:33.20},{nome:'Quissico',lat:-24.72,lng:34.68},
+ {nome:'Inharrime',lat:-24.48,lng:35.00},{nome:'Lindela',lat:-24.42,lng:35.17},{nome:'Maxixe',lat:-23.865,lng:35.347},
+ {nome:'Inhambane',lat:-23.865,lng:35.383}
+];
+function posicaoNaEN1(lat:number,lng:number){
+ let melhor={s:0,dist:1e9};
+ for(let i=0;i<LOCALIDADES_EN1.length-1;i++){
+  const a=LOCALIDADES_EN1[i], b=LOCALIDADES_EN1[i+1];
+  const vx=b.lng-a.lng, vy=b.lat-a.lat; const wx=lng-a.lng, wy=lat-a.lat;
+  const t=Math.max(0,Math.min(1,(wx*vx+wy*vy)/((vx*vx+vy*vy)||1)));
+  const plat=a.lat+vy*t, plng=a.lng+vx*t;
+  const d=haversine(lat,lng,plat,plng);
+  if(d<melhor.dist) melhor={s:i+t,dist:d};
+ }
+ return melhor;
+}
+function localDoCarro(lat:number,lng:number,latV:number,lngV:number){
+ const pc=posicaoNaEN1(lat,lng); if(pc.dist>25) return '';
+ let perto=LOCALIDADES_EN1[0], dPerto=1e9;
+ LOCALIDADES_EN1.forEach((l)=>{ const d=haversine(lat,lng,l.lat,l.lng); if(d<dPerto){dPerto=d;perto=l;} });
+ if(dPerto<=3) return `Carro em ${perto.nome}`;
+ const pv=posicaoNaEN1(latV,lngV);
+ const sentido = pv.s>=pc.s ? 1 : -1;
+ const idxPassou = sentido>0 ? Math.floor(pc.s) : Math.ceil(pc.s);
+ const idxProximo = sentido>0 ? Math.ceil(pc.s) : Math.floor(pc.s);
+ const passou=LOCALIDADES_EN1[Math.max(0,Math.min(LOCALIDADES_EN1.length-1,idxPassou))];
+ const proximo=LOCALIDADES_EN1[Math.max(0,Math.min(LOCALIDADES_EN1.length-1,idxProximo))];
+ if(!passou || !proximo || passou.nome===proximo.nome) return `Carro perto de ${perto.nome}`;
+ const dProximo=haversine(lat,lng,proximo.lat,proximo.lng);
+ return `Passou ${passou.nome} • ${dProximo<=15?'perto de':'a caminho de'} ${proximo.nome}`;
+}
 const ultimos9Digitos = (valor:any) => { const digitos=String(valor||'').replace(/\D/g,''); return digitos.length>=9 ? digitos.slice(-9) : ''; };
 const telefonesDoMotorista = (v:any) => [v?.telMotorista, v?.tel_motorista, v?.telefone, v?.tel].map(ultimos9Digitos).filter(Boolean);
 const mesmoMotorista = (a:any, b:any) => {
@@ -737,7 +774,7 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
               if(v.lat==null || v.lng==null){ chegadaTxt='Motorista ainda sem nenhuma posicao gravada - sem chegada'; }
               else if(origem==='Minha posição' && gpsComputadorImpreciso){ chegadaTxt="GPS do computador impreciso - escolhe a tua cidade em 'Onde estás?'"; }
               else if(!posicaoViajanteEscolhida || (origem==='Minha posição' && (permissao==='denied' || gpsTelefoneImpreciso))){ chegadaTxt='GPS impreciso - usa o telefone para ver a chegada do carro'; }
-              else { const d=haversine(posicaoViajanteEscolhida.lat, posicaoViajanteEscolhida.lng, Number(v.lat), Number(v.lng)); const estrada=Math.max(0, d*1.35); const etaMin=Math.max(0, estrada/70*60); const chegada=d<0.05 ? 'Carro a 0 km de ti - já chegou' : `Carro a ${estrada.toFixed(1)} km de ti - chega em ~${formatarETA(etaMin)}`; if(v.gpsVivo){ chegadaTxt=`GPS LIGADO: ${chegada}`; } else { const atualizadoEm=v.ultima_atualizacao ? new Date(v.ultima_atualizacao).getTime() : NaN; const minutosDesde=Number.isFinite(atualizadoEm) ? Math.max(0,(Date.now()-atualizadoEm)/60000) : NaN; const tempoDesde=Number.isFinite(minutosDesde) ? (minutosDesde<1 ? 'menos de 1 min' : `${Math.floor(minutosDesde)} min`) : 'tempo desconhecido'; chegadaTxt=`GPS DESLIGADO - ultima posicao ha ${tempoDesde}: ${chegada}`; } }
+              else { const d=haversine(posicaoViajanteEscolhida.lat, posicaoViajanteEscolhida.lng, Number(v.lat), Number(v.lng)); const estrada=Math.max(0, d*1.35); const etaMin=Math.max(0, estrada/70*60); const localTxt=localDoCarro(Number(v.lat),Number(v.lng),posicaoViajanteEscolhida.lat,posicaoViajanteEscolhida.lng); const chegada=d<0.05 ? 'Carro a 0 km de ti - já chegou' : `${localTxt?localTxt+' • ':''}A ${estrada.toFixed(1)} km de ti • chega em ~${formatarETA(etaMin)}`; if(v.gpsVivo){ chegadaTxt=`GPS LIGADO: ${chegada}`; } else { const atualizadoEm=v.ultima_atualizacao ? new Date(v.ultima_atualizacao).getTime() : NaN; const minutosDesde=Number.isFinite(atualizadoEm) ? Math.max(0,(Date.now()-atualizadoEm)/60000) : NaN; const tempoDesde=Number.isFinite(minutosDesde) ? (minutosDesde<1 ? 'menos de 1 min' : `${Math.floor(minutosDesde)} min`) : 'tempo desconhecido'; chegadaTxt=`GPS DESLIGADO - ultima posicao ha ${tempoDesde}: ${chegada}`; } }
               const cor = corDaViatura(v);
               return (
                 <div key={v.id} className="bg-white rounded-xl border p-4">
