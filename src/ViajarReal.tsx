@@ -561,6 +561,9 @@ export default function ViajarReal({ authUser, profile, requireAuth }: { authUse
     const motoristaGPS={...viaturaGPS, ...transLogado};
     setGpsAtivo(true); setGpsLigadoPorMat((p:any)=>{ const n:any={...p}; (viaturasTrans||[]).forEach((x:any)=>{ if(mesmoMotorista(motoristaGPS,x)) n[String(x.matricula||'').toUpperCase()]=true; }); n[String(mat).toUpperCase()]=true; return n; });
     const gravarPos = async (pos:any)=>{
+      // Computador da posicao aproximada (longitude errada ~100km) e estragava a posicao real do telefone.
+      // So grava GPS preciso de telefone: precisao ate 150m. Acima disso nao grava nada.
+      if((pos.coords.accuracy||9999)>150){ console.warn('GPS impreciso, nao gravou. Precisao:',pos.coords.accuracy); return; }
       const agora=new Date().toISOString();
       const lat=pos.coords.latitude, lng=pos.coords.longitude;
       // Todas as viaturas APROVADAS deste motorista/conta: o telefone esta com ele, a posicao vale para elas.
